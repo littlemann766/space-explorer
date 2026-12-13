@@ -309,6 +309,10 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -692,6 +696,7 @@ body.sbOn #sbPanel,body.sbOn #sbResult{z-index:9}
 @media (max-width:600px){#p38time{flex-wrap:wrap}}
 #p38time{z-index:10}
 @media (max-width:600px){body.sbOn .sbPanel{max-height:calc(100vh - 340px)}}
+body.p7browse #p20wind{bottom:calc(9rem + env(safe-area-inset-bottom))!important}
 </style></head>
 <body class="hudCollapsedAuto"><div id="seIntro" style="position:fixed;inset:0;z-index:100;background:#000;cursor:pointer;touch-action:none">
 <canvas id="seIntroC" style="position:absolute;inset:0;width:100%;height:100%;display:block"></canvas>
@@ -6476,7 +6481,7 @@ function Kx(sx){ var xr = Finv(sx); return xr < R_SUN_KM ? R_SUN_KM/10 : Math.sq
 var FAR_A = 18, FAR_R0 = 1e-3;
 var P36REAL = (function(){ try { if (/[?&]map=compressed/.test(location.search)) return false; if (/[?&]map=real/.test(location.search)) return true; return localStorage.getItem('seMap') !== 'compressed'; } catch (e) { return true; } })();
 function p36rad(b){ var D = { m31:152000, m33:61000, lmc:32000, smc:18900, m51:76000, m104:49000, m101:170000, m87:132000, cena:60000 }; var vs = (typeof VOL_SPEC !== 'undefined' && VOL_SPEC[b.id]) || {};
-  if (!D[b.id] && (b.farSun || b.kind === 'star' || b.gen === 'star' || b.kind === 'bh' || (b.kind !== 'galaxy' && b.kind !== 'nebula' && b.kind !== 'cluster' && !b.vol))){ var rs = (b.rSunStar || 1)*R_SUN_KM/LY_KM; b.rad.far = rs; b.standoffK = 0.003/rs; b.p36pt = true; return; }
+  if (!D[b.id] && (b.farSun || b.kind === 'star' || b.gen === 'star' || b.kind === 'bh' || (b.kind !== 'galaxy' && b.kind !== 'nebula' && b.kind !== 'cluster' && !b.vol))){ var rs = (b.rSunStar || p36bigR(b) || 1)*R_SUN_KM/LY_KM; b.rad.far = rs; b.standoffK = 0.003/rs; b.p36pt = true; return; }
   var s = D[b.id] || b.sizeLy || b.bethSizeLy || vs.sizeLy || (b.kind === 'galaxy' || b.gen === 'galaxy' ? 30000 : (b.kind === 'cluster' || b.gen === 'cluster') ? 30 : 20); b.rad.far = s/2; b.standoffK = 1.8; }
 function fFar(ly){ return P36REAL ? ly : FAR_A*Math.log(1 + ly/FAR_R0)/Math.LN10; }
 function fFarInv(u){ return P36REAL ? u : FAR_R0*(Math.pow(10, u/FAR_A) - 1); }
@@ -6826,7 +6831,7 @@ function volTick(dt){
     b.bethMats.forEach(function(x){ x.m.uniforms.uGain.value = x.g*m; }); });
   volAcc += dt; if (volAcc < 0.3) return; volAcc = 0;
   var ins = insideVol(1);
-  if (ins){ pill.classList.remove('hidden'); pill.innerHTML = 'You are inside <b>' + ins.b.lblText + '</b>' + (volSizeText(ins.b) ? ' - ' + volSizeText(ins.b) : '') + ' <span class="wide">(drawn at map size). Speed is slowed inside so you can look around.</span>'; }
+  if (ins){ pill.classList.remove('hidden'); pill.innerHTML = 'You are inside <b>' + ins.b.lblText + '</b>' + (volSizeText(ins.b) ? ' - ' + volSizeText(ins.b) : '') + ' <span class="wide">(' + (P36REAL ? 'drawn at true size, est.' : 'drawn at map size') + '). Speed eases down toward the centre so you can look around.</span>'; }
   else pill.classList.add('hidden');
   if (MODE !== 'far') return;
   var near = null, nf = 1e9;
@@ -11936,7 +11941,7 @@ function sbDraw(list){
   var V = SB.view;
   /* never sit inside or against a huge body; zoom out smoothly to frame a new object */
   if (SBV.frameTo && SBV.frameTo.alive){ var dF = dist3(SBV.frameTo.p, V.tgt), want = Math.max(dF*1.6, SBV.frameTo.r*6); if (V.D < want) V.D += (want - V.D)*0.15; else SBV.frameTo = null; } else SBV.frameTo = null;
-  list.forEach(function(b){ if (b.k === 'star' || b.k === 'planet' || b.k === 'bh'){ var dd = dist3(b.p, V.tgt), lim = b.r*SB.sizeMul*2.2; if (dd < b.r*SB.sizeMul*1.05 && V.D < lim) V.D = Math.min(lim, V.D*1.12); } });
+  list.forEach(function(b){ if (b.k === 'star' || b.k === 'planet' || b.k === 'bh'){ var dd = dist3(b.p, V.tgt), lim = b.r*SB.sizeMul*1.2; if (dd < b.r*SB.sizeMul*1.02 && V.D < lim) V.D = Math.min(lim, V.D*1.05); } });
   var s = 10/V.D; SB.cam.position.set(10*Math.cos(V.pitch)*Math.sin(V.yaw), -10*Math.cos(V.pitch)*Math.cos(V.yaw), 10*Math.sin(V.pitch)); SB.cam.up.set(0,0,1); SB.cam.lookAt(0,0,0);
   var tanH = Math.tan(SB.cam.fov*Math.PI/360), cam = SB.cam.position;
   function pxAt(x, y, z){ var dx = x - cam.x, dy = y - cam.y, dz = z - cam.z; return 2*Math.sqrt(dx*dx + dy*dy + dz*dz)*tanH/H; }
@@ -12385,6 +12390,10 @@ function p31tick(){
     var d = Math.sqrt(G.grp.position.lengthSq()), ang = G.R/Math.max(d, 1e-6); /* ~ angular radius in radians */
     var close = Math.max(0, Math.min(1, (ang - 0.10)/0.08)); /* Beth: crossfade to particles between ~6 and ~10 deg */
     G.pts.material.opacity = 0.75*close; G.pts.visible = close > 0.01; G.pl.material.opacity = 0.95 - 0.35*close;
+    /* inside the galaxy: fade the flat photo layers and shrink the star points so the core never turns into a white wall */
+    var inn = Math.max(0.18, Math.min(1, (d/G.R - 0.1)/0.5));
+    G.grp.children.forEach(function(ch){ if (ch === G.pts || !ch.material) return; if (ch.userData.op0 == null) ch.userData.op0 = ch.material.opacity; if (ch !== G.pl) ch.material.opacity = ch.userData.op0*inn; });
+    G.pl.material.opacity *= inn; if (G.pts.userData.s0 == null) G.pts.userData.s0 = G.pts.material.size; G.pts.material.size = G.pts.userData.s0*Math.max(0.4, Math.min(1, d/(0.6*G.R))); G.pts.material.opacity = Math.max(G.pts.material.opacity, 0.75*(1 - inn));  G.pts.visible = G.pts.material.opacity > 0.01;
   });
 }
 var p20tick_p31 = p20tick;
@@ -12614,7 +12623,7 @@ function p35bubble(){
   if (!P35.bub){
     var g = new THREE.SphereGeometry(1, 48, 24), m = new THREE.MeshBasicMaterial({ color:0x6fa8ff, transparent:true, opacity:0.07, depthWrite:false, side:THREE.BackSide, blending:THREE.AdditiveBlending });
     P35.bub = new THREE.Mesh(g, m); P35.bub.frustumCulled = false; scene.add(P35.bub);
-    var w = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color:0x8fbfff, wireframe:true, transparent:true, opacity:0.05, depthWrite:false })); P35.bub.add(w);
+    var w = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color:0x8fbfff, wireframe:true, transparent:true, opacity:0.05, depthWrite:false })); P35.bub.add(w); P35.wire = w;
     P35.lab = p21label('<b>Astrosphere</b><small>the star\u2019s wind bubble &middot; est. (model, scaled from the Sun\u2019s ~120 AU)</small>', 'p35bub', function(){ var R = P35.R || 1; return [R*0.7, R*0.7, 0]; }, { show:function(){ return P35.bub.visible; } });
   }
   var b = MODE === 'sys' && activeSys && byId[activeSys];
@@ -12651,6 +12660,9 @@ p20tick = function(){ p20tick_p35(); try { p35tick(); } catch (e) { console.warn
     if (d > so*20 && d < 200 && hops < 2){ hops++; startTrip(b); } }
   else last = null; } catch (e) {} }; })();
 
+/* inside the wind bubble: no wireframe grid across the view, just a faint tint */
+(function(){ var tk = p20tick; p20tick = function(){ tk.apply(this, arguments); try { if (P35.bub && P35.wire && P35.bub.visible){ var R = (P35.bub.scale && P35.bub.scale.x) || P35.R || 1, dd = P35.bub.position.length(), inside = dd < R*1.03; P35.wire.visible = !inside; P35.bub.material.opacity = inside ? 0.025 : 0.07; } } catch (e) {} }; })();
+
 
 /* Phase 36 (Dec 13): REAL SIZE everywhere outside the Solar System (default). 1 map unit = 1 light-year, every star, cluster and galaxy at its
    true position and true size; the ship/camera is the floating origin (everything is placed relative to it each frame) and the depth buffer is
@@ -12660,7 +12672,7 @@ var P36 = { fc:0 };
 /* star-map free-flight speed at real scale: the chosen speed, but never more than 1.5x the gap to the nearest object per second (no overshoot) */
 if (P36REAL){
   var p36farV0 = p23farV;
-  p23farV = function(){ var vly = speedC()/3.156e7, nn = nearest(), s = nn && nn.b ? nn.surf : 1e3; return Math.max(Math.min(vly, Math.max(s*1.5, 3e-4)), Math.min(vly, 3e-4), s < 2 ? s*1.0 : 0, s < 0.02 ? 2.5e-4 : 0); }; /* near a star you can always fly in within a few seconds */
+  p23farV = function(){ var vly = speedC()/3.156e7, nn = nearest(), s = nn && nn.b ? nn.surf : 1e3; if (nn && nn.b && p36ext(nn.b)) s = p36extS(); return Math.max(Math.min(vly, Math.max(s*1.5, 3e-4)), Math.min(vly, 3e-4), s < 2 ? s*1.0 : 0, s < 0.02 ? 2.5e-4 : 0); }; /* near a star you can always fly in within a few seconds */
 }
 function p36glows(){
   if (MODE !== 'far') return;
@@ -12715,11 +12727,19 @@ p20tick = function(){ p20tick_p36c(); try { p36comets(); } catch (e) {} if (!(P3
 /* Real size by default in the Solar System too (Compressed stays available from the checkbox / ?map=compressed) */
 (function(){ var tk = p20tick, done = false; p20tick = function(){ tk.apply(this, arguments); if (done) return; done = true; try { if (P36REAL && MODE === 'compressed' && !/[?&]solar=compressed/.test(location.search)){ var bm = $('btnMode'); if (bm) bm.click(); else setMode('true'); } } catch (e) {} }; })();
 
+/* big see-through objects (galaxies, clusters, nebulae): you can fly right into them - speed scales with distance to their centre, not their edge */
+function p36ext(b){ return !!(b && (b.vol || b.kind === 'galaxy' || b.kind === 'cluster' || b.kind === 'nebula' || b.p31 || b.p34 || (b.rad && b.rad.far > 50))); }
+function p36extS(){ var best = 1e30; activeList.forEach(function(x){ if (!x.pos || !x.pos.far) return; var d = dist3(ship.pos, x.pos.far), r = brad(x), si = p36ext(x) ? Math.max(d*0.35, d - r) : d - r; if (si < best) best = si; }); return Math.max(best, 1e-6); }
+
+/* published radii (in Suns, est.) for well-known big stars that the star catalogue gives no size for */
+var P36_BIGR = { 'betelgeuse':764, 'antares':680, 'rigel':79, 'aldebaran':44, 'arcturus':25, 'polaris':46, 'deneb':203, 'canopus':71, 'vega':2.36, 'sirius':1.71, 'procyon':2.05, 'capella':12, 'pollux':9.1, 'spica':7.5, 'altair':1.8, 'mira':332, 'vy canis majoris':1420, 'uy scuti':909, 'mu cephei':972, 'eta carinae':240, 'bellatrix':5.8, 'achernar':7.3, 'regulus':4.4 };
+function p36bigR(b){ var n = String(b.name || b.lblText || '').toLowerCase(); for (var k in P36_BIGR) if (n.indexOf(k) === 0 || n === k) return P36_BIGR[k]; return 0; }
+
 
 /* Phase 37 (Dec 13): Sandbox camera - no more auto zoom-out fighting the player. The camera only auto-frames for 2.5 s after a preset starts;
    tap/click a body to fly to it and follow it (stays centred, orbit + zoom freely around it); tap empty space or Esc to let go.
    If the followed body merges, the camera follows the body it merged into. */
-function sbvFocus(b){ SBV.lock = b; SBV.auto = false; SBV.lockT = performance.now(); SBV.zoomUntil = 0; SBV.autoZoomUntil = 0; var V = SB.view, minD = b.r*(SB.sizeMul || 1)*1.3; if (V.D < minD) V.D = minD; /* keep the player's zoom; only push out if the camera would be inside the body */ }
+function sbvFocus(b){ SBV.lock = b; SBV.auto = false; SBV.lockT = performance.now(); SBV.zoomUntil = 0; SBV.autoZoomUntil = 0; var V = SB.view, minD = (b.k === 'halo' || b.k === 'gstar') ? 0 : b.r*(SB.sizeMul || 1)*1.15; if (V.D < minD) V.D = minD; /* galaxies: zoom right into the disk and core */ /* keep the player's zoom; only push out if the camera would be inside the body */ }
 function sbvRelease(){ if (!SBV.lock) return; SBV.lock = null; SBV.zoomUntil = 0; try { var p = $('sbPanel'); if (p && p.classList) p.classList.add('hidden'); } catch (e) {} }
 sbvCamTick = function(list){
   var V = SB.view, now = performance.now(); if (!list.length) return;
