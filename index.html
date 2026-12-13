@@ -876,78 +876,272 @@ body.p45more #p45play{display:none!important}
 @keyframes p56f{0%{opacity:.55}100%{opacity:0}}
 .p56t{table-layout:fixed}.p56t td:first-child{width:24px}.p56t td:last-child{width:30%;word-break:break-word}
 </style></head>
-<body class="hudCollapsedAuto"><div id="seIntro" style="position:fixed;inset:0;z-index:100;background:#000;cursor:pointer;touch-action:none">
+<body class="hudCollapsedAuto"><style>
+#seWarn>div>div{scrollbar-width:thin;scrollbar-color:#3A4A7A transparent}
+@media (max-height:520px){#seWarn>div{padding:.6rem 1.25rem .6rem!important}#seWarnH{font-size:1.1rem!important}#seWarnH svg{width:22px;height:22px;margin-bottom:.15rem!important}#seWarn p{margin:.4rem 0 .5rem!important}#seWarn label{margin-bottom:.2rem!important}#seWarnGo{margin-top:.5rem!important}}
+@media (max-height:520px){#seIntroTitle{top:calc(2dvh + env(safe-area-inset-top))!important}#seIntroStage{top:calc(31dvh + env(safe-area-inset-top))!important}}
+@media (min-width:1024px) and (min-height:600px){#seWarn>div{zoom:1.45}#seIntroTitle,#seIntroStage,#seIntroBottom,#seIntroSkip{zoom:1.4}}
+</style>
+<div id="seIntro" style="position:fixed;inset:0;z-index:100;background:#03040c;touch-action:none;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#E8EEFF">
 <canvas id="seIntroC" style="position:absolute;inset:0;width:100%;height:100%;display:block"></canvas>
-<div id="seIntroCap" style="position:absolute;left:0;right:0;bottom:calc(4.2rem + env(safe-area-inset-bottom));text-align:center;font:600 1.05rem/1.4 system-ui,sans-serif;color:#ffe9c8;letter-spacing:.04em;opacity:0;transition:opacity .6s;text-shadow:0 0 .6rem #000;pointer-events:none">13.8 billion years ago<br><span style="font-weight:400;font-size:.78rem;opacity:.75">The Big Bang &middot; artist's impression</span></div>
-<div style="position:absolute;left:50%;bottom:calc(2rem + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(14rem,60vw);height:3px;border-radius:2px;background:rgba(255,220,180,.15);overflow:hidden;pointer-events:none"><div id="seIntroBar" style="height:100%;width:0;background:linear-gradient(90deg,#ffb060,#fff2d8);transition:width .3s"></div></div>
-<div style="position:absolute;right:1rem;top:calc(1rem + env(safe-area-inset-top));font:400 .8rem system-ui,sans-serif;color:rgba(255,230,200,.55);pointer-events:none">tap to skip</div>
+<div id="seIntroTitle" style="position:absolute;left:0;right:0;top:calc(7dvh + env(safe-area-inset-top));text-align:center;pointer-events:none;transition:opacity .8s"><div style="font-size:1.75rem;font-weight:300;letter-spacing:.16em;text-transform:uppercase;text-shadow:0 0 .5rem #000,0 0 1.2rem rgba(150,180,255,.55)">Space Explorer</div><div style="margin-top:.3rem;font-size:.85rem;letter-spacing:.12em;color:#C9D6F5;text-shadow:0 0 .5rem #000">how big is space?</div></div>
+<div id="seIntroStage" style="position:absolute;left:1rem;right:1rem;top:calc(19dvh + env(safe-area-inset-top));text-align:center;pointer-events:none;opacity:0;transition:opacity .6s;text-shadow:0 0 .5rem #000,0 0 .3rem #000"><div id="seIntroStageN" style="font-size:1rem;font-weight:600;letter-spacing:.06em;color:#FFF1DC"></div><div id="seIntroYrs" style="margin-top:.2rem;font-size:.8rem;color:#C9D6F5;font-variant-numeric:tabular-nums"></div></div>
+<div id="seIntroBottom" style="position:absolute;left:1rem;right:1rem;bottom:calc(1.4rem + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;text-align:center;pointer-events:none"><div id="seIntroCap" style="position:relative;text-align:center;font:600 1.05rem/1.4 system-ui,sans-serif;color:#ffe9c8;letter-spacing:.04em;opacity:0;transition:opacity .8s;text-shadow:0 0 .6rem #000;pointer-events:none">13.8 billion years of cosmic history<br><span style="font-weight:400;font-size:.78rem;opacity:.85">artist's impression &ndash; time sped up</span></div>
+<div id="seIntroFact" style="position:relative;margin-top:.4rem;min-height:2.4em;text-align:center;font-size:.85rem;line-height:1.35;color:#C9D6F5;opacity:0;transition:opacity .7s;text-shadow:0 0 .5rem #000;pointer-events:none"></div>
+<div style="position:relative;margin-top:.7rem;width:min(18rem,70vw);flex:none;height:4px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden;pointer-events:none"><div id="seIntroBar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" style="height:100%;width:0;border-radius:2px;background:linear-gradient(90deg,#6FA0FF,#FFD9A8);box-shadow:0 0 .6rem rgba(111,160,255,.6);transition:width .3s"></div></div>
+<div id="seIntroPct" style="position:relative;margin-top:.35rem;text-align:center;font-size:.78rem;color:#C9D6F5;text-shadow:0 0 .4rem #000;pointer-events:none">Loading 5%</div></div>
+<div id="seIntroSkip" style="position:absolute;right:1rem;top:calc(1rem + env(safe-area-inset-top));font-size:.8rem;color:rgba(230,236,255,.8);text-shadow:0 0 .4rem #000;pointer-events:none">tap to skip</div>
+<div id="seWarn" role="dialog" aria-modal="true" aria-labelledby="seWarnH" style="position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:calc(1rem + env(safe-area-inset-top)) 1rem calc(1rem + env(safe-area-inset-bottom));background:rgba(3,4,12,.55);box-sizing:border-box">
+<div style="width:min(26rem,100%);max-height:100%;overflow:hidden;display:flex;flex-direction:column;box-sizing:border-box;padding:1.25rem 1.25rem 1rem;border-radius:1rem;background:rgba(11,18,48,.94);border:1px solid rgba(255,255,255,.16);box-shadow:0 .5rem 1.5rem rgba(0,0,0,.5);text-align:center">
+<div style="overflow:auto;min-height:0;flex:1 1 auto"><div id="seWarnH" style="font-size:1.25rem;font-weight:700;color:#FFCF7A;text-align:center;"><svg width="28" height="28" style="display:block;margin:0 auto .35rem" viewBox="0 0 24 24" fill="none" stroke="#FFCF7A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 9.5v5"/><path d="M12 17.5v.01"/></svg>Flashing lights warning</div>
+<p style="margin:.8rem 0 1rem;font-size:1rem;line-height:1.45;text-align:left">This game has flashing lights, like solar flares and explosions. They may affect people with photosensitive epilepsy.</p>
+<label style="display:flex;align-items:center;gap:.75rem;min-height:3rem;padding:.25rem .75rem;margin-bottom:.9rem;border-radius:.75rem;background:#17203A;border:1px solid #33426B;font-size:1rem;text-align:left;cursor:pointer"><input id="seReduceFlash" type="checkbox" style="width:1.5rem;height:1.5rem;flex:none;accent-color:#6FA0FF;margin:0"><span>Reduce flashing<br><span style="font-size:.8rem;color:#A9B8DC">Softer, slower flares and auroras</span></span></label>
+</div><button id="seWarnGo" type="button" style="width:100%;min-height:3.25rem;padding:.6rem 1rem;font:inherit;font-size:1.1rem;font-weight:700;color:#fff;background:#2A4A8A;border:1px solid #6FA0FF;border-radius:.75rem;cursor:pointer;flex:none;margin-top:.9rem">I&nbsp;understand&nbsp;/ Continue</button>
+</div>
+</div>
 </div>
 <script>
 (function(){
-  var el=document.getElementById('seIntro'), cv=document.getElementById('seIntroC'), bar=document.getElementById('seIntroBar'), cap=document.getElementById('seIntroCap');
-  var tc=0, prog=0.05, loaded=false, done=false, t0=performance.now(), endAt=0;
-  window.__ldp=function(p){ prog=Math.max(prog,p); if(bar) bar.style.width=Math.round(prog*100)+'%'; };
-  window.__ldp(0.05);
-  var q=location.search, seen=false; try{ seen=sessionStorage.getItem('seIntro')==='1'; }catch(e){}
-  var force=/[?&]intro=1/.test(q);
-  if(!force && (seen || navigator.webdriver || /[?&]nointro/.test(q))){ el.parentNode.removeChild(el); window.__ldp=function(){}; window.__seIntroDone=true; return; }
-  try{ sessionStorage.setItem('seIntro','1'); }catch(e){}
-  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var MIN=reduce?1.2:4.7, FADE=0.8;
-  function finish(){ if(done) return; done=true; window.__seIntroDone=true; el.style.transition='opacity .5s'; el.style.opacity='0'; el.style.pointerEvents='none'; setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); },550); }
-  el.addEventListener('pointerdown',function(e){ e.preventDefault(); finish(); });
-  window.addEventListener('keydown',function k(e){ if(!done){ finish(); } window.removeEventListener('keydown',k); });
-  window.addEventListener('load',function(){ window.__ldp(1); loaded=true; });
-  setTimeout(function(){ loaded=true; },15000);
-  var gl=null; try{ gl=cv.getContext('webgl',{antialias:false,alpha:false,premultipliedAlpha:false,powerPreference:'high-performance'}); }catch(e){}
-  if(!gl){ el.style.background='radial-gradient(circle,#fff 0,#ffd27a 8%,#e07020 25%,#5a1006 55%,#000 80%)'; cap.style.opacity='1'; (function w(){ if(done) return; var t=(performance.now()-t0)/1000; if(loaded&&t>MIN) finish(); else setTimeout(w,200); })(); return; }
-  var vs='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
-  var fs=[
-'#ifdef GL_FRAGMENT_PRECISION_HIGH','precision highp float;','#else','precision mediump float;','#endif','uniform vec2 R;uniform float T,F;',
+var el=document.getElementById('seIntro'), cv=document.getElementById('seIntroC'), bar=document.getElementById('seIntroBar'), cap=document.getElementById('seIntroCap');
+var pct=document.getElementById('seIntroPct'), fact=document.getElementById('seIntroFact'), title=document.getElementById('seIntroTitle'), skip=document.getElementById('seIntroSkip');
+var stg=document.getElementById('seIntroStage'), stgN=document.getElementById('seIntroStageN'), yrs=document.getElementById('seIntroYrs');
+var warn=document.getElementById('seWarn'), go=document.getElementById('seWarnGo'), rfBox=document.getElementById('seReduceFlash');
+var tc=0, prog=0.05, loaded=false, done=false, endAt=0, handed=false;
+function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
+var rf=ls('seReduceFlash')==='1';
+window.SE_REDUCE_FLASH=rf;
+window.__ldp=function(p){ prog=Math.max(prog,Math.min(1,p)); if(bar){ bar.style.width=Math.round(prog*100)+'%'; bar.setAttribute('aria-valuenow',Math.round(prog*100)); } if(pct) pct.textContent=prog>=1?'Ready':'Loading '+Math.round(prog*100)+'%'; };
+window.__ldp(0.05);
+var TZ={New_York:[40.7,-74],Detroit:[42.3,-83],Chicago:[41.9,-87.6],Denver:[39.7,-105],Phoenix:[33.4,-112],Los_Angeles:[34,-118.2],Anchorage:[61.2,-149.9],Toronto:[43.7,-79.4],Vancouver:[49.3,-123.1],Mexico_City:[19.4,-99.1],Bogota:[4.7,-74.1],Lima:[-12,-77],Santiago:[-33.5,-70.7],Sao_Paulo:[-23.6,-46.6],Buenos_Aires:[-34.6,-58.4],Honolulu:[21.3,-157.9],London:[51.5,-0.1],Dublin:[53.3,-6.3],Lisbon:[38.7,-9.1],Madrid:[40.4,-3.7],Paris:[48.9,2.3],Berlin:[52.5,13.4],Rome:[41.9,12.5],Amsterdam:[52.4,4.9],Stockholm:[59.3,18.1],Warsaw:[52.2,21],Athens:[38,23.7],Kyiv:[50.5,30.5],Istanbul:[41,29],Moscow:[55.8,37.6],Cairo:[30,31.2],Lagos:[6.5,3.4],Johannesburg:[-26.2,28],Nairobi:[-1.3,36.8],Jerusalem:[31.8,35.2],Dubai:[25.2,55.3],Tehran:[35.7,51.4],Karachi:[24.9,67],Kolkata:[22.6,88.4],Delhi:[28.6,77.2],Dhaka:[23.8,90.4],Bangkok:[13.8,100.5],Jakarta:[-6.2,106.8],Shanghai:[31.2,121.5],Hong_Kong:[22.3,114.2],Singapore:[1.35,103.8],Taipei:[25,121.5],Seoul:[37.6,127],Tokyo:[35.7,139.7],Perth:[-32,115.9],Sydney:[-33.9,151.2],Auckland:[-36.8,174.8]};
+var tz=''; try{ tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''; }catch(e){}
+var city=tz.split('/').pop(), ll=TZ[city]||[30,-new Date().getTimezoneOffset()/4];
+function sun(){ var d=new Date(), N=Math.floor((d-Date.UTC(d.getUTCFullYear(),0,0))/864e5), hr=d.getUTCHours()+d.getUTCMinutes()/60+d.getUTCSeconds()/3600;
+var g=2*Math.PI/365*(N-1+(hr-12)/24), rd=180/Math.PI;
+var dec=(0.006918-0.399912*Math.cos(g)+0.070257*Math.sin(g)-0.006758*Math.cos(2*g)+0.000907*Math.sin(2*g)-0.002697*Math.cos(3*g)+0.00148*Math.sin(3*g))*rd;
+var eq=229.18*(0.000075+0.001868*Math.cos(g)-0.032077*Math.sin(g)-0.014615*Math.cos(2*g)-0.040849*Math.sin(2*g));
+var sl=-15*(hr-12+eq/60); sl=((sl+540)%360)-180;
+return {dec:dec, lon:sl, ms:d.getTime()}; }
+var me={lat:ll[0], lon:ll[1], tz:tz};
+window.__seIntroPlace=me;
+var q=location.search, seen=false; try{ seen=sessionStorage.getItem('seIntro')==='1'; }catch(e){}
+var force=/[?&]intro=1/.test(q);
+if(!force && (seen || navigator.webdriver || /[?&]nointro/.test(q))){ el.parentNode.removeChild(el); window.__ldp=function(){}; window.__seIntroDone=true; return; }
+try{ sessionStorage.setItem('seIntro','1'); }catch(e){}
+var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+var calm=reduce||rf, ack=ls('seFlashAck')==='1' && !/[?&]warn=1/.test(q), waiting=!ack;
+var MIN=calm?3:20, FADE=0.8;
+function handoff(){ if(handed) return; handed=true; var s=sun(); try{ if(typeof window.__seIntroHandoff==='function') window.__seIntroHandoff({lat:me.lat, lon:me.lon, tz:tz, utcMs:s.ms, subsolar:{lat:s.dec, lon:s.lon}, skipped:false}); }catch(e){} }
+function finish(skipped){ if(done||waiting) return; done=true; if(!skipped) handoff(); window.__seIntroDone=true; el.style.transition='opacity .6s'; el.style.opacity='0'; el.style.pointerEvents='none'; setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); },650); }
+function showWarn(){ waiting=true; rfBox.checked=window.SE_REDUCE_FLASH; warn.style.display='flex'; skip.style.display='none'; title.style.opacity='.35'; try{ go.focus({preventScroll:true}); }catch(e){} }
+function hideWarn(){ waiting=false; ack=true; ls('seFlashAck','1'); rf=rfBox.checked; calm=reduce||rf; window.SE_REDUCE_FLASH=rf; ls('seReduceFlash',rf?'1':'0'); MIN=calm?3:20; warn.style.display='none'; skip.style.display=''; title.style.opacity='1'; }
+window.SEIntroWarning={ show:function(){ if(!done) showWarn(); }, reset:function(){ ls('seFlashAck','0'); }, setReduceFlash:function(v){ rf=!!v; window.SE_REDUCE_FLASH=rf; calm=reduce||rf; ls('seReduceFlash',rf?'1':'0'); } };
+go.addEventListener('click',function(e){ e.stopPropagation(); hideWarn(); });
+warn.addEventListener('pointerdown',function(e){ e.stopPropagation(); });
+warn.addEventListener('keydown',function(e){ if(e.key==='Tab'){ var f=[rfBox,go], i=f.indexOf(document.activeElement); e.preventDefault(); f[(i+(e.shiftKey?f.length-1:1))%2].focus(); } if(e.key===' '||e.key==='Enter') e.stopPropagation(); });
+if(waiting) showWarn();
+el.addEventListener('pointerdown',function(e){ if(waiting) return; e.preventDefault(); finish(true); });
+window.addEventListener('keydown',function k(e){ if(done){ window.removeEventListener('keydown',k); return; } if(waiting) return; if(e.key==='Tab'||e.key==='Enter'||e.key===' ') return; finish(true); });
+window.addEventListener('load',function(){ window.__ldp(1); loaded=true; });
+if(document.readyState==='complete'){ window.__ldp(1); loaded=true; }
+setTimeout(function(){ loaded=true; },15000);
+var FACTS=['Light from the Sun takes about 8 minutes to reach Earth.','The Moon drifts about 3.8 cm farther from Earth every year.','A day on Venus is longer than its year.','Jupiter\'s Great Red Spot is wider than Earth.','Neutron stars can spin hundreds of times a second.','Saturn is less dense than water.','The Milky Way holds 100 to 400 billion stars.','Voyager 1 is the farthest human-made object from Earth.','Olympus Mons on Mars is about 2.5 times as tall as Everest.','The universe is about 13.8 billion years old.'];
+var fi=Math.floor(Math.random()*FACTS.length), fLast=-9;
+fact.textContent=FACTS[fi];
+function facts(t){ if(t>1) fact.style.opacity='.85'; if(t-fLast>3.6 && t>1){ fLast=t; fact.style.opacity='0'; setTimeout(function(){ fi=(fi+1)%FACTS.length; fact.textContent=FACTS[fi]; if(!done) fact.style.opacity='.85'; },700); } }
+var ST=[[0,'Quantum fluctuations'],[.6,'The Big Bang'],[2.4,'Inflation: space stretches'],[4.3,'Quark-gluon plasma'],[6.3,'Cooling'],[7.9,'Cosmic microwave background'],[9.3,'The first stars collapse and ignite'],[10.8,'Supernovae'],[12.2,'A black hole forms'],[13.2,'Galaxies collide'],[15.3,'The Milky Way'],[16.2,'The Sun forms'],[18.3,'Earth today']];
+var stLast='';
+function stage(t){ var nm=''; for(var i=0;i<ST.length;i++) if(t>=ST[i][0]) nm=ST[i][1]; if(calm) nm=t<1.2?'Cosmic microwave background':t<2.4?'The Milky Way':'Earth today';
+if(nm!==stLast){ stLast=nm; stgN.textContent=nm; } stg.style.opacity=waiting?'0':'1';
+var y=''; if(!calm && t>7.9){ var u=Math.min(1,(t-7.9)/(18.3-7.9)), v=Math.pow(10,5.58+u*(10.14-5.58)); y=v<1e6?Math.round(v/1e4)*1e4+' years':v<1e9?(v/1e6).toFixed(v<1e7?1:0)+' million years':(v/1e9).toFixed(2)+' billion years'; y='about '+y+' after the Big Bang'; }
+if(t>18.3||calm&&t>2.4) y='today';
+yrs.textContent=y; }
+var gl=null; try{ gl=cv.getContext('webgl',{antialias:false,alpha:false,premultipliedAlpha:false,powerPreference:'high-performance'}); }catch(e){}
+function fallback(){ el.style.background='radial-gradient(circle at 50% 45%,#1d3f78 0,#0d1d40 35%,#03040c 75%)'; cap.style.opacity='1'; var t0=performance.now(); (function w(){ if(done) return; var t=(performance.now()-t0)/1000; if(!waiting&&loaded&&t>MIN) finish(); else setTimeout(w,200); })(); }
+if(!gl){ fallback(); return; }
+var vs='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+var fs=[
+'#ifdef GL_FRAGMENT_PRECISION_HIGH','precision highp float;','#else','precision mediump float;','#endif','uniform vec2 R;uniform float T,F,C,W0;uniform vec3 S;uniform vec2 PL;',
 'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
 'float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}',
 'float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}',
-'vec3 heat(float k){k=clamp(k,0.,1.);vec3 c=mix(vec3(.25,.02,.01),vec3(.85,.18,.03),smoothstep(0.,.3,k));c=mix(c,vec3(1.,.55,.12),smoothstep(.3,.6,k));c=mix(c,vec3(1.,.85,.45),smoothstep(.6,.85,k));return mix(c,vec3(1.,.98,.92),smoothstep(.85,1.,k));}',
+'float f3(vec2 p){float s=0.,a=.5;for(int i=0;i<3;i++){s+=a*n(p);p=p*2.07+vec2(3.1,1.7);a*=.5;}return s;}',
+'float warp(vec2 p,float t){vec2 q=vec2(f3(p+vec2(t*.25,t*.15)),f3(p+vec2(5.2,1.3)-t*.2));vec2 r=vec2(f3(p+3.5*q+vec2(1.7,9.2)+t*.12),f3(p+3.5*q+vec2(8.3,2.8)-t*.1));return f3(p+3.2*r);}',
+'vec3 stars(vec2 p,float thr){vec2 g=floor(p),f=fract(p)-.5;float m=h(g);vec2 o=vec2(h(g+3.1),h(g+7.7))-.5;float d=length(f-o*.7);float s=smoothstep(.2,0.,d)*smoothstep(thr,1.,m);return mix(vec3(.75,.82,1.),vec3(1.,.9,.75),h(g+1.3))*s*s*(.6+m);}',
+'vec3 pal(float t){return .5+.5*cos(6.2832*(t+vec3(0.,.33,.67)));}',
+'mat2 rot(float a){return mat2(cos(a),-sin(a),sin(a),cos(a));}',
+'float env(float t,float t0,float ta,float th,float td){float x=t-t0;return smoothstep(0.,ta,x)*(1.-smoothstep(ta+th,ta+th+td,x));}',
+'vec3 parts(vec2 p,vec2 c,float age,float inw,float n,float seed){if(age<=0.)return vec3(0.);vec2 d=p-c;float aa=atan(d.y,d.x);float k=floor((aa/6.2832+.5)*n);float h1=h(vec2(k,seed)),h2=h(vec2(k,seed+3.7));',
+' float pr=inw>.5?mix(.5+.25*h2,.012,clamp(age,0.,1.)):age*(.3+.5*h1);float pa=(k+.5)/n*6.2832-3.14159+(h2-.5)*.1;',
+' vec2 q=d-vec2(cos(pa),sin(pa))*pr;float along=dot(q,vec2(cos(pa),sin(pa))),side=dot(q,vec2(-sin(pa),cos(pa)));float len=.0045+.003*h1;',
+' float s=exp(-(side*side+along*along)/(len*len));float fade=inw>.5?1.-smoothstep(.7,1.,age):1.-smoothstep(.8,1.7,age);',
+' return mix(vec3(.75,.85,1.),vec3(1.,.86,.6),h1)*s*fade*step(.3,h2);}',
 'void main(){vec2 uv=(gl_FragCoord.xy-.5*R)/min(R.x,R.y);float r=length(uv)+1e-4,a=atan(uv.y,uv.x),lr=log(r);vec3 col=vec3(0.);',
-'float grain=(h(gl_FragCoord.xy+T)-.5)*.06;',
-/* 1) clockwise vortex rushing inward (0 - 0.9 s) */
-'if(T<0.9){float im=T/0.9;float ang=a-(2.6+im*3.)*lr*.55-T*1.8;vec2 dr=vec2(cos(ang),sin(ang));float rad=lr*1.6+im*im*3.;vec2 q=dr*1.6+vec2(rad,-rad*.7);float f=fb(q*1.6+vec2(fb(q*1.3),fb(q*1.3+5.2))*2.);float shell=mix(1.3,.03,im*im);float k=(f*.9+.15)*exp(-max(r-shell,0.)*2.2)*(.6+.4*im)+.5*exp(-r/(.02+.03*(1.-im)))*im;col=heat(k)*smoothstep(.02,.35,k)*(.4+1.2*k);}',
-/* 2) montage of outward bursts, 0.48 s each (0.9 - 3.8 s) */
-'else if(T<3.78){float u=(T-0.9)/0.48;float sg=floor(u);float p=fract(u);float R0=.05+p*.9;float e=exp(-p*1.2);',
-' if(sg<0.5){float ring=smoothstep(.08,0.,abs(r-R0));float rock=step(.55,fb(vec2(cos(a),sin(a))*3.+vec2(r*14.,sg*7.)));col=vec3(1.,.45,.1)*exp(-r*2.5)*e*1.2+vec3(.12,.07,.05)*ring*rock*2.-vec3(.3)*ring*rock;col+=vec3(.9,.9,1.)*step(.997,h(floor(gl_FragCoord.xy/2.)))*.6;}',
-' else if(sg<1.5){float halo=smoothstep(R0+.08,R0,r)*smoothstep(R0*.4,R0,r);col=mix(vec3(.45,.1,.6),vec3(1.,.7,.2),smoothstep(0.,R0,r))*smoothstep(R0+.1,R0*.2,r)*1.2+vec3(1.,.8,.3)*halo*.8*fb(vec2(cos(a),sin(a))*2.5+r*9.);}',
-' else if(sg<2.5){float w=sin(r*42.-p*26.+fb(vec2(cos(a),sin(a))*2.+r*6.)*3.);vec3 c1=mix(vec3(.9,.25,.2),vec3(.95,.95,.9),.5+.5*sin(r*9.));c1=mix(c1,vec3(.1,.6,.6),smoothstep(.4,.9,r));c1=mix(c1,vec3(.05,.1,.35),smoothstep(.8,1.2,r));col=c1*(.5+.5*w)*smoothstep(R0+.2,R0-.1,r)*1.1;}',
-' else if(sg<3.5){vec2 q=uv*2.5/(.3+p);float f=fb(q+vec2(fb(q*1.5+T),fb(q*1.5-T))*1.6);col=heat(f*1.1*smoothstep(R0+.3,0.,r)+.15*e)*smoothstep(.1,.5,f)*1.2;}',
-' else if(sg<4.5){float cr=abs(fb(uv*7./(.4+p))-.5);float line=smoothstep(.04,0.,cr);col=vec3(.07,.04,.03)+vec3(1.,.5,.1)*line*smoothstep(R0+.15,0.,r)*1.6+vec3(1.,.8,.4)*exp(-r*8.)*e;}',
-' else {float ring=smoothstep(.06,0.,abs(r-R0*.8));col=vec3(.3,.6,1.)*exp(-r/(.08+.1*p))*1.5+vec3(1.,.7,.15)*ring*1.4*(.6+.4*fb(vec2(cos(a),sin(a))*4.+T*3.));}',
-' col*=smoothstep(0.,.08,p)*1.+.0;}',
-/* 3) the Big Bang star: white core, pink-purple aura, four-point cross flare, purple ripples expanding behind */
-'else{float t3=T-3.78;float rip=.5+.5*sin(r*30.-t3*7.);vec3 purple=mix(vec3(.55,.15,.6),vec3(.95,.45,.8),rip)*rip*.35*exp(-r*1.3)*smoothstep(t3*.6+.25,t3*.6,r*.6);',
-' vec3 aura=vec3(1.,.45,.85)*exp(-r*7.)*1.1+vec3(.6,.2,.9)*exp(-r*2.5)*.35;',
-' float core=smoothstep(.055,.035,r);float crs=exp(-abs(uv.y)*260.)*exp(-abs(uv.x)*2.2)+exp(-abs(uv.x)*260.)*exp(-abs(uv.y)*2.2);',
-' vec2 d2=vec2(uv.x+uv.y,uv.x-uv.y)*.7071;float diag=(exp(-abs(d2.y)*300.)*exp(-abs(d2.x)*9.)+exp(-abs(d2.x)*300.)*exp(-abs(d2.y)*9.))*.35;',
-' col=purple+aura+vec3(1.)*(core+crs*.95+diag)+vec3(1.,.9,1.)*exp(-r*30.)*.8;col*=smoothstep(0.,.15,t3)*.7+.3;}',
-'col+=grain;col*=1.-.3*r*r;col=mix(col,vec3(.05,.03,.05)+vec3(.03,.02,.04)*fb(uv*3.),F);gl_FragColor=vec4(max(col,0.),1.);}'].join('\n');
-  function sh(t,s){ var o=gl.createShader(t); gl.shaderSource(o,s); gl.compileShader(o); return o; }
-  var pr=gl.createProgram(); gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs)); gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs)); gl.linkProgram(pr);
-  if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){ el.style.background='radial-gradient(circle,#fff 0,#ffd27a 8%,#e07020 25%,#5a1006 55%,#000 80%)'; }
-  gl.useProgram(pr); var b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
-  var lp=gl.getAttribLocation(pr,'p'); gl.enableVertexAttribArray(lp); gl.vertexAttribPointer(lp,2,gl.FLOAT,false,0,0);
-  var uR=gl.getUniformLocation(pr,'R'), uT=gl.getUniformLocation(pr,'T'), uF=gl.getUniformLocation(pr,'F');
-  var phone=Math.min(innerWidth,innerHeight)<700, sc=phone?Math.min(1,0.4*Math.max(1,window.devicePixelRatio||1)):0.7;
-  function size(){ var w=Math.max(2,Math.round(innerWidth*sc)), hh=Math.max(2,Math.round(innerHeight*sc)); if(cv.width!==w||cv.height!==hh){ cv.width=w; cv.height=hh; } }
-  window.__seIntroT=0;
-  function frame(){
-    if(done&&!el.parentNode) return;
-    var now=performance.now(), dt=Math.min(0.05,(now-(window.__seLast||now))/1000); window.__seLast=now; tc+=dt; var t=reduce?3.8+tc*0.8:tc; window.__seIntroT=t; /* clock only advances while frames are drawn, so a busy load cannot skip the implode/burst */
-    if(t>3.9) cap.style.opacity='1';
-    if(loaded&&!endAt&&t>MIN) endAt=t;
-    var f=endAt?Math.min(1,(t-endAt)/FADE):0;
-    if(endAt&&f>=1) finish();
-    size(); gl.viewport(0,0,cv.width,cv.height); gl.uniform2f(uR,cv.width,cv.height); gl.uniform1f(uT,t); gl.uniform1f(uF,f); gl.drawArrays(gl.TRIANGLES,0,3);
-    requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
+'float fo=warp(uv*5.5,T*1.1);float fo2=f3(uv*14.+vec2(T*.5,-T*.35));',
+'vec3 foam=mix(vec3(.05,.03,.14),vec3(.35,.3,.75),smoothstep(.3,.75,fo))+vec3(.25,.45,.7)*smoothstep(.55,.8,fo2)*.5;',
+'foam*=.55+.45*smoothstep(0.,.5,T);',
+'float tb=T;vec3 bang=foam*.7;',
+'float bcore=smoothstep(0.,.25,tb)*exp(-max(tb-.25,0.)*1.2);',
+'bang+=vec3(1.,.93,.82)*exp(-r*r/.0016)*bcore*.9+vec3(.65,.75,1.)*exp(-r*r/.018)*bcore*.3;',
+'float age=max(tb-.25,0.);float rr=.04+age*.5;float w=.014+age*.016;',
+'float ring=exp(-pow((r-rr)/w,2.));float rb=smoothstep(.25,.6,tb)*(1.-smoothstep(1.6,2.5,tb));',
+'bang+=mix(vec3(.8,.88,1.),vec3(1.,.82,.55),smoothstep(.15,.9,rr))*ring*rb*.75;',
+'bang+=vec3(.5,.55,.95)*exp(-r*r/(rr*rr*.45+.002))*rb*.22;',
+'bang+=parts(uv,vec2(0.),age/.95,0.,70.,1.3)*smoothstep(.25,.55,tb)*1.3;',
+'float z=max(T-2.2,0.)*1.5;float sc=exp(-z*.85);',
+'float rip=f3(uv*sc*7.+vec2(3.7,1.1));float rip2=f3(uv*sc*18.+vec2(7.3));',
+'float stk=f3(vec2(a*2.2,lr*1.3-z*1.7));float st2=f3(vec2(a*5.5,lr*.7-z*2.4));',
+'float streak=smoothstep(.45,.75,stk*.6+st2*.4);',
+'float rings=pow(.5+.5*sin(lr*5.-z*3.),2.);',
+'vec3 infl=mix(vec3(.05,.03,.16),vec3(.42,.32,.95),smoothstep(.3,.75,rip*.6+rip2*.4));',
+'infl+=vec3(.55,.75,1.)*streak*.5+vec3(.95,.72,.42)*rings*.08;',
+'infl*=.45+.55*smoothstep(0.,.3,r);infl+=vec3(.8,.85,1.)*exp(-r*r/.004)*.45;',
+'vec2 rp=rot(T*.18)*uv;',
+'float pl=warp(uv*2.6+vec2(T*.12,0.),T*.7);float pl2=warp(rp*3.4+vec2(4.),T*.55);',
+'vec3 plas=mix(pal(pl*1.1+pl2*.5-T*.05+lr*.08),vec3(1.),.25);',
+'float fil=pow(1.-abs(2.*pl2-1.),2.);',
+'plas*=(.35+.75*fil+.25*pl)*(.85+.15*exp(-r*1.5))*.72;',
+'float tcl=smoothstep(6.2,7.8,T);',
+'vec3 hot=mix(vec3(.62,.72,.95),vec3(.95,.84,.64),smoothstep(0.,.35,tcl));hot=mix(hot,vec3(1.,.62,.28),smoothstep(.35,.75,tcl));hot=mix(hot,vec3(.85,.38,.16),smoothstep(.75,1.,tcl));',
+'vec3 cool=hot*(.22+.62*dot(plas,vec3(.33)))*(.9+.2*fil);',
+'vec2 cp=uv*7.;float c1=(f3(cp)+.5*f3(cp*2.1+3.)+.22*f3(cp*4.3+7.))/1.72;float cmb=c1*.88+n(cp*8.5+1.3)*.12;',
+'vec3 cmbC=mix(vec3(.08,.12,.45),vec3(.2,.45,.85),smoothstep(.3,.47,cmb));cmbC=mix(cmbC,vec3(.95,.85,.55),smoothstep(.47,.55,cmb));cmbC=mix(cmbC,vec3(.9,.4,.12),smoothstep(.55,.64,cmb));cmbC=mix(cmbC,vec3(.6,.1,.05),smoothstep(.64,.75,cmb));cmbC*=.8;',
+'float inB=smoothstep(.45,.8,T),inFl=smoothstep(2.2,2.7,T),inPl=smoothstep(4.0,5.0,T),inCool=smoothstep(6.0,6.6,T),inCMB=smoothstep(7.6,8.2,T),inStar=smoothstep(9.0,9.6,T);',
+'col=mix(foam,bang,inB);col=mix(col,infl,inFl);col=mix(col,plas,inPl);col=mix(col,cool,inCool);col=mix(col,cmbC,inCMB);',
+'vec3 st=stars(uv*7.,.8)+stars(uv*14.+4.,.88)*.6;',
+'vec3 fs=st*.35+vec3(.01,.012,.03);',
+'for(int i=0;i<6;i++){float fi=float(i);vec2 c=(vec2(h(vec2(fi,2.2)),h(vec2(fi,5.1)))-.5)*vec2(1.1,1.7);',
+' float t0=9.2+fi*.16;float col_=clamp((T-t0)/1.0,0.,1.);',
+' float ig=smoothstep(t0+.85,t0+1.25,T);',
+' vec2 d=uv-c;float dd=length(d);',
+' float cr=mix(.2,.035,col_*col_*(3.-2.*col_));',
+' float gas=exp(-dd*dd/(cr*cr))*(.25+.55*f3(d*18.+fi*3.+vec2(T*.1)));',
+' fs+=mix(vec3(.42,.36,.75),vec3(.62,.56,.95),h(vec2(fi,8.)))*gas*1.5*(1.-ig*.55)*smoothstep(t0-.3,t0+.1,T);',
+' float aa=atan(d.y,d.x);float kk=floor((aa/6.2832+.5)*14.);float hh=h(vec2(kk,fi+9.));',
+' float pr=mix(cr*1.6,.01,col_);float pa=(kk+.5)/14.*6.2832-3.14159;',
+' vec2 q=d-vec2(cos(pa),sin(pa))*pr;float strk=exp(-dot(q,q)/.00025)*step(.45,hh);',
+' fs+=vec3(.6,.65,1.)*strk*(1.-col_)*.9*smoothstep(t0,t0+.2,T);',
+' float sz=.0012+.001*h(vec2(fi,1.));',
+' fs+=mix(vec3(.8,.88,1.),vec3(1.,.9,.7),h(vec2(fi,4.)))*(exp(-dd*dd/sz)*1.3+exp(-dd*dd/(sz*9.))*.3)*ig;',
+'}',
+'col=mix(col,fs,inStar);',
+'vec3 sn=fs;',
+'vec2 SP[3];SP[0]=vec2(-.34,.42);SP[1]=vec2(.36,.18);SP[2]=vec2(-.22,-.48);',
+'float ST0[3];ST0[0]=11.0;ST0[1]=11.55;ST0[2]=12.1;',
+'for(int i=0;i<3;i++){float fi=float(i);vec2 c=SP[i];float t0=ST0[i];vec2 d=uv-c;float dd=length(d);',
+' sn+=vec3(.75,.85,1.)*(exp(-dd*dd/.0006)*1.1+exp(-dd*dd/.0025)*.25)*smoothstep(10.4+fi*.2,10.9+fi*.2,T)*(1.-smoothstep(t0,t0+.5,T));',
+' float e=max(T-t0,0.);',
+' float shR=.015+e*.15;float shell=exp(-pow((dd-shR)/(.009+e*.009),2.));',
+' float sb=smoothstep(t0,t0+.35,T)*(1.-smoothstep(t0+.9,t0+1.7,T));',
+' float fil2=.6+.4*f3(vec2(atan(d.y,d.x)*3.,dd*20.-e*2.));',
+' sn+=mix(vec3(.7,.85,1.),vec3(1.,.85,.6),fi*.4)*shell*sb*fil2*1.1;',
+' sn+=vec3(.45,.55,.95)*exp(-dd*dd/(shR*shR*.5+.0005))*sb*.14;',
+' sn+=parts(d,vec2(0.),e/.8,0.,30.,fi+4.)*smoothstep(t0,t0+.3,T)*1.1;',
+' sn+=vec3(.7,.8,1.)*exp(-dd*dd/.0008)*smoothstep(t0+.2,t0+.6,T)*(1.-smoothstep(t0+1.2,t0+2.,T))*.6;',
+'}',
+'vec2 bc=vec2(.3,-.4);vec2 bd=uv-bc;float bdd=length(bd);float bt=T-11.9;',
+'float bcol=clamp(bt/.8,0.,1.);',
+'float bstar=exp(-bdd*bdd/.0012)*smoothstep(11.3,11.7,T)*(1.-smoothstep(11.9,12.3,T));',
+'sn+=vec3(.85,.9,1.)*(bstar+exp(-bdd*bdd/.004)*bstar*.25)*1.1;',
+'sn+=parts(bd,vec2(0.),bcol,1.,20.,7.7)*smoothstep(11.9,12.1,T)*.9;',
+'float bhOn=smoothstep(12.45,12.8,T);float bhr=.045;',
+'float lens=exp(-pow((bdd-bhr*1.55)/(.012),2.));',
+'float acc=env(T,12.5,.45,.5,1.1);',
+'float bang_=atan(bd.y,bd.x);',
+'sn+=vec3(1.,.82,.55)*lens*bhOn*(.55+.45*acc)*(.7+.3*cos(bang_*2.));',
+'sn+=vec3(1.,.7,.4)*exp(-pow(bd.y/(.012),2.))*exp(-abs(bd.x)/.12)*acc*.7*bhOn;',
+'sn=mix(sn,vec3(.002,.002,.006),smoothstep(bhr*1.15,bhr*.8,bdd)*bhOn);',
+'col=mix(col,sn,smoothstep(10.6,10.95,T));',
+'float gm=smoothstep(12.9,13.4,T);float tg=clamp((T-13.0)/1.6,0.,1.);',
+'vec2 g1=mix(vec2(-.55,.25),vec2(-.06,.02),tg),g2=mix(vec2(.55,-.22),vec2(.07,-.02),tg);',
+'vec3 gal=st*.8;',
+'for(int i=0;i<2;i++){vec2 c=i==0?g1:g2;vec2 d=uv-c;d=rot(float(i)*1.3+T*.25*(i==0?1.:-1.))*d;d.y*=1.5;',
+' float gr=length(d),ga=atan(d.y,d.x);float arms=pow(.5+.5*sin(2.*(ga+log(gr+.03)*2.5)),1.5);',
+' float dk=exp(-gr*7.);gal+=(vec3(.55,.65,1.)*arms*.9+vec3(.15,.15,.35)+vec3(1.,.88,.65)*exp(-gr*gr*400.)*.9)*dk;',
+' gal+=stars(d*30.+float(i)*5.,.85)*dk*.8;}',
+'float tail=exp(-pow((uv.y-.02)/.18,2.))*exp(-abs(uv.x)/.7)*tg*.12;gal+=vec3(.5,.55,.9)*tail;',
+'float sfb=env(T,13.9,.5,.4,1.0);vec2 md=uv-vec2(0.);',
+'float knots=smoothstep(.55,.8,f3(md*26.+3.))*exp(-dot(md,md)/.03);',
+'gal+=mix(vec3(.65,.8,1.),vec3(1.,.9,.75),f3(md*12.))*knots*sfb*1.3;',
+'gal+=vec3(.45,.55,.95)*exp(-dot(md,md)/.05)*sfb*.3;',
+'col=mix(col,gal,gm);',
+'float mwA=smoothstep(15.0,15.6,T);',
+'vec2 mp=rot(-T*.15)*vec2(uv.x,uv.y*1.25)*2.6;float mr=length(mp),ma=atan(mp.y,mp.x);',
+'float arms=pow(.5+.5*sin(2.*(ma+log(mr+.04)*2.8)),1.6);float disk=exp(-mr*2.2);',
+'vec3 mwC=(vec3(.5,.6,1.)*arms*1.1+vec3(.12,.14,.3)+vec3(1.,.86,.62)*exp(-mr*mr*90.)*.75)*disk;',
+'float dust=smoothstep(.45,.55,f3(mp*5.+3.))*.6;mwC*=1.-dust*arms;mwC+=stars(mp*9.,.86)*disk*.8;',
+'col=mix(col,mwC*.85+st*1.2,mwA);',
+'float s7=smoothstep(15.9,16.4,T);float ts=clamp((T-16.0)/2.0,0.,1.);',
+'float coll=clamp((T-16.1)/1.0,0.,1.);float ign=smoothstep(17.05,17.55,T);',
+'vec2 sp2=uv*1.3;float sr=length(sp2);',
+'float nebR=mix(2.4,.4,coll*coll*(3.-2.*coll));',
+'float cloud=fb(sp2/nebR*2.2*(1.+coll)+vec2(T*.05));vec3 neb=mix(vec3(.12,.05,.1),vec3(.55,.28,.2),cloud)*exp(-sr/nebR*1.1)*(.55+.45*coll);',
+'neb+=parts(sp2,vec2(0.),coll,1.,36.,11.3)*smoothstep(16.1,16.3,T)*1.;',
+'float core=(1.-exp(-exp(-sr*sr/(0.004+.03*(1.-coll)))*1.4))*(.25+.5*coll)+ign*.6*exp(-sr*sr/.004);',
+'float tilt=.38;vec2 dp=vec2(sp2.x,sp2.y/tilt);float dr=length(dp),da=atan(dp.y,dp.x);',
+'float diskR=smoothstep(.08,.16,dr)*smoothstep(.95,.6,dr);float dgap=.7+.3*sin(dr*40.);',
+'vec3 diskC=mix(vec3(.9,.55,.25),vec3(.5,.35,.3),dr)*diskR*dgap*smoothstep(17.1,17.8,T)*1.1;',
+'diskC*= (sp2.y>0.? .55:1.);',
+'float pln=0.;for(int i=0;i<4;i++){float k=float(i);float orb=.22+k*.17;vec2 pp=vec2(cos(T*(1.3-k*.25)+k*2.),sin(T*(1.3-k*.25)+k*2.)*tilt)*orb;pln+=smoothstep(.022,.008,length(sp2-pp));}',
+'vec3 sunC=neb+diskC+vec3(1.,.85,.55)*core*1.1+vec3(1.,.8,.5)*exp(-sr*7.)*.4*ign+vec3(.6,.75,1.)*pln*smoothstep(17.6,18.0,T)+st*.5;',
+'col=mix(col,sunC,s7);',
+'float te=clamp((T-18.2)/1.8,0.,1.);',
+'float ER=mix(.035,.62,te*te*(3.-2.*te));float e8=smoothstep(.2,.42,ER);',
+'vec3 earth=st*.9;',
+'if(r<ER*1.25){vec2 q=uv/ER;float d2=dot(q,q);',
+' if(d2<1.){float zq=sqrt(1.-d2);',
+'  float la=PL.x,lo=PL.y;vec3 F=vec3(cos(la)*cos(lo),cos(la)*sin(lo),sin(la));vec3 E=normalize(vec3(-sin(lo),cos(lo),0.));vec3 N=cross(F,E);',
+'  vec3 P=E*q.x+N*q.y+F*zq;',
+'  float lat=asin(clamp(P.z,-1.,1.)),lon=atan(P.y,P.x);',
+'  vec2 sp3=vec2(lon*1.6,lat*2.2);float cont=fb(sp3*1.7+vec2(2.))+.25*fb(sp3*5.);',
+'  float land=smoothstep(.6,.66,cont)*(1.-smoothstep(1.25,1.45,abs(lat)));',
+'  vec3 surf=mix(vec3(.03,.12,.38),vec3(.08,.28,.62),fb(sp3*3.));',
+'  surf=mix(surf,mix(vec3(.12,.32,.1),vec3(.45,.38,.2),fb(sp3*4.+9.)),land);',
+'  surf=mix(surf,vec3(.85,.88,.92),smoothstep(1.2,1.35,abs(lat)));',
+'  float cl=smoothstep(.52,.72,fb(vec2(lon*2.2,lat*3.5)*1.5+vec2(T*.02,5.)));',
+'  surf=mix(surf,vec3(.95),cl*.8);',
+'  float day=smoothstep(-.08,.12,dot(P,S));',
+'  vec3 lit=surf*(.06+.94*day)*(.55+.45*zq)+vec3(.25,.45,.9)*pow(1.-zq,2.5)*(.25+.75*day);',
+'  earth=mix(earth,lit,smoothstep(1.,.96,d2));}',
+' earth+=vec3(.3,.55,1.)*smoothstep(1.25,1.,sqrt(d2))*smoothstep(1.,1.04,sqrt(d2))*.8;}',
+'col=mix(col,earth,e8);',
+'if(C>.5){float ct=T;float k1=smoothstep(.4,1.2,ct),k2=smoothstep(1.6,2.4,ct);',
+' vec3 c0=cmbC*.9;vec3 c1c=mwC*1.2+st*1.2;',
+' col=mix(mix(c0,c1c,k1),earth,k2);}',
+'col*=1.-.25*r*r;',
+'col=mix(col,vec3(.02,.025,.06)+vec3(.07,.06,.13)*exp(-r*1.5),W0);',
+'col=mix(col,vec3(.02,.02,.05)+vec3(.03,.025,.05)*fb(uv*3.),F);gl_FragColor=vec4(max(col,0.),1.);}'].join('\n');
+function sh(t,s){ var o=gl.createShader(t); gl.shaderSource(o,s); gl.compileShader(o); return o; }
+var pr=gl.createProgram(); gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs)); gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs)); gl.linkProgram(pr);
+if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){ fallback(); return; }
+gl.useProgram(pr); var b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+var lp=gl.getAttribLocation(pr,'p'); gl.enableVertexAttribArray(lp); gl.vertexAttribPointer(lp,2,gl.FLOAT,false,0,0);
+var uR=gl.getUniformLocation(pr,'R'), uT=gl.getUniformLocation(pr,'T'), uF=gl.getUniformLocation(pr,'F'), uC=gl.getUniformLocation(pr,'C'), uW=gl.getUniformLocation(pr,'W0'), uS=gl.getUniformLocation(pr,'S'), uP=gl.getUniformLocation(pr,'PL');
+var dpr=window.devicePixelRatio||1, small=Math.min(innerWidth,innerHeight)<700;
+var scl=small?Math.min(1,Math.max(0.5,0.5*dpr)):0.75;
+function size(){ var w=Math.max(2,Math.round(innerWidth*scl)), hh=Math.max(2,Math.round(innerHeight*scl)); if(cv.width!==w||cv.height!==hh){ cv.width=w; cv.height=hh; } }
+window.__seIntroT=0;
+var wMix=waiting?1:0, sunT=0, SV=[0,0,1];
+function updSun(){ var s=sun(), dla=s.dec*Math.PI/180, dlo=s.lon*Math.PI/180, la=me.lat*Math.PI/180, lo=me.lon*Math.PI/180;
+var Sv=[Math.cos(dla)*Math.cos(dlo),Math.cos(dla)*Math.sin(dlo),Math.sin(dla)];
+var F=[Math.cos(la)*Math.cos(lo),Math.cos(la)*Math.sin(lo),Math.sin(la)], E=[-Math.sin(lo),Math.cos(lo),0], Nn=[F[1]*E[2]-F[2]*E[1],F[2]*E[0]-F[0]*E[2],F[0]*E[1]-F[1]*E[0]];
+var dt=function(u,v){return u[0]*v[0]+u[1]*v[1]+u[2]*v[2];}; SV=[dt(Sv,E),dt(Sv,Nn),dt(Sv,F)]; me.subsolar={lat:s.dec, lon:s.lon}; }
+updSun();
+function frame(){
+if(done&&!el.parentNode) return;
+var now=performance.now(), dt=Math.min(0.05,(now-(window.__seLast||now))/1000); window.__seLast=now;
+if(!waiting){ tc+=dt; wMix=Math.max(0,wMix-dt/0.8); }
+if(tc-sunT>5){ sunT=tc; updSun(); }
+var t=calm?tc*1.0:tc; if(waiting) t=0; window.__seIntroT=t;
+if(!waiting) cap.style.opacity='1';
+stage(t); facts(t);
+if(!waiting&&loaded&&!endAt&&tc>MIN) endAt=tc;
+if(!waiting&&loaded&&tc>MIN-0.8) handoff();
+var f=endAt?Math.min(1,(tc-endAt)/FADE):0;
+if(endAt&&f>=1) finish(false);
+size(); gl.viewport(0,0,cv.width,cv.height); gl.uniform2f(uR,cv.width,cv.height); gl.uniform1f(uT,t); gl.uniform1f(uF,f); gl.uniform1f(uC,calm?1:0); gl.uniform1f(uW,wMix); gl.uniform3f(uS,SV[0],SV[1],SV[2]); gl.uniform2f(uP,me.lat*Math.PI/180,me.lon*Math.PI/180); gl.drawArrays(gl.TRIANGLES,0,3);
+requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
 })();
 </script>
 
