@@ -382,6 +382,14 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
+
+
+
+
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -14187,7 +14195,7 @@ function p57mass(m){ var nf = function(x){ return x >= 1e7 ? x.toExponential(3) 
 function p57type(b){ return (P57_NAME[b.k] || b.k) + (b.type && typeof b.type === 'string' && b.type !== b.k && (b.k === 'planet' || b.k === 'moon' || b.k === 'star') ? ' (' + b.type + ')' : ''); }
 function p57state(b){ var an = (typeof P56 !== 'undefined' && P56.anim) ? P56.anim.filter(function(a){ return a.b === b; })[0] : null; return { m:b.m, r:an ? an.r1 : b.r, t:p57type(b), k:b.k }; }
 /* ---- 1. never leave the sandbox UI locked ---- */
-(function(){ var css = document.createElement('style'); css.textContent = '#sbvLegend,#sbvHint,#sbvSlow,#sbChip,#sbStats,#sbSpeedL,#p57ring,#p57hint{pointer-events:none}#sbvLegend span{display:inline-block;margin-right:8px}#p57ban{margin:6px 0;padding:6px 8px;background:rgba(255,207,122,.14);border:1px solid #6b5a2e;border-radius:6px;font-size:12px;transition:opacity 1s}#p57ring{position:fixed;left:0;top:0;width:100%;height:100%;z-index:2}html body.sbOn #sbWrap #sbTop{right:118px!important}#p57hint{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:6;font-size:11px;color:#cfe3ff;background:rgba(8,14,30,.8);border:1px solid #33426B;border-radius:8px;padding:3px 9px;transition:opacity 1s}'; document.head.appendChild(css); })();
+(function(){ var css = document.createElement('style'); css.textContent = '#sbvLegend,#sbvHint,#sbvSlow,#sbChip,#sbStats,#sbSpeedL,#p57ring,#p57hint{pointer-events:none}#sbvLegend span{display:inline-block;margin-right:8px}#p57ban{margin:6px 0;padding:6px 8px;background:rgba(255,207,122,.14);border:1px solid #6b5a2e;border-radius:6px;font-size:12px;transition:opacity 1s}#p57ring{position:fixed;left:0;top:0;width:100%;height:100%;z-index:2}html body.sbOn #sbWrap #sbTop{right:118px!important}@media (max-width:600px){html body.sbOn #sbWrap #sbTop{right:8px!important}#p57reset{top:auto!important;right:auto!important;left:10px!important;bottom:calc(150px + env(safe-area-inset-bottom))!important}}#p57hint{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:6;font-size:11px;color:#cfe3ff;background:rgba(8,14,30,.8);border:1px solid #33426B;border-radius:8px;padding:3px 9px;transition:opacity 1s}'; document.head.appendChild(css); })();
 function p57unlock(why){ try {
   if (!document.body.classList.contains('sbOn')) return; var o = $('sbvOriginBtn'); if (!o) return; var n = 0;
   for (var a = document.body; a; a = null){ if (a.hasAttribute && a.hasAttribute('inert')) a.removeAttribute('inert'); }
@@ -14339,6 +14347,45 @@ function p57resetBtn(){ var on = document.body.classList.contains('sbOn'), bt = 
     bt.addEventListener('click', function(e){ e.stopPropagation(); try { p39reset(); } catch (er) { try { sbClear(); SB_PRESETS[0][2](); } catch (e2) {} } try { SB.paused = false; var pb = $('sbPlay'); if (pb) pb.textContent = '\u23f8'; p57unlock('reset'); } catch (e3) {} }, true); document.body.appendChild(bt); }
   bt.style.display = on ? '' : 'none'; }
 setInterval(function(){ try { p57resetBtn(); if (SB.on) p57names(); } catch (e) {} }, 500);
+
+/* ---- 12. numeric inputs: select the whole value on focus so typing replaces it (desktop + phone) ---- */
+document.addEventListener('focusin', function(e){ var t = e.target; if (t && t.tagName === 'INPUT' && /^(number|text|search|tel)$/.test(t.type)){ t.p57sel = true; setTimeout(function(){ try { t.select(); } catch (er) {} }, 0); } }, true);
+document.addEventListener('mouseup', function(e){ var t = e.target; if (t && t.p57sel){ e.preventDefault(); t.p57sel = false; try { t.select(); } catch (er) {} } }, true);
+document.addEventListener('touchend', function(e){ var t = e.target; if (t && t.p57sel){ t.p57sel = false; setTimeout(function(){ try { t.select(); } catch (er) {} }, 30); } }, true);
+/* ---- 13. habitability factors are clickable and editable; edits go back into the physics ---- */
+(function(){ var css = document.createElement('style'); css.textContent = '#p56out .p56t tr{cursor:pointer}#p56out .p56t tr:hover{background:rgba(120,160,255,.10)}#p56out .p56t td:nth-child(3):after{content:" \u270e";color:#7f95c8}#p57hed{margin:6px 0;padding:8px;border:1px solid #3a528c;border-radius:8px;background:rgba(20,34,70,.6);font-size:12px}#p57hed input{width:84px;background:#0b1226;color:#dbe8ff;border:1px solid #33426B;border-radius:5px;padding:2px 4px}#p57hed button{margin-left:6px}'; document.head.appendChild(css); })();
+(function(){ var h0 = p56hab; p56hab = function(b, s, r){ var h = h0.apply(this, arguments); try { s = s || p56ensure(b); if (s.dT){ h.Ts += s.dT; h.liquid = h.wet && h.P >= 0.00611 && h.Ts >= 273.15 && h.Ts < h.Tb; } } catch (e) {} return h; }; })();
+var P57_MAG = { earth:1, mercury:0.011, venus:0, mars:0, moon:0, jupiter:20000, saturn:580, uranus:50, neptune:27 };
+function p57mag(b, s){ if (s.mag == null){ var k = String(b.type || b.name || '').toLowerCase(); s.mag = P57_MAG[k] != null ? P57_MAG[k] : (s.isEarth ? 1 : 0); } return s.mag; }
+(function(){ var i0 = p56items; p56items = function(b, s, h){ var it = i0.apply(this, arguments); try { var m = p57mag(b, s);
+  it.push({ n:'Magnetic field', v:(m >= 100 ? Math.round(m).toLocaleString() : m.toPrecision(2)) + '\u00d7 Earth (dipole moment)', thr:'about Earth\u2019s or stronger shields the air from the stellar wind; Mars lost most of its air after its field faded (NASA MAVEN) (est.)', l:m >= 0.3 ? 0 : 1, note:m < 0.3 ? 'air slowly stripped over millions of years (est.)' : '' }); } catch (e) {} return it; }; })();
+var P57_HE = [
+  [/^Surface temperature/, 'Surface temperature', 'K', function(b, s, h){ return Math.round(h.Ts); }, function(b, s, h, v){ s.dT = (s.dT || 0) + (v - h.Ts); }, 'Set by adding or removing greenhouse warming (est.); star, distance and air still apply.'],
+  [/^Liquid water/, 'Water / ice (of mass)', '%', function(b, s){ return Math.round(s.cmp.h2o*1000)/10; }, function(b, s, h, v){ var o = {}; for (var k in s.cmp) o[k] = s.cmp[k]*100; o.h2o = v; s.cmp = p56pickOne(s.cmp, o); }, 'Earth\u2019s oceans are about 0.02% of its mass.'],
+  [/^Gravity/, 'Surface gravity', 'g', function(b, s, h){ return +(h.g/9.81).toFixed(3); }, function(b, s, h, v){ if (!(v > 0)) return; var c = $('p40auto'); if (c) c.checked = false; var rr = p57state(b).r; P56.anim = P56.anim.filter(function(x){ return x.b !== b; }); b.r = rr; b.m = v*9.81*rr*rr/SB.G; SB.accelInit = false; }, 'Changes the mass with the radius kept (g = GM/R\u00b2). Tick auto-size in the editor to let the radius follow the mass instead.'],
+  [/^Air pressure/, 'Surface pressure', 'atm', function(b, s, h){ return +h.Patm.toPrecision(3); }, function(b, s, h, v){ var g = SB.G*b.m/(b.r*b.r); s.atmM = Math.max(0, v)*1.01325e5*4*Math.PI*b.r*b.r/g; }, 'Earth: 1 atm; Mars: 0.006; Venus: 92.'],
+  [/^Oxygen/, 'Oxygen (of air)', '%', function(b, s){ return Math.round(s.atm.o2*1000)/10; }, function(b, s, h, v){ p57gas(s, 'o2', v); }, 'Earth: 20.9%.'],
+  [/^Carbon dioxide/, 'CO\u2082 (of air)', '%', function(b, s){ return +(s.atm.co2*100).toPrecision(3); }, function(b, s, h, v){ p57gas(s, 'co2', v); }, 'Earth: 0.042% (NOAA 2024).'],
+  [/^Flammable/, 'Methane (of air)', '%', function(b, s){ return +(s.atm.ch4*100).toPrecision(3); }, function(b, s, h, v){ p57gas(s, 'ch4', v); }, 'Earth: 0.0002%.'],
+  [/^(Star UV|Habitable zone|Tidal locking)/, 'Distance from its star', 'AU', function(b, s, h){ return +h.dstar.toPrecision(4); }, function(b, s, h, v){ p57moveTo(b, v); }, 'Moves it onto a circular orbit at that distance (real gravity takes over).'],
+  [/^Magnetic field/, 'Magnetic field', '\u00d7 Earth', function(b, s){ return p57mag(b, s); }, function(b, s, h, v){ s.mag = Math.max(0, v); }, 'Earth = 1; Mercury 0.011; Venus and Mars about 0 today.'],
+  [/^Impacts/, 'Impact energy so far', 'J', function(b){ return b.impE || 0; }, function(b, s, h, v){ b.impE = Math.max(0, v); }, 'Set 0 to clear past impacts. Chicxulub \u2248 4\u00d710\u00b2\u00b3 J.']];
+function p57gas(s, k, v){ var o = {}; for (var q in s.atm) o[q] = s.atm[q]*100; o[k] = Math.max(0, Math.min(100, v)); s.atm = p56pickOne(s.atm, o); }
+function p57moveTo(b, au){ var hs = p56hostStar(b); if (!hs || !hs.o || !(au > 0)) return; var st = hs.o, r = [b.p[0]-st.p[0], b.p[1]-st.p[1], b.p[2]-st.p[2]], d = Math.hypot(r[0], r[1], r[2]) || 1, u = [r[0]/d, r[1]/d, r[2]/d], vr = [b.v[0]-st.v[0], b.v[1]-st.v[1], b.v[2]-st.v[2]];
+  var L = [r[1]*vr[2]-r[2]*vr[1], r[2]*vr[0]-r[0]*vr[2], r[0]*vr[1]-r[1]*vr[0]], Ln = Math.hypot(L[0], L[1], L[2]); if (Ln < 1e-9) L = [0, 0, 1]; else L = [L[0]/Ln, L[1]/Ln, L[2]/Ln];
+  var t = [L[1]*u[2]-L[2]*u[1], L[2]*u[0]-L[0]*u[2], L[0]*u[1]-L[1]*u[0]], R = au*SB.AU, vc = Math.sqrt(SB.G*(st.m + b.m)/R);
+  b.p = [st.p[0] + u[0]*R, st.p[1] + u[1]*R, st.p[2] + u[2]*R]; b.v = [st.v[0] + t[0]*vc, st.v[1] + t[1]*vc, st.v[2] + t[2]*vc]; SB.accelInit = false; try { SBV.hist[b.id] = []; } catch (e) {} }
+document.addEventListener('click', function(e){ var tr = e.target && e.target.closest && e.target.closest('#p56out .p56t tr'); if (!tr) return; var nb = tr.querySelector('b'); if (!nb) return; var name = nb.textContent;
+  var spec = null; P57_HE.forEach(function(x){ if (!spec && x[0].test(name)) spec = x; }); if (!spec) return;
+  var b = P43 && P43.info; if (!b) return; b = p43live(b); var s = p56ensure(b), h = p56hab(b, s);
+  var old = $('p57hed'); if (old) old.remove(); var box = document.createElement('div'); box.id = 'p57hed';
+  box.innerHTML = '<b>Edit: ' + spec[1] + '</b><br><input id="p57hv" type="number" step="any" value="' + spec[3](b, s, h) + '"> ' + spec[2] + '<button id="p57hok">Apply</button><button id="p57hx">Cancel</button><br><small style="color:#9fb2d8">' + spec[5] + '</small>';
+  var out = $('p56out'); out.parentNode.insertBefore(box, out); var inp = $('p57hv'); setTimeout(function(){ try { inp.focus(); inp.select(); } catch (er) {} }, 0);
+  var apply = function(){ var v = +inp.value; if (!isFinite(v)) return; var b2 = p43live(b), s2 = p56ensure(b2), h2 = p56hab(b2, s2); spec[4](b2, s2, h2, v); try { p56redo(b2, 'comp'); } catch (er) {} box.remove(); p40after(b2); try { p56refresh(true); } catch (er) {} sbToast(spec[1] + ' set to ' + v + ' ' + spec[2] + ' \u2014 habitability re-checked (est.)'); };
+  $('p57hok').onclick = apply; inp.onkeydown = function(ev){ if (ev.key === 'Enter') apply(); }; $('p57hx').onclick = function(){ box.remove(); }; }, true);
+/* ---- 14. build tag so we can tell which build is running ---- */
+var P57_BUILD = 'build Dec13-1139';
+(function(){ function tag(){ if ($('p57build')) return; var d = document.createElement('div'); d.id = 'p57build'; d.textContent = P57_BUILD; d.style.cssText = 'position:fixed;left:4px;bottom:2px;z-index:2147483646;font-size:10px;color:#9fb2d8;opacity:.75;pointer-events:none;font-family:monospace'; document.body.appendChild(d); } if (document.body) tag(); else document.addEventListener('DOMContentLoaded', tag); setTimeout(tag, 1500); })();
 
 /* ---------- about / credits ---------- */
 (function(){
