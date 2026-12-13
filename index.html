@@ -343,6 +343,7 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -13489,9 +13490,12 @@ var P53 = { on:false, a:0, last:0 };
 function p53start(){ try { if (typeof cancelTrip === 'function') cancelTrip(); } catch (e) {} try { closeInfo(); } catch (e) {} try { p7menuOff(); } catch (e) {}
   if (!P31 || !P31.mw){ toast('The galaxy model is still loading - try again in a moment'); return; }
   MODE = 'far'; rebuildActive(); P53.on = true; P53.a = 0.6; P53.last = performance.now(); P23.switched = Date.now(); p53tick(true); }
-function p53stop(){ if (!P53.on) return; P53.on = false; curSpeed = 0; var m = $('p53sun'); if (m) m.style.display = 'none'; var c = $('p53chip'); if (c) c.style.display = 'none'; }
+function p53stop(){ if (!P53.on) return; P53.on = false; try { if (P23.pts) P23.pts.forEach(function(p){ if (p.userData.p53op != null){ p.material.opacity = p.userData.p53op; p.userData.p53op = null; } }); } catch (e) {} curSpeed = 0; var m = $('p53sun'); if (m) m.style.display = 'none'; var c = $('p53chip'); if (c) c.style.display = 'none'; }
 function p53tick(force){ if (!P53.on) return; if (trip || journey || MODE !== 'far'){ p53stop(); return; }
   var now = performance.now(), dt = Math.min(0.1, (now - P53.last)/1000); P53.last = now; P53.a += dt*0.06;
+  /* the nearby catalogue stars pile up into a white blob around the Sun from this far out: fade them so only the gold ring marks the Sun */
+  if (P23.pts) P23.pts.forEach(function(p){ if (p.userData.p53op == null) p.userData.p53op = p.material.opacity; p.material.opacity = p.userData.p53op*0.06; });
+  var n1 = $('p7n1'); if (n1 && n1.textContent !== 'Milky Way overview') n1.textContent = 'Milky Way overview';
   var c = P31.mw.userData.c, el = 0.85, v = [Math.cos(P53.a)*Math.cos(el), Math.sin(P53.a)*Math.cos(el), Math.sin(el)], Z = p21galToScene(v), D = P36REAL ? 95000 : 170;
   ship.pos = [c[0] + Z[0]*D, c[1] + Z[1]*D, c[2] + Z[2]*D]; setHeading(norm3([c[0] - ship.pos[0], c[1] - ship.pos[1], c[2] - ship.pos[2]])); curSpeed = 0;
   var m = $('p53sun'); if (!m){ m = document.createElement('div'); m.id = 'p53sun'; m.innerHTML = '<i></i><span>Sun \u00b7 you are here</span>'; document.body.appendChild(m); }
