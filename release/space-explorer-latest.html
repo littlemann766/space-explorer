@@ -320,6 +320,9 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -715,6 +718,7 @@ body.p7browse #p20wind{bottom:calc(9rem + env(safe-area-inset-bottom))!important
  body.sbOn:not(.p45more) #p38time{bottom:calc(8px + env(safe-area-inset-bottom))!important}
 }
 body.p45more #p45play{display:none!important}
+@media (max-width:420px){#sbTop{gap:4px}#sbTop button{padding:6px 8px!important;font-size:13.5px!important;min-height:40px}}
 </style></head>
 <body class="hudCollapsedAuto"><div id="seIntro" style="position:fixed;inset:0;z-index:100;background:#000;cursor:pointer;touch-action:none">
 <canvas id="seIntroC" style="position:absolute;inset:0;width:100%;height:100%;display:block"></canvas>
@@ -11043,16 +11047,20 @@ function sbWire(){
     if (SB.pending && SB.pending.mode === 'add'){ var w = sbScreenToPlane(e.clientX, e.clientY); SB.pending.p = w; SB.pending.start = [e.clientX, e.clientY]; drag = 'aim'; return; }
     drag = Object.keys(pts).length > 1 ? 'pinch' : 'rot'; SB.lastPt = [e.clientX, e.clientY]; SB.pinch0 = null; });
   cv.addEventListener('pointermove', function(e){ if (!pts[e.pointerId]) return; pts[e.pointerId] = [e.clientX, e.clientY];
-    if (drag === 'aim'){ var w = sbScreenToPlane(e.clientX, e.clientY); var d = [w[0]-SB.pending.p[0], w[1]-SB.pending.p[1], 0]; SB.pending.dir = norm3(d); sbShowArrow(SB.pending.p, SB.pending.dir); return; }
+    if (drag === 'aim'){ var w = sbScreenToPlane(e.clientX, e.clientY); var d = [w[0]-SB.pending.p[0], w[1]-SB.pending.p[1], 0]; SB.pending.dir = norm3(d); sbShowArrow(SB.pending.p, SB.pending.dir);
+      var L = SB.pending.start ? Math.hypot(e.clientX - SB.pending.start[0], e.clientY - SB.pending.start[1]) : 0; /* drag length sets the speed: about 110 px = a circular-orbit speed */
+      if (L >= 12){ var hv0 = sbHeaviest(), vref = hv0 ? Math.sqrt(SB.G*hv0.m/Math.max(dist3(SB.pending.p, hv0.p), hv0.r)) : 20000; SB.pending.sp = vref*L/110; var dd = SB.pending.dir, vv = [(hv0 ? hv0.v[0] : 0) + dd[0]*SB.pending.sp, (hv0 ? hv0.v[1] : 0) + dd[1]*SB.pending.sp, (hv0 ? hv0.v[2] : 0)];
+        if (typeof sbvShowPath === 'function') try { sbvShowPath(sbvPath(SB.pending.p, vv)); } catch (x) {} sbToast('Speed ' + (SB.pending.sp/1000).toFixed(2) + ' km/s (' + (L/110).toFixed(2) + '× orbit speed) — release to place'); } else SB.pending.sp = 0;
+      return; }
     var ks = Object.keys(pts);
     if (ks.length > 1){ var a = pts[ks[0]], b = pts[ks[1]], d2 = Math.hypot(a[0]-b[0], a[1]-b[1]); if (SB.pinch0) SB.view.D *= SB.pinch0/d2; SB.pinch0 = d2; return; }
     if (drag === 'rot'){ SB.view.yaw -= (e.clientX - SB.lastPt[0])*0.006; SB.view.pitch = Math.max(-1.5, Math.min(1.5, SB.view.pitch + (e.clientY - SB.lastPt[1])*0.006)); SB.lastPt = [e.clientX, e.clientY]; } });
   function up(e){ delete pts[e.pointerId];
     if (drag === 'aim' && SB.pending){ var P = SB.pending, hv = sbHeaviest(), sp = 0, dir = P.dir;
-      if (hv){ var r = dist3(P.p, hv.p) || 1; sp = Math.sqrt(SB.G*hv.m/r); if (!dir){ var rr = norm3([P.p[0]-hv.p[0], P.p[1]-hv.p[1], 0]); dir = [-rr[1], rr[0], 0]; } }
+      if (hv){ var r = dist3(P.p, hv.p) || 1; sp = P.sp || Math.sqrt(SB.G*hv.m/r); if (!dir){ var rr = norm3([P.p[0]-hv.p[0], P.p[1]-hv.p[1], 0]); dir = [-rr[1], rr[0], 0]; } }
       dir = dir || [0,0,0];
       var b = sbAdd(P.k, P.p, [(hv ? hv.v[0] : 0) + dir[0]*sp, (hv ? hv.v[1] : 0) + dir[1]*sp, (hv ? hv.v[2] : 0) + dir[2]*sp]);
-      if (b) sbToast('Added ' + b.name + ' at ' + (sp/1000).toFixed(2) + ' km/s'); SB.pending = null; SB.arrow.visible = false; }
+      if (b) sbToast('Added ' + b.name + ' at ' + (sp/1000).toFixed(2) + ' km/s'); SB.pending = null; SB.arrow.visible = false; try { if (SBV.path) SBV.path.visible = false; } catch (x) {} }
     drag = null; }
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', function(e){ e.preventDefault(); SB.view.D *= Math.exp(e.deltaY*0.0015); }, { passive:false });
@@ -12686,6 +12694,7 @@ p20tick = function(){ p20tick_p35(); try { p35tick(); } catch (e) { console.warn
 /* inside the wind bubble: no wireframe grid across the view, just a faint tint */
 (function(){ var tk = p20tick; p20tick = function(){ tk.apply(this, arguments); try { if (P35.bub && P35.wire && P35.bub.visible){ var R = (P35.bub.scale && P35.bub.scale.x) || P35.R || 1, dd = P35.bub.position.length(), inside = dd < R*1.03; P35.wire.visible = !inside; P35.bub.material.opacity = inside ? 0.025 : 0.07; } } catch (e) {} }; })();
 
+var P36G_ON = false;
 
 /* Phase 36 (Dec 13): REAL SIZE everywhere outside the Solar System (default). 1 map unit = 1 light-year, every star, cluster and galaxy at its
    true position and true size; the ship/camera is the floating origin (everything is placed relative to it each frame) and the depth buffer is
@@ -12698,11 +12707,12 @@ if (P36REAL){
   p23farV = function(){ var vly = speedC()/3.156e7, nn = nearest(), s = nn && nn.b ? nn.surf : 1e3; if (nn && nn.b && p36ext(nn.b)) s = p36extS(); return Math.max(Math.min(vly, Math.max(s*1.5, 3e-4)), Math.min(vly, 3e-4), s < 2 ? s*1.0 : 0, s < 0.02 ? 2.5e-4 : 0); }; /* near a star you can always fly in within a few seconds */
 }
 function p36glows(){
-  if (MODE !== 'far') return;
+  if (MODE !== 'far'){ if (P36G_ON){ P36G_ON = false; bodies.forEach(function(b){ if (b.group && b.p36pt) b.group.children.forEach(function(ch){ if (ch.isSprite && ch.userData.p36s0){ ch.material.sizeAttenuation = true; ch.material.needsUpdate = true; ch.scale.copy(ch.userData.p36s0); } else if (ch.isMesh) ch.visible = true; }); }); } return; } /* Dec 13: leaving the map put the screen-sized star glows back (a left-over one filled system view with a grid) */
+  P36G_ON = true;
   for (var i = 0; i < bodies.length; i++){ var b = bodies[i]; if (b.realm !== 'far' || !b.p36pt || !b.group || !b.group.visible) continue;
     var r = brad(b) || 1e-7; b.group.scale.setScalar(r);
     var q = bpos(b), d = dist3(q, ship.pos), k = Math.max(0.012, Math.min(0.05, 0.05 - 0.01*Math.log10(Math.max(d, 1e-4) + 1)));
-    b.group.children.forEach(function(ch){ if (ch.isSprite){ if (ch.material.sizeAttenuation !== false){ ch.material.sizeAttenuation = false; ch.material.needsUpdate = true; } ch.scale.set(k/r, k/r, 1); } else if (ch.isMesh) ch.visible = d < r*400; });
+    b.group.children.forEach(function(ch){ if (ch.isSprite){ if (!ch.userData.p36s0) ch.userData.p36s0 = ch.scale.clone(); if (ch.material.sizeAttenuation !== false){ ch.material.sizeAttenuation = false; ch.material.needsUpdate = true; } ch.scale.set(k/r, k/r, 1); } else if (ch.isMesh) ch.visible = d < r*400; });
   }
 }
 function p36chip(){
@@ -13198,6 +13208,28 @@ function p45ui(){ var h = $('sbvHint'); if (h && !h.p45){ h.p45 = true; h.style.
   var bar = $('p38time'); if (bar && !$('p45more')){ var mb = document.createElement('button'); mb.id = 'p45more'; mb.title = 'more controls'; mb.textContent = '\u22ef'; mb.onclick = function(){ document.body.classList.toggle('p45more'); }; bar.appendChild(mb);
     var pl = $('sbPlay'); if (pl && IS_PHONE){ var pc = document.createElement('button'); pc.id = 'p45play'; pc.textContent = SB.paused ? '\u25b6' : '\u23f8'; pc.onclick = function(){ pl.click(); }; bar.insertBefore(pc, bar.firstChild); } }
   var pc2 = $('p45play'); if (pc2){ var t = SB.paused ? '\u25b6' : '\u23f8'; if (pc2.textContent !== t) pc2.textContent = t; } }
+
+/* p44 (Sandbox only): tidal heating glow and Roche-limit breakup for planets and moons near something much heavier.
+   Roche limit (est.): d = k x r_moon x (M / m)^(1/3), k = 2.44 for fluid / low-density bodies, 1.5 for rocky ones (between the rigid 1.26 and fluid 2.44 cases). */
+var P44 = { warned:{} };
+function p44roche(big, sm){ var rho = sm.m/(4/3*Math.PI*Math.pow(sm.r, 3)), k = rho < 2500 ? 2.44 : 1.5; return k*sm.r*Math.pow(big.m/sm.m, 1/3); }
+function p44break(big, sm, rR){ sm.alive = false; var N = Math.max(12, Math.min(80, SB.maxDebris ? SB.maxDebris() : 60)), rel = [sm.p[0]-big.p[0], sm.p[1]-big.p[1], sm.p[2]-big.p[2]], R = Math.hypot(rel[0], rel[1], rel[2]) || 1, u = [rel[0]/R, rel[1]/R, rel[2]/R];
+  var vrel = [sm.v[0]-big.v[0], sm.v[1]-big.v[1], sm.v[2]-big.v[2]], dv = Math.sqrt(SB.G*big.m/R)*sm.r/R*2; /* tidal stretch: spread along the orbit by about the speed difference across the body */
+  for (var i = 0; i < N; i++){ var s = (i/(N - 1) - 0.5)*2, off = [sm.p[0] + u[0]*sm.r*s*1.5, sm.p[1] + u[1]*sm.r*s*1.5, sm.p[2] + u[2]*sm.r*s*1.5], j = (Math.random() - 0.5)*0.3;
+    var vv = [sm.v[0] - u[0]*0 + vrel[0]*s*0 + (-u[1])*dv*s*(1 + j), sm.v[1] + u[0]*dv*s*(1 + j), sm.v[2] + (Math.random() - 0.5)*dv*0.05];
+    sbAdd({ n:'ring debris', m:sm.m/N, r:Math.max(sm.r/Math.cbrt(N), 1e3), col:sm.col || 0xc8b49a, k:'debris' }, off, vv, { debris:true, force:true, name:sm.name + ' debris' }); }
+  try { sbResult('<b>' + sm.name + ' crossed ' + big.name + '\u2019s Roche limit and was pulled apart</b>', [['Roche limit (est.)', sbFmtL(rR)], ['Rule used', 'd = k \u00d7 r \u00d7 (M/m)^(1/3), k = 2.44 fluid, 1.5 rocky (est.)'], ['What happens next', 'the pieces spread along the orbit into a ring; some may clump back into moonlets']]); } catch (e) {}
+}
+(function(){ var e0 = sbEvents; sbEvents = function(){ var r = e0.apply(this, arguments); try {
+  var B = SB.bodies, H = B.filter(function(b){ return b.alive && !b.debris && b.k !== 'halo'; }).sort(function(a, c){ return c.m - a.m; }).slice(0, 6);
+  for (var q = 0; q < B.length; q++){ var sm = B[q]; if (!sm.alive || sm.debris || sm.moonlet || sm.k === 'star' || sm.k === 'bh' || sm.k === 'ns' || sm.k === 'wd' || sm.k === 'halo' || sm.k === 'gstar'){ if (sm) sm.tidalF = 0; continue; }
+    var f = 0; for (var h = 0; h < H.length; h++){ var big = H[h]; if (big === sm || big.m < 10*sm.m) continue; var d = dist3(big.p, sm.p), rR = p44roche(big, sm);
+      if (d < rR && d > big.r + sm.r && !(big.k === 'bh' || big.k === 'ns')){ p44break(big, sm, rR); r = true; break; }
+      if (d < 2.5*rR) f = Math.max(f, Math.min(1, (2.5*rR - d)/(1.5*rR))); }
+    sm.tidalF = f; if (f > 0.2 && !P44.warned[sm.id]){ P44.warned[sm.id] = 1; try { sbToast(sm.name + ' is being squeezed by tides and heating up (est.)'); } catch (e) {} } }
+  } catch (e) {} return r; }; })();
+(function(){ var s0 = sbvSlowmo; sbvSlowmo = function(){ try { SB.bodies.forEach(function(b){ var pm = SBV.planets && SBV.planets[b.id]; if (!pm || !pm.material || b.molten || b.tempK) return; var f = b.tidalF || 0;
+  if (f > 0){ pm.material.emissive = pm.material.emissive || new THREE.Color(); pm.material.emissive.setRGB(0.7*f, 0.18*f, 0.03*f); pm.userData.tid = true; } else if (pm.userData.tid){ pm.material.emissive.setRGB(0, 0, 0); pm.userData.tid = false; } }); } catch (e) {} return s0.apply(this, arguments); }; })();
 
 /* ---------- about / credits ---------- */
 (function(){
