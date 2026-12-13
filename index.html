@@ -397,6 +397,11 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
+
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -14410,7 +14415,7 @@ document.addEventListener('click', function(e){ var tr = e.target && e.target.cl
   var apply = function(){ var v = +inp.value; if (!isFinite(v)) return; var b2 = p43live(b), s2 = p56ensure(b2), h2 = p56hab(b2, s2); spec[4](b2, s2, h2, v); try { p56redo(b2, 'comp'); } catch (er) {} box.remove(); p40after(b2); try { p56refresh(true); } catch (er) {} sbToast(spec[1] + ' set to ' + v + ' ' + spec[2] + ' \u2014 habitability re-checked (est.)'); };
   $('p57hok').onclick = apply; inp.onkeydown = function(ev){ if (ev.key === 'Enter') apply(); }; $('p57hx').onclick = function(){ box.remove(); }; }, true);
 /* ---- 14. build tag so we can tell which build is running ---- */
-var P57_BUILD = 'build Dec13-1152';
+var P57_BUILD = 'build Dec13-1200';
 (function(){ function tag(){ if ($('p57build')) return; var d = document.createElement('div'); d.id = 'p57build'; d.textContent = P57_BUILD; d.style.cssText = 'position:fixed;left:4px;bottom:2px;z-index:2147483646;font-size:10px;color:#9fb2d8;opacity:.75;pointer-events:none;font-family:monospace'; document.body.appendChild(d); } if (document.body) tag(); else document.addEventListener('DOMContentLoaded', tag); setTimeout(tag, 1500); })();
 /* ---- 15. far-away header agrees with the Sun marker: show where the SHIP is, plus the distance to the object's centre ---- */
 (function(){ var fl = fmtLy; fmtLy = function(){ var s = fl.apply(this, arguments); return typeof s === 'string' ? s.replace(/(\d)\.00 (thousand|million|billion|trillion)/, '$1 $2') : s; }; })();
@@ -14435,6 +14440,35 @@ function p57lblWire(){ try { (P21.labels || []).forEach(function(L){ if (L.p57w 
   L.el.addEventListener('click', function(ev){ ev.stopPropagation(); var f = p57lblFind(L); if (!f){ if (typeof toast === 'function') toast('No place to fly to for ' + p57lblName(L)); return; }
     f.e.go(); if (f.near && typeof toast === 'function') toast('Flying to ' + f.e.name + ' (the catalogued place at ' + p57lblName(L) + ')'); }); }); } catch (e) {} }
 setInterval(p57lblWire, 2000); p57lblWire();
+
+
+/* 17. km inputs: plain numbers, exact what you typed (15000, 15,000, "15000 km"), out-of-range reason; ejecta never faster than the impact; escape-speed note explains itself */
+function p57num(s){ s = String(s == null ? '' : s).toLowerCase().replace(/,/g, '').replace(/\s+/g, '').replace(/km$/, ''); if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/.test(s)) return NaN; return parseFloat(s); }
+function p57plain(v, sig){ if (!isFinite(v)) return ''; var a = Math.abs(v); if (a === 0) return '0'; if (a >= 1e-3 && a < 1e15) return Number(v.toPrecision(sig || 6)).toLocaleString('en-US', { maximumFractionDigits: a < 1 ? 6 : a < 100 ? 3 : 0 }); return v.toPrecision(4); }
+function p57msg(el, txt){ var id = el.id + '_why', m = document.getElementById(id); if (!txt){ if (m) m.remove(); return; } if (!m){ m = document.createElement('div'); m.id = id; m.style.cssText = 'color:#ffb4a0;font-size:12px;margin:2px 0 6px'; var row = el.closest('.p40row') || el.parentNode; row.parentNode.insertBefore(m, row.nextSibling); } m.textContent = txt; }
+function p57kmWire(){ ['p40r', 'p40m'].forEach(function(id){ var el = document.getElementById(id); if (!el) return;
+  if (!el.p57k){ el.p57k = 1; var orig = el.onchange; el.type = 'text'; el.setAttribute('inputmode', 'decimal'); el.value = p57plain(p57num(el.value), 4);
+    el.onchange = function(ev){ var v = p57num(this.value);
+      if (!isFinite(v)){ p57msg(this, 'Please type a number, for example 15000 or 15,000' + (id === 'p40r' ? ' km.' : '.')); return; }
+      if (id === 'p40r'){ if (v < 0.001){ p57msg(this, 'Radius must be at least 0.001 km (1 metre).'); return; } if (v > 2e9){ p57msg(this, 'Radius can be at most 2,000,000,000 km. The biggest known stars are about 1.2 billion km across in radius (est.).'); return; } }
+      else if (!(v > 0)){ p57msg(this, 'Mass must be more than 0.'); return; }
+      p57msg(this, ''); var typed = v, nA = (typeof P56 !== 'undefined' && P56.anim) ? P56.anim.length : 0; this.value = String(v); if (orig) orig.call(this, ev); this.value = p57plain(typed, 8);
+      if (id === 'p40r' && P57.lastB){ var bb = P57.lastB, el2 = this, want = typed*1000, an = (typeof P56 !== 'undefined' && P56.anim) ? P56.anim.filter(function(q){ return q.b && q.b.id === bb.id; })[0] : null, rTo = an ? (an.r1 || bb.r) : bb.r;
+        var bid = bb.id, fix = function(){ var lb = SB.bodies.filter(function(x){ return x.id === bid && x.alive; })[0]; if (!lb) return; bb = lb; if (typeof P56 !== 'undefined' && P56.anim) P56.anim = P56.anim.filter(function(q){ return !q.b || q.b.id !== bid; }); if (Math.abs(lb.r - want) > 1e-6*want){ lb.r = want; lb.rho = lb.m/(4/3*Math.PI*want*want*want); lb.g = SB.G*lb.m/(want*want); } };
+        fix(); setTimeout(fix, 50); setTimeout(fix, 400); setTimeout(function(){ fix(); setTimeout(fix, 200); setTimeout(fix, 1200); if (Math.abs(rTo - want) > 0.01*want) p57msg(document.getElementById('p40r') || el2, 'Kept your ' + p57plain(typed, 8) + ' km. In reality an object this ' + (rTo < want ? 'compact' : 'puffed-up') + ' would settle to about ' + p57plain(rTo/1000, 4) + ' km.'); }, 900); } };
+(function(){ var pa = p40after; p40after = function(b){ P57.lastB = b; return pa.apply(this, arguments); }; })(); }
+  if (document.activeElement !== el && /e/i.test(el.value)){ var v2 = p57num(el.value); if (isFinite(v2)) el.value = p57plain(v2, 4); } }); }
+setInterval(p57kmWire, 250);
+function p57escNote(big){ if (!big || !big.r) return null; var v = Math.sqrt(2*SB.G*big.m/big.r), t = (v/1000).toLocaleString('en-US', { maximumFractionDigits: v < 1e4 ? 2 : 0 }) + ' km/s at its surface (radius ' + p57plain(big.r/1000, 4) + ' km)', Rn = 0;
+  try { if (big.k === 'star' && typeof p40star === 'function') Rn = p40star(big.m/SB.MS).R*6.957e8; else if ((big.k === 'planet' || big.k === 'moon') && typeof p40planetR === 'function') Rn = p40planetR(big.m/SB.ME)*6.371e6; } catch (e) {}
+  if (Rn > 0 && big.r > 3*Rn) t += '. Low escape speed because the radius is ' + p57plain(big.r/1000, 4) + ' km, about ' + p57plain(big.r/Rn, 3) + '\u00d7 normal for this mass, so ejecta escape easily';
+  return ['Escape speed of ' + big.name, t]; }
+(function(){ var c4 = sbCollide; sbCollide = function(a, b){ var id0 = SB.nextId, M = a.m + b.m, R = Math.max(a.r, b.r), vr = Math.hypot(a.v[0]-b.v[0], a.v[1]-b.v[1], a.v[2]-b.v[2]), ve = Math.sqrt(2*SB.G*M/Math.max(R, 1)), vimp = Math.sqrt(vr*vr + ve*ve), plain = a.k !== 'bh' && b.k !== 'bh';
+  if (plain && !a.debris && !b.debris && !P57.row){ P57.row = { esc:p57escNote(a.m >= b.m ? a : b) }; } c4(a, b);
+  if (plain){ var big = a.alive && b.alive ? (a.m >= b.m ? a : b) : a.alive ? a : b.alive ? b : null, cap = 0.9*vimp, ref = big ? big.v : [(a.m*a.v[0]+b.m*b.v[0])/M, (a.m*a.v[1]+b.m*b.v[1])/M, (a.m*a.v[2]+b.m*b.v[2])/M];
+    SB.bodies.forEach(function(d){ if (d.id >= id0 && d.debris && d.alive){ var w = [d.v[0]-ref[0], d.v[1]-ref[1], d.v[2]-ref[2]], s = Math.hypot(w[0], w[1], w[2]); if (s > cap){ var f = cap/s; d.v = [ref[0]+w[0]*f, ref[1]+w[1]*f, ref[2]+w[2]*f]; } } }); } }; })();
+(function(){ var pl = p38plume; p38plume = function(big, cp, n, vrel, vimp){ var id0 = SB.nextId, r = pl.apply(this, arguments), cap = Math.max(0, 0.9*(vimp || 0));
+  if (cap > 0) SB.bodies.forEach(function(d){ if (d.id >= id0 && d.debris && d.alive){ var w = [d.v[0]-big.v[0], d.v[1]-big.v[1], d.v[2]-big.v[2]], s = Math.hypot(w[0], w[1], w[2]); if (s > cap){ var f = cap/s; d.v = [big.v[0]+w[0]*f, big.v[1]+w[1]*f, big.v[2]+w[2]*f]; } } }); return r; }; })();
 
 
 /* ---------- about / credits ---------- */
