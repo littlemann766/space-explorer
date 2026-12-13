@@ -326,6 +326,8 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -8038,7 +8040,7 @@ volTick = function(dt){
   if (P6.dots){ var sd = P6.on && MODE === 'far'; P6.dots.visible = sd; if (sd) P6.dots.position.set(-ship.pos[0], -ship.pos[1], -ship.pos[2]); }
   var hs = MODE === 'sys' ? byId[activeSys] : null, pl = $('p6play');
   if (pl){ var want = !!(hs && hs.p6planets && hs.p6planets.length); if (want === pl.classList.contains('hidden')) pl.classList.toggle('hidden', !want); }
-  P4.spawned.forEach(function(b){ if (!b.p6rings) return; var vis = MODE === 'sys' && activeSys === b.id; b.p6rings.forEach(function(r){ r.visible = vis; if (vis) r.position.set(-ship.pos[0], -ship.pos[1], -ship.pos[2]); }); });
+  bodies.forEach(function(b){ if (!b.p6rings || !b.p6rings.length) return; /* Dec 13: every system with planets, not only the first-spawned ones */ var vis = MODE === 'sys' && activeSys === b.id; b.p6rings.forEach(function(r){ r.visible = vis; if (vis) r.position.set(-ship.pos[0], -ship.pos[1], -ship.pos[2]); }); });
   if (hs && hs.p6planets && P6.play && !journey && !trip && dt > 0 && dt < 0.5){
     hs.p6planets.forEach(function(q){ if (!q.p6per) return; var o = q.pos.sys, ox = o[0], oz = o[2];
       q.p6ang += dt*6.2832/(q.p6per*hs.p6k); var nx = q.p6a*Math.cos(q.p6ang), nz = q.p6a*Math.sin(q.p6ang); q.pos.sys = [nx, 0, nz];
@@ -12699,6 +12701,18 @@ p20tick = function(){ p20tick_p35(); try { p35tick(); } catch (e) { console.warn
 
 /* inside the wind bubble: no wireframe grid across the view, just a faint tint */
 (function(){ var tk = p20tick; p20tick = function(){ tk.apply(this, arguments); try { if (P35.bub && P35.wire && P35.bub.visible){ var R = (P35.bub.scale && P35.bub.scale.x) || P35.R || 1, dd = P35.bub.position.length(), inside = dd < R*1.03; P35.wire.visible = !inside; P35.bub.material.opacity = inside ? 0.025 : 0.07; } } catch (e) {} }; })();
+
+/* Dec 13: orbit rings for every planet system in system view (systems built by hand had none) */
+var P47 = {};
+(function(){ var tk = p20tick; p20tick = function(){ tk.apply(this, arguments); try {
+  Object.keys(P47).forEach(function(k){ var on = MODE === 'sys' && activeSys === k; P47[k].forEach(function(r){ r.visible = on; }); });
+  if (MODE !== 'sys' || !activeSys) return; var st = byId[activeSys]; if (!st || (st.p6rings && st.p6rings.length)) return;
+  if (!P47[activeSys]){ P47[activeSys] = []; var c = (st.pos && st.pos.sys) || [0, 0, 0];
+    activeList.forEach(function(q){ if (q === st || !q.pos || !q.pos.sys || !(q.kind === 'planet' || q.kind === 'exoplanet' || q.type === 'planet' || q.kind === 'dwarf')) return; if (q.parent && q.parent !== st.id && q.parent !== st) return;
+      var p = q.pos.sys, R = Math.hypot(p[0]-c[0], p[1]-c[1], p[2]-c[2]); if (!(R > 0)) return; var pts = []; for (var k = 0; k <= 128; k++){ var t = k/128*6.2832; pts.push(new THREE.Vector3(Math.cos(t), 0, Math.sin(t))); }
+      var ring = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color:0x6f86c8, transparent:true, opacity:0.4, depthWrite:false })); ring.scale.setScalar(R); ring.frustumCulled = false; ring.userData.c = c; scene.add(ring); P47[activeSys].push(ring); }); }
+  P47[activeSys].forEach(function(r){ var c = r.userData.c; r.position.set(c[0]-ship.pos[0], c[1]-ship.pos[1], c[2]-ship.pos[2]); });
+} catch (e) {} }; })();
 
 var P36G_ON = false;
 
