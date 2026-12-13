@@ -233,6 +233,8 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -11286,14 +11288,15 @@ function p23build(){
     for (var j = 0; j < n; j++){ pos[j*3] = arr[j*6]; pos[j*3+1] = arr[j*6+1]; pos[j*3+2] = arr[j*6+2]; col[j*3] = arr[j*6+3]; col[j*3+1] = arr[j*6+4]; col[j*3+2] = arr[j*6+5]; }
     var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     var p = new THREE.Points(g, new THREE.PointsMaterial({ size:k ? (coarse ? 1.6 : 1.15) : (coarse ? 2.8 : 2.3), sizeAttenuation:false, vertexColors:true, transparent:true, opacity:0, depthWrite:false, blending:THREE.AdditiveBlending }));
-    p.frustumCulled = false; scene.add(p); return p;
+    p.frustumCulled = false; p.raycast = function(){}; return p;
   });
 }
 function p23tick(){
   if (!P23.built){ try { p23build(); } catch (e) { console.warn(e); P23.built = true; } }
   /* auto switch between the solar-system map and the star map in free flight (no trip running) */
   try {
-    if ((MODE === 'compressed' || MODE === 'true') && !trip && !journey){
+    P23.fc = (P23.fc || 0) + 1;
+    if ((MODE === 'compressed' || MODE === 'true') && !trip && !journey && P23.fc % 12 === 0){
       var r = estimateReal(ship.pos), km = Math.sqrt(r[0]*r[0]+r[1]*r[1]+r[2]*r[2]), ly = km/LY_KM;
       if (ly > 0.05){
         var dir = p23solToFar([r[0]/km, r[1]/km, r[2]/km]), u = fFar(ly), f = p23solToFar(fwd());
@@ -11309,6 +11312,8 @@ function p23tick(){
     }
   } catch (e) { console.warn(e); }
   if (!P23.pts) return;
+  if (MODE !== 'far'){ if (P23.pts[0].parent) P23.pts.forEach(function(p){ scene.remove(p); }); return; }
+  if (!P23.pts[0].parent) P23.pts.forEach(function(p){ scene.add(p); });
   var far = MODE === 'far', sl = Math.max(1e-4, (typeof P21 !== 'undefined' && P21.shipLy) || 0), fa = far ? Math.max(0.35, Math.min(1, (Math.log10(sl) + 2.5)/1.0)) : 0;
   P23.pts.forEach(function(p, k){ p.visible = far; p.material.opacity = (k ? 0.55 : 1)*fa; if (far) p.position.set(-ship.pos[0], -ship.pos[1], -ship.pos[2]); });
 }
