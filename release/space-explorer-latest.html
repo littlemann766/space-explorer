@@ -344,6 +344,9 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -8188,7 +8191,7 @@ p6visit = function(hi, pn){ if (P7.rank[hi] != null){ P7.cur = P7.rank[hi]; p7sh
 setInterval(function(){
   var b = journey ? journey.target : (trip ? trip.target : currentPlace), nm = b ? b.lblText : '', d = '';
   try {
-    if (MODE === 'far'){ var er = estimateReal(ship.pos), ly = Math.sqrt(er[0]*er[0] + er[1]*er[1] + er[2]*er[2])/LY_KM; d = fmtLy(ly) + ' from the Sun'; }
+    if (MODE === 'far'){ var er = estimateReal(ship.pos), ly = Math.sqrt(er[0]*er[0] + er[1]*er[1] + er[2]*er[2])/LY_KM; d = fmtLy(ly) + ' from the Sun'; var q54 = typeof p54name === 'function' ? p54name() : ''; if (q54) nm = q54; }
     else if (MODE === 'sys'){ var h = byId[activeSys], dk = Math.sqrt(ship.pos[0]*ship.pos[0] + ship.pos[1]*ship.pos[1] + ship.pos[2]*ship.pos[2])*1e6; d = fmtAU(dk) + ' from ' + h.lblText; }
     else if (b && b.real && !journey && !trip && b.realm === 'solar'){ d = fmtAU(Math.sqrt(b.real[0]*b.real[0] + b.real[1]*b.real[1] + b.real[2]*b.real[2])) + ' from the Sun'; }
     else { var sd = dist3(estimateReal(ship.pos), [0, 0, 0]); d = fmtAU(sd) + ' from the Sun'; }
@@ -11791,21 +11794,23 @@ function p26build(){
   var g1 = new THREE.BufferGeometry(); g1.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g1.setAttribute('color', new THREE.BufferAttribute(col, 3));
   P26.local = new THREE.LineSegments(g1, new THREE.LineBasicMaterial({ vertexColors:true, transparent:true, opacity:0.3, depthWrite:false, blending:THREE.AdditiveBlending })); P26.local.frustumCulled = false; P26.local.visible = false; scene.add(P26.local);
   /* galaxy view: whole orbits around Sgr A* for a sample of these stars (flat 230 km/s rotation curve, est.) */
-  var coarse = typeof p13coarse === 'function' && p13coarse(), M = coarse ? 80 : 160, VC = 230*KL, q2 = 0.81, GC = [26670, 0, -68], dt = 1e5, STEPS = 2600, EVERY = 40;
-  var opos = [], ocol = [];
+  var coarse = typeof p13coarse === 'function' && p13coarse(), M = 240, KEEP = coarse ? 10 : 18, VC = 230*KL, q2 = 0.81, GC = [26670, 0, -68], dt = 1e5, STEPS = 2600, EVERY = 40;
+  var opos = [], ocol = [], kept = 0;
   for (var m = 0; m < Math.min(M, P26.stars.length); m++){
     var s2 = m === 0 ? P26.stars[P26.stars.length - 1] : P26.stars[Math.floor(m*P26.stars.length/M)];
     var x = [s2.p[0] - GC[0], s2.p[1] - GC[1], s2.p[2] - GC[2]], v = [s2.v[0]*KL, s2.v[1]*KL, s2.v[2]*KL], last = null;
     function acc(x){ var den = x[0]*x[0] + x[1]*x[1] + x[2]*x[2]/q2, f = -VC*VC/den; return [f*x[0], f*x[1], f*x[2]/q2]; }
-    var a0 = acc(x);
+    var a0 = acc(x), tp = [], tc = [], rmax = 0, zmax = 0, rmin = 1e9; /* Dec 13: keep only tidy, near-circular disc orbits: a messy scribble of long ellipses is not how the disc moves */
     for (var st = 0; st <= STEPS; st++){
       if (st % EVERY === 0){ var sc2 = p21galToScene([x[0] + GC[0], x[1] + GC[1], x[2] + GC[2]]), pk = [sc2[0]*P21.k, sc2[1]*P21.k, sc2[2]*P21.k];
-        if (last){ opos.push(last[0], last[1], last[2], pk[0], pk[1], pk[2]); var cc = m === 0 ? [1, 0.8, 0.35] : [0.4, 0.6, 1]; ocol.push(cc[0], cc[1], cc[2], cc[0], cc[1], cc[2]); } last = pk; }
+        var rr = Math.hypot(x[0], x[1]); rmax = Math.max(rmax, rr); rmin = Math.min(rmin, rr); zmax = Math.max(zmax, Math.abs(x[2]));
+        if (last){ tp.push(last[0], last[1], last[2], pk[0], pk[1], pk[2]); var cc = m === 0 ? [1, 0.8, 0.35] : [0.4, 0.6, 1]; tc.push(cc[0], cc[1], cc[2], cc[0], cc[1], cc[2]); } last = pk; }
       v = [v[0] + a0[0]*dt*0.5, v[1] + a0[1]*dt*0.5, v[2] + a0[2]*dt*0.5]; x = [x[0] + v[0]*dt, x[1] + v[1]*dt, x[2] + v[2]*dt]; a0 = acc(x); v = [v[0] + a0[0]*dt*0.5, v[1] + a0[1]*dt*0.5, v[2] + a0[2]*dt*0.5];
     }
+    if ((m === 0 || (kept < KEEP && rmax < 36000 && rmin > 14000 && zmax < 1500 && (rmax - rmin) < 4500)) && tp.length){ for (var u = 0; u < tp.length; u++){ opos.push(tp[u]); ocol.push(tc[u]); } kept++; }
   }
   var g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(opos, 3)); g2.setAttribute('color', new THREE.Float32BufferAttribute(ocol, 3));
-  P26.orbits = new THREE.LineSegments(g2, new THREE.LineBasicMaterial({ vertexColors:true, transparent:true, opacity:0.14, depthWrite:false, blending:THREE.AdditiveBlending })); P26.orbits.frustumCulled = false; P26.orbits.visible = false; scene.add(P26.orbits);
+  P26.orbits = new THREE.LineSegments(g2, new THREE.LineBasicMaterial({ vertexColors:true, transparent:true, opacity:0.11, depthWrite:false, blending:THREE.AdditiveBlending })); P26.orbits.frustumCulled = false; P26.orbits.visible = false; scene.add(P26.orbits);
   /* featured-system helices: one Line per planet / star, filled each frame */
   P26.feat = {};
 }
@@ -13506,6 +13511,24 @@ function p53tick(force){ if (!P53.on) return; if (trip || journey || MODE !== 'f
 (function(){ var tk = p20tick; p20tick = function(){ tk.apply(this, arguments); try { p53tick(); } catch (e) {} }; })();
 (function(){ var t = $('top'); if (!t || $('p53btn')) return; var b = document.createElement('button'); b.id = 'p53btn'; b.textContent = 'Galaxy overview'; b.title = 'A slow fly-around of the Milky Way from outside'; b.addEventListener('click', function(e){ e.stopPropagation(); P53.on ? p53stop() : p53start(); }); var f = $('p48top'); t.insertBefore(b, f || null); })();
 ['keydown', 'wheel'].forEach(function(ev){ addEventListener(ev, function(){ if (P53.on) p53stop(); }, { passive:true }); });
+
+/* header far from any body: name the region instead of the last place visited (Dec 13) */
+function p54name(){ try {
+  if (MODE !== 'far' || trip || journey || P53.on) return '';
+  var er = estimateReal(ship.pos), ly = Math.sqrt(er[0]*er[0] + er[1]*er[1] + er[2]*er[2])/LY_KM, b = currentPlace;
+  if (ly < 1000) return '';
+  if (b && b.real){ var dx = er[0] - b.real[0], dy = er[1] - b.real[1], dz = er[2] - b.real[2]; if (Math.sqrt(dx*dx + dy*dy + dz*dz)/LY_KM < 500) return ''; }
+  var c = P31 && P31.mw && P31.mw.userData.c; if (!c) return '';
+  var D = Math.hypot(ship.pos[0] - c[0], ship.pos[1] - c[1], ship.pos[2] - c[2]);
+  return D < 40000 ? 'Inside the Milky Way' : D < 250000 ? 'Milky Way, outside view' : 'Open space between galaxies';
+} catch (e) { return ''; } }
+
+/* far out (beyond ~15,000 ly) the nearby catalogue stars pile into a white blob at the Sun: fade them there, bring them back when you come closer (Dec 13) */
+(function(){ var tk = p20tick; p20tick = function(){ tk.apply(this, arguments); try {
+  if (!P23.pts || P53.on) return;
+  var out = MODE === 'far' && (P21.shipLy || 0) > 15000;
+  P23.pts.forEach(function(p){ if (out){ if (p.userData.p53op == null) p.userData.p53op = p.material.opacity; p.material.opacity = p.userData.p53op*0.06; } else if (p.userData.p53op != null){ p.material.opacity = p.userData.p53op; p.userData.p53op = null; } });
+} catch (e) {} }; })();
 
 /* ---------- about / credits ---------- */
 (function(){
