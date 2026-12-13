@@ -372,6 +372,8 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -14268,6 +14270,7 @@ sbDt = function(B){ var sp = p57split(B), nd = sp[0], deb = sp[1], d1 = nd.lengt
     if (!skip && t < tau) tau = t; }
   return Math.min(d1, tau < 1e30 ? 0.3*tau : 1e30); };
 (function(){ var st1 = sbStep; sbStep = function(dt){
+  for (var z = 0; z < SB.bodies.length; z++){ var zb = SB.bodies[z]; if (!(zb.m > 0 && zb.r > 0 && isFinite(zb.m + zb.r))){ p57sanitize(); break; } }
   var sp = p57split(SB.bodies), deb = sp[1]; if (!deb.length) return st1(dt);
   var nd = sp[0], H0 = p57heavy(nd), P0 = H0.map(function(h){ return h.p.slice(); });
   SB.bodies = nd; try { st1(dt); } finally { SB.bodies = SB.bodies.concat(deb); }
@@ -14285,6 +14288,37 @@ sbDt = function(B){ var sp = p57split(B), nd = sp[0], deb = sp[1], d1 = nd.lengt
       else { sbCollide(hit, d); } ev++; }
     if (!(isFinite(d.p[0]) && isFinite(d.v[0]))) { d.alive = false; ev++; } }
   if (ev){ SB.bodies = SB.bodies.filter(function(b){ return b.alive; }); SB.accelInit = false; sbDirty(); } }; })();
+
+/* ---- 7. keep the sandbox alive: drop broken (non-finite) bodies instead of letting every frame throw ---- */
+function p57sanitize(){ var bad = 0; SB.bodies.forEach(function(b){ var ok = isFinite(b.p[0] + b.p[1] + b.p[2] + b.v[0] + b.v[1] + b.v[2] + b.m + b.r) && b.m > 0 && b.r > 0; if (!ok){ b.alive = false; bad++; } });
+  if (bad){ SB.bodies = SB.bodies.filter(function(b){ return b.alive; }); SB.accelInit = false; sbDirty(); sbToast('Removed ' + bad + ' broken object(s) so the sandbox keeps running'); } return bad; }
+(function(){ var lp = sbLoop; sbLoop = function(){ var e0 = P57.err; lp.apply(this, arguments); if (P57.err !== e0){ try { p57sanitize(); } catch (e) {} } }; })();
+(function(){ var pa = p40after; p40after = function(b){ var r = pa.apply(this, arguments); try { p57sanitize(); } catch (e) {} return r; }; })();
+/* ---- 8. slow-mo ONLY for a real collision course (never for a plain close pass), and only when the option is on ---- */
+sbvSlowmo = function(list){ try { p45ui(); } catch (e) {} try { p38tick(); } catch (e) { if (!P38.err){ P38.err = 1; console.warn(e); } } if (P38.imp) return;
+  var now = performance.now(), note = $('sbvSlow');
+  if (SBV.slowUntil && now > SBV.slowUntil && !SBV.slowActive){ if (SBV.savedSpeed){ SB.speed = SBV.savedSpeed; var sl = $('sbSpeed'); if (sl) sl.value = Math.log10(SB.speed); } SBV.savedSpeed = 0; SBV.slowUntil = 0; }
+  if (note) note.style.display = SBV.savedSpeed ? '' : 'none';
+  if (!P43.slowOn || P43.suppress){ if (SBV.savedSpeed){ SB.speed = p43user(); SBV.savedSpeed = 0; SBV.slowUntil = 0; } SBV.slowActive = false; return; }
+  if (SB.paused || SB.replay != null) return;
+  var real = list.filter(function(b){ return !b.debris && !b.moonlet && b.k !== 'gstar' && b.k !== 'halo'; }), top = real.slice().sort(function(x, y){ return y.m - x.m; })[0];
+  var movers = real.filter(function(b){ return !top || b.m >= top.m*1e-9 || b.thrown; }).slice(0, 60), big = movers.slice().sort(function(x, y){ return y.m - x.m; }).slice(0, 5), tmin = 1e300;
+  big.forEach(function(g){ movers.forEach(function(o){ if (o === g) return; var dx = o.p[0]-g.p[0], dy = o.p[1]-g.p[1], dz = o.p[2]-g.p[2], d = Math.sqrt(dx*dx + dy*dy + dz*dz), rx = o.v[0]-g.v[0], ry = o.v[1]-g.v[1], rz = o.v[2]-g.v[2], v2 = rx*rx + ry*ry + rz*rz, vr = -(rx*dx + ry*dy + rz*dz)/d; if (vr <= 0 || v2 <= 0) return;
+    var R = g.r + o.r, miss = Math.sqrt(Math.max(0, d*d - vr*vr*d*d/v2 /* d^2 sin^2 */ ))*0 + Math.sqrt(Math.max(0, d*d*(1 - (vr*vr)/v2))), bc = R*Math.sqrt(1 + 2*SB.G*(g.m + o.m)/(R*v2));
+    if (miss > bc) return; /* a close pass, not a collision */ var t = (d - R)/vr; if (t < tmin) tmin = t; }); });
+  SBV.slowActive = tmin < 1e300 && tmin < SB.speed*1.2;
+  if (SBV.slowActive){ var want = Math.max(tmin/2.5, 1e-3); if (SBV.savedSpeed) want = SB.speed; if (want < SB.speed){ if (!SBV.savedSpeed) SBV.savedSpeed = SB.speed; SB.speed = want; } SBV.slowUntil = now + 2500; } };
+/* ---- 9. the ... button on desktop opens a small drawer ---- */
+function p57drawer(){ var d = $('p57drawer'); if (d){ d.style.display = d.style.display === 'none' ? '' : 'none'; p57drawerFill(); return; }
+  d = document.createElement('div'); d.id = 'p57drawer'; d.style.cssText = 'position:fixed;right:12px;bottom:128px;z-index:8;background:rgba(8,14,30,.94);border:1px solid #33426B;border-radius:10px;padding:10px 12px;font-size:13px;color:#dbe8ff;min-width:250px';
+  d.innerHTML = '<div id="p57dst"></div><label style="display:block;margin:6px 0"><input type="checkbox" id="p57dslow"> Slow-mo on impacts <small style="color:#9fb2d8">(only real collisions)</small></label><div class="sbGrid"><button id="p57dplay">Pause / Resume</button><button id="p57dstep">Step \u25b8</button></div><div id="p57dacc" style="font-size:11px;color:#ffcf7a;margin-top:6px"></div><div style="font-size:11px;color:#9fb2d8;margin-top:6px">Wheel over the time bar, or Shift + wheel, changes speed.</div>';
+  document.body.appendChild(d);
+  $('p57dslow').onchange = function(){ var i = document.querySelector('#p43slow input'); if (i && i.checked !== this.checked) i.click(); };
+  $('p57dplay').onclick = function(){ $('sbPlay').click(); p57drawerFill(); }; $('p57dstep').onclick = function(){ var s = $('p38step'); if (s) s.click(); p57drawerFill(); };
+  p57drawerFill(); }
+function p57drawerFill(){ var d = $('p57drawer'); if (!d || d.style.display === 'none') return; $('p57dst').innerHTML = (SB.paused ? '<b style="color:#ffcf7a">Paused</b>' : '<b style="color:#6fe39a">Running</b>') + ' \u00b7 1 s = ' + sbFmtT(SB.speed);
+  var i = document.querySelector('#p43slow input'); if (i) $('p57dslow').checked = i.checked; $('p57dacc').textContent = SB.behind && !SB.paused ? 'Accuracy limit: this device cannot keep up at this speed, so the sim is running slower than shown.' : ''; }
+setInterval(function(){ try { var m = $('p45more'); if (m && !m.p57){ m.p57 = 1; var orig = m.onclick; m.onclick = function(e){ if (window.matchMedia('(max-width:600px)').matches) return orig.call(this, e); p57drawer(); }; } p57drawerFill(); } catch (e) {} }, 700);
 
 /* ---------- about / credits ---------- */
 (function(){
