@@ -407,6 +407,8 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -13337,8 +13339,8 @@ function p43mass(force){ var el = $('p43mass'), b = P43.info; if (!el || !b) ret
   if (rer && !force){ var foc = document.activeElement, busy = foc && pn.contains(foc) && /INPUT|SELECT/.test(foc.tagName);
     if (!busy && (!P43.rt || now - P43.rt > 500)){ P43.rt = now; P43.lastM = b.m; sbvInfo(b); return; } } /* re-draw the whole panel so header, edit fields and stats all show the new mass */
   if (!force && P43.t && now - P43.t < 250) return; P43.t = now;
-  var mt = b.m/SB.MS > 0.01 ? Number((b.m/SB.MS).toPrecision(7)).toLocaleString() + ' Suns' : b.m/SB.ME > 1e-4 ? Number((b.m/SB.ME).toPrecision(7)).toLocaleString() + ' Earth masses' : b.m.toExponential(4) + ' kg';
-  var sunU = b.m/SB.MS > 0.01, fm = function(m){ return sunU ? Number((m/SB.MS).toPrecision(4)).toLocaleString() + ' Suns' : m/SB.ME > 1e-4 ? Number((m/SB.ME).toPrecision(4)).toLocaleString() + ' Earth masses' : m.toExponential(2) + ' kg'; };
+  var mt = b.m/SB.MS > 0.01 ? Number((b.m/SB.MS).toPrecision(7)).toLocaleString('en-US',{maximumSignificantDigits:7}) + ' Suns' : b.m/SB.ME > 1e-4 ? Number((b.m/SB.ME).toPrecision(7)).toLocaleString('en-US',{maximumSignificantDigits:7}) + ' Earth masses' : b.m.toExponential(4) + ' kg';
+  var sunU = b.m/SB.MS > 0.01, fm = function(m){ return sunU ? Number((m/SB.MS).toPrecision(4)).toLocaleString('en-US',{maximumSignificantDigits:7}) + ' Suns' : m/SB.ME > 1e-4 ? Number((m/SB.ME).toPrecision(4)).toLocaleString('en-US',{maximumSignificantDigits:7}) + ' Earth masses' : m.toExponential(2) + ' kg'; };
   var g = b.k !== 'bh' && b.r ? SB.G*b.m/(b.r*b.r) : 0;
   var h = '<b>Live mass:</b> ' + mt + (b.gainN ? '<br>+' + fm(b.gain) + ' gained from ' + b.gainN + ' impact' + (b.gainN > 1 ? 's' : '') + (b.lost > 0 ? ' \u00b7 ' + fm(b.lost) + ' thrown off as ejecta' : '') : '') + (g ? '<br>Surface gravity ' + (g/9.81).toPrecision(4) + ' g \u00b7 size ' + sbFmtL(2*b.r) : '');
   if (el.innerHTML !== h) el.innerHTML = h; }
@@ -14208,7 +14210,7 @@ function p56refresh(force){ var o = $('p56out'), pn = $('sbPanel'); if (!o || !p
 /* p57: sandbox round 2 (Dec 13) - UI self-heal + loop guard, mass-edit before/after, BH capture physics, true fragment size, colour by origin, debris hit rings, wheel speed */
 var P57 = { fixed:[], err:0, snap:{}, swallowed:0, hov:null, row:null, fr:0 };
 var P57_NAME = { bh:'black hole', ns:'neutron star', wd:'white dwarf', star:'star', planet:'planet', moon:'moon', debris:'debris', ast:'asteroid', comet:'comet', gstar:'star' };
-function p57mass(m){ var nf = function(x){ return x >= 1e7 ? x.toExponential(3) : Number(x.toPrecision(4)).toLocaleString(); }; return m/SB.MS > 0.01 ? nf(m/SB.MS) + ' Suns' : m/SB.ME > 1e-4 ? nf(m/SB.ME) + ' Earth masses' : m.toExponential(3) + ' kg'; }
+function p57mass(m){ var nf = function(x){ return x >= 1e7 ? x.toExponential(3) : Number(x.toPrecision(4)).toLocaleString('en-US',{maximumSignificantDigits:7}); }; return m/SB.MS > 0.01 ? nf(m/SB.MS) + ' Suns' : m/SB.ME > 1e-4 ? nf(m/SB.ME) + ' Earth masses' : m.toExponential(3) + ' kg'; }
 function p57type(b){ return (P57_NAME[b.k] || b.k) + (b.type && typeof b.type === 'string' && b.type !== b.k && (b.k === 'planet' || b.k === 'moon' || b.k === 'star') ? ' (' + b.type + ')' : ''); }
 function p57state(b){ var an = (typeof P56 !== 'undefined' && P56.anim) ? P56.anim.filter(function(a){ return a.b === b; })[0] : null; return { m:b.m, r:an ? an.r1 : b.r, t:p57type(b), k:b.k }; }
 /* ---- 1. never leave the sandbox UI locked ---- */
@@ -14377,7 +14379,9 @@ fmtN = function(v, d){ if (v == null) return 'not listed'; if (Math.abs(v) >= 10
 (function(){ var tk = p20tick; p20tick = function(){ tk.apply(this, arguments); try { if (typeof P18 !== 'undefined' && P18.grp && !P18.p57){ P18.p57 = 1; P18.grp.children.forEach(function(l, i){ var o = P18_LIST[i >> 1]; if (o && o[2] > 0.95 && l.material){ l.userData.p55o = 0.1; l.material.opacity = Math.min(l.material.opacity, 0.1); } }); } } catch (e) {} }; })();
 
 /* ---- 11. names follow the live mass; a Reset button that is always on top ---- */
-function p57names(){ SB.bodies.forEach(function(b){ if (b.debris || !b.name) return; var m = /\(([\d.,]+) Suns\)/.exec(b.name); if (!m) return; var v = b.m/SB.MS, t = v >= 100 ? Math.round(v).toLocaleString() : Number(v.toPrecision(3)).toLocaleString(); if (m[1] !== t) b.name = b.name.replace(m[0], '(' + t + ' Suns)'); }); }
+function p57mtxt(v){ return v >= 1e9 ? Number((v/1e9).toPrecision(3)) + ' billion' : v >= 1e6 ? Number((v/1e6).toPrecision(3)) + ' million' : v >= 100 ? Math.round(v).toLocaleString('en-US') : Number(v.toPrecision(3)).toLocaleString('en-US'); }
+function p57names(){ SB.bodies.forEach(function(b){ if (b.debris || !b.name) return; var m = /\(([\d.,]+(?: (?:million|billion))?) Suns([,)])/.exec(b.name); if (!m) return; var t = p57mtxt(b.m/SB.MS); if (m[1] !== t) b.name = b.name.replace(m[0], '(' + t + ' Suns' + m[2]); }); }
+(function(){ var pa = p40after; p40after = function(b){ try { p57names(); } catch (e) {} return pa.apply(this, arguments); }; })();
 function p57resetBtn(){ var on = document.body.classList.contains('sbOn'), bt = $('p57reset');
   if (!bt){ bt = document.createElement('button'); bt.id = 'p57reset'; bt.textContent = '\u21bb Reset'; bt.title = 'Reset this scenario to its start (R)'; bt.style.cssText = 'position:fixed;right:10px;top:10px;z-index:2147483647;pointer-events:auto;background:#1d3a24;color:#e6ffe9;border:1px solid #4f9a62;border-radius:10px;padding:8px 14px;font-weight:700;font-size:14px;cursor:pointer';
     bt.addEventListener('click', function(e){ e.stopPropagation(); try { p39reset(); } catch (er) { try { sbClear(); SB_PRESETS[0][2](); } catch (e2) {} } try { p57resetPost(); p57unlock('reset'); } catch (e3) {} }, true); document.body.appendChild(bt); }
@@ -14420,7 +14424,7 @@ document.addEventListener('click', function(e){ var tr = e.target && e.target.cl
   var apply = function(){ var v = +inp.value; if (!isFinite(v)) return; var b2 = p43live(b), s2 = p56ensure(b2), h2 = p56hab(b2, s2); spec[4](b2, s2, h2, v); try { p56redo(b2, 'comp'); } catch (er) {} box.remove(); p40after(b2); try { p56refresh(true); } catch (er) {} sbToast(spec[1] + ' set to ' + v + ' ' + spec[2] + ' \u2014 habitability re-checked (est.)'); };
   $('p57hok').onclick = apply; inp.onkeydown = function(ev){ if (ev.key === 'Enter') apply(); }; $('p57hx').onclick = function(){ box.remove(); }; }, true);
 /* ---- 14. build tag so we can tell which build is running ---- */
-var P57_BUILD = 'build Dec13-1216';
+var P57_BUILD = 'build Dec13-1225';
 (function(){ function tag(){ if ($('p57build')) return; var d = document.createElement('div'); d.id = 'p57build'; d.textContent = P57_BUILD; d.style.cssText = 'position:fixed;left:4px;bottom:2px;z-index:2147483646;font-size:10px;color:#9fb2d8;opacity:.75;pointer-events:none;font-family:monospace'; document.body.appendChild(d); } if (document.body) tag(); else document.addEventListener('DOMContentLoaded', tag); setTimeout(tag, 1500); })();
 /* ---- 15. far-away header agrees with the Sun marker: show where the SHIP is, plus the distance to the object's centre ---- */
 (function(){ var fl = fmtLy; fmtLy = function(){ var s = fl.apply(this, arguments); return typeof s === 'string' ? s.replace(/(\d)\.00 (thousand|million|billion|trillion)/, '$1 $2') : s; }; })();
@@ -14581,6 +14585,7 @@ function p57rings(){ var on = document.body.classList.contains('sbOn'); var note
   if (SB.speed >= 31557600 && !SB.paused){ ck.style.display = ''; ck.innerHTML = '<div style="font-size:26px">+' + sbFmtT(SB.speed) + '/s</div><div style="font-size:15px;opacity:.9">' + sbFmtT(SB.t) + ' passed' + (SB.t > 7.2e15 ? ' \u00b7 ' + p57plain(SB.t/7.26e15, 3) + ' trips around the galaxy' : '') + '</div>'; } else ck.style.display = 'none'; }
 (function(){ var sd = sbDraw; sbDraw = function(list){ var r = sd.apply(this, arguments); try { p57rings(); } catch (e) {} return r; }; })();
 
+(function(){ var si = sbvInfo; sbvInfo = function(b){ try { p57names(); } catch (e) {} return si.apply(this, arguments); }; })();
 
 /* p58: listen - real NASA/ESA public recordings & sonifications (8 s mono mp3 clips, trimmed and level-normalised) */
 var P58SND = {
