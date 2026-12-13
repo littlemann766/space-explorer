@@ -279,6 +279,12 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
+
+
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -11493,7 +11499,7 @@ function p23farV(){
   var uu = Math.sqrt(ship.pos[0]*ship.pos[0]+ship.pos[1]*ship.pos[1]+ship.pos[2]*ship.pos[2]), ly = fFarInv(uu), vly = speedC()/3.156e7;
   var cap = speedC() >= 1e15 ? 1e9 : 25; /* GAME WARP floor: far from home the real speed would take millions of years, which felt like being stuck (M51 bug, Dec 13) */ return Math.max(Math.min(18/Math.LN10*vly/(ly + 1e-3), cap), 2.5);
 }
-function p23clamp(){ var uu = Math.sqrt(ship.pos[0]*ship.pos[0]+ship.pos[1]*ship.pos[1]+ship.pos[2]*ship.pos[2]), mx = fFar(4.6e10); if (uu > mx){ var k = mx/uu; ship.pos = [ship.pos[0]*k, ship.pos[1]*k, ship.pos[2]*k]; } }
+function p23clamp(){ var uu = Math.sqrt(ship.pos[0]*ship.pos[0]+ship.pos[1]*ship.pos[1]+ship.pos[2]*ship.pos[2]), mx = fFar(4.0e10); if (uu > mx){ var k = mx/uu; ship.pos = [ship.pos[0]*k, ship.pos[1]*k, ship.pos[2]*k]; } }
 
 
 /* ---------- Phase 24: simplified low-poly spacecraft models (built from published dimensions) ---------- */
@@ -12348,7 +12354,7 @@ p31tick = function(){ p31tick0(); try { p31mw(); } catch (e) { P31.mw = P31.mw |
 /* seen edge-on from inside the disk the drawn plane would be a bright wall: fade it out near the plane (the sky photo already shows the Milky Way band) */
 /* map distance is squeezed and galaxies are drawn big, so near another galaxy the map radius can read ~10x too small;
    when you are close to another galaxy, use that galaxy's real distance so our own Milky Way stays small behind you */
-function p31effLy(){ var ly = P21.shipLy || 0; if (MODE !== 'far'){ P31.effLy = 0; return 0; } P31.list.forEach(function(G){ var b = G.b, q = b.pos && b.pos.far; if (!q) return; dx = q[0]-ship.pos[0], dy = q[1]-ship.pos[1], dz = q[2]-ship.pos[2]; if (b.distLy > 1e5 && dx*dx+dy*dy+dz*dz < 36*G.R*G.R) ly = Math.max(ly, b.distLy); }); P31.effLy = ly; return ly; }
+function p31effLy(){ var ly = P21.shipLy || 0; if (MODE !== 'far'){ P31.effLy = 0; return 0; } P31.list.forEach(function(G){ var b = G.b, q = b.pos && b.pos.far; if (!q) return; dx = q[0]-ship.pos[0], dy = q[1]-ship.pos[1], dz = q[2]-ship.pos[2]; if (b.distLy > 1e5 && dx*dx+dy*dy+dz*dz < 36*G.R*G.R) ly = Math.max(ly, b.distLy); }); if (typeof P34 !== 'undefined') P34.list.forEach(function(G){ var dx = G.c[0]-ship.pos[0], dy = G.c[1]-ship.pos[1], dz = G.c[2]-ship.pos[2]; if (G.ly > 5e4 && dx*dx+dy*dy+dz*dz < 36*G.R*G.R) ly = Math.max(ly, G.ly); }); P31.effLy = ly; return ly; }
 function p31edge(){ var g = P31.mw, c = g.userData.c, Z = new THREE.Vector3(0, 0, 1).applyQuaternion(g.quaternion), h = Math.abs((ship.pos[0]-c[0])*Z.x + (ship.pos[1]-c[1])*Z.y + (ship.pos[2]-c[2])*Z.z), H = 43700*P21.k*0.25; return Math.max(0, Math.min(1, (h - H*0.15)/H)); }
 
 /* p34: the Gaia sky photo is the Milky Way as seen from Earth; hide it once you are far outside our galaxy */
@@ -12463,7 +12469,7 @@ function p34build(row){
   var G = { name:name, pl:pl, c:[d[0]*u, d[1]*u, d[2]*u], R:R, ly:ly, op:op, sp:sp };
   var lyTxt = ly >= 1e6 ? (ly/1e6).toFixed(ly >= 1e7 ? 0 : 1) + ' million ly' : Math.round(ly/1e3) + ',000 ly';
   var typ = sp.dsph ? 'dwarf spheroidal' : sp.t === 'E' ? 'elliptical' : sp.t === 'Irr' ? 'irregular' : 'spiral';
-  G.label = p21label('<b>' + name + '</b><small>' + typ + ' galaxy &middot; ' + lyTxt + ' (est.) &middot; drawn, map size</small>', 'p34gal', function(){ return G.c; }, { show:function(){ return MODE === 'far' && G.vis && G.ang > 0.006 && G.ang < 0.35; } });
+  G.label = p21label('<b>' + name + '</b><small>' + typ + ' galaxy &middot; ' + lyTxt + ' (est.) &middot; drawn, map size</small>', 'p34gal', function(){ return G.c; }, { show:function(){ return MODE === 'far' && !G.b && G.vis && G.ang > 0.006 && G.ang < 0.35; } });
   P34.list.push(G);
 }
 function p34tick(){
@@ -12481,6 +12487,101 @@ function p34tick(){
 }
 var p20tick_p34g = p20tick;
 p20tick = function(){ p20tick_p34g(); try { p34tick(); } catch (e) {} };
+
+/* searchable + flyable: catalogue entries that already exist (M81, M82, M32, M110, M64, NGC 300, IC 342...) get this drawing when you
+   fly there; the rest (Local Group dwarfs, NGC 253, NGC 1300, WLM...) are added to the Galaxies list A-Z */
+function p34keys(name){ var m = name.match(/\b(M\s?\d+|NGC \d+|IC \d+)\b/g) || []; return m.map(function(k){ return new RegExp('(^|[^0-9A-Za-z])' + k.replace(' ', '\\s?') + '([^0-9]|$)', 'i'); }); }
+function p34match(G, txt){ G.keys = G.keys || p34keys(G.name); return G.keys.length && G.keys.some(function(re){ return re.test(txt); }); }
+(function(){
+  try {
+    P34_GAL.forEach(function(row, k){
+      var name = row[0], keys = p34keys(name), sp = row[5];
+      var exists = keys.length && ENTRIES.some(function(e){ return e.cat === 'galaxies' && keys.some(function(re){ return re.test(e.name); }); });
+      if (exists) return;
+      var typ = (sp.dsph ? 'Dwarf spheroidal galaxy' : sp.t === 'E' ? 'Elliptical galaxy' : sp.t === 'Irr' ? 'Irregular galaxy' : 'Spiral galaxy') + (row[3] < 3.5e6 ? ' (Local Group)' : '');
+      var shape = sp.t === 'E' ? 'elliptical' : sp.t === 'Irr' ? 'irregular' : 'spiral';
+      var e = { cat:'galaxies', name:name, sub:typ, lc:(name + ' ' + typ).toLowerCase(), go:function(){
+        p4go({ id:'p34_' + k, kind:'galaxy', gen:'galaxy', shape:shape, name:name, lblText:name, typeLine:typ, ra:row[1], dec:row[2], distLy:row[3], sizeLy:row[4], inc:0, q:0.8, ncol:[1, 0.9, 0.8],
+          image:{ type:'drawn from its real type and tilt (not a photo)', note:'Look est.; map size, not to scale.' },
+          rows:[['Distance from the Sun', 'about ' + fmtLy(row[3]) + ' (est., McConnachie 2012 / NED)'], ['Size in space', 'about ' + fmtLy(row[4]) + ' across (est.)'], ['Type', typ]],
+          facts:[], unc:'Distances to galaxies are uncertain by about 5-10%.', src:[] });
+      } };
+      var i = 0; while (i < ENTRIES.length && !(ENTRIES[i].cat === 'galaxies' && ENTRIES[i].name.localeCompare(name) > 0) && !(i > 0 && ENTRIES[i-1].cat === 'galaxies' && ENTRIES[i].cat !== 'galaxies')) i++;
+      ENTRIES.splice(i, 0, e);
+    });
+  } catch (err) { console.warn('p34 entries', err); }
+})();
+function p34link(){
+  if (typeof P4 === 'undefined' || !P4.spawned) return;
+  P4.spawned.forEach(function(b){
+    if (b.p34 || b.p34no || b.kind !== 'galaxy' || !b.pos || !b.pos.far) return;
+    var G = null; P34.list.forEach(function(g){ if (!G && (b.id === 'p34_' + P34_GAL.findIndex(function(r){ return r[0] === g.name; }) || p34match(g, b.name || ''))) G = g; });
+    if (!G){ b.p34no = true; return; }
+    G.b = b; b.p34 = G; G.c = b.pos.far.slice(); b.rad.far = Math.max(G.R, 0.3); b.p31note = (G.sp.note || G.name) + ' - drawn from its real type and tilt (look est.), map size';
+    if (b.vol3d) b.vol3d.note = 'Drawn from its real type and tilt (look est.); map size, not to scale.';
+  });
+}
+var p20tick_p34l = p20tick;
+p20tick = function(){ p20tick_p34l(); try { if (P34.i >= P34_GAL.length){ if ((P34.fc = (P34.fc || 0) + 1) % 20 === 0) p34link(); P34.list.forEach(function(G){ if (G.b){ if (G.b.mesh) G.b.mesh.visible = false; if (G.b.group && G.b.group.children) G.b.group.children.forEach(function(ch){ if (ch !== G.b.mesh && ch.isSprite) ch.visible = false; }); } }); } } catch (e) {} };
+/* link right away when a galaxy is spawned, so the trip parks at the right distance for its drawn size */
+var p34sf = spawnFar; spawnFar = function(d){ var id = p34sf(d); try { p34link(); } catch (e) {} return id; };
+
+
+/* Phase 35 (Dec 13): fly INTO any star. On the star map, flying into a star's glow switches to its system view (star at real size,
+   known planets + orbits, astrosphere bubble est. model). Free flight speed on the star map is now limited by how close the nearest
+   object is, so you can no longer shoot past a target to the edge of the universe (Sand 1429 bug). */
+var P35 = { fc:0 };
+function p35mkSys(b){
+  if (b.sysId) return;
+  var rS = b.rSunStar || 1;
+  b.sysId = b.id; b.rSunStar = rS; b.pos.sys = [0, 0, 0]; b.rad.sys = rS*R_SUN_KM/1e6; b.p6planets = b.p6planets || []; b.p6rings = b.p6rings || [];
+}
+function p35enter(b){
+  p35mkSys(b);
+  var sr0 = sysR[b.id] || 0; if (!sr0) sysR[b.id] = sr0 = b.rad.sys*300; /* planetless: a few AU so the star shows as a disc */
+  var c = b.pos.far, dd = norm3([ship.pos[0]-c[0], ship.pos[1]-c[1], ship.pos[2]-c[2]]), f = fwd();
+  if (!isFinite(dd[0])) dd = norm3([-f[0], -f[1], -f[2]]);
+  var R0 = Math.min(Math.max(sr0*1.2, b.rad.sys*60), 15000); /* just outside the outermost known orbit */
+  MODE = 'sys'; activeSys = b.id; rebuildActive();
+  ship.pos = [dd[0]*R0, dd[1]*R0, dd[2]*R0]; setHeading(norm3([-dd[0], -dd[1], -dd[2]])); /* face the star */
+  curSpeed = 0; P23.switched = Date.now(); if (typeof selectedId !== 'undefined') selectedId = b.id;
+  try { updateBanner(); } catch (e) {} try { toast('Entering the ' + (b.lblText || b.name) + ' system - real sizes and distances. Fly out to return to the star map.'); } catch (e) {}
+}
+/* astrosphere (the star's wind bubble): pressure-balance model scaled from the Sun's heliopause at about 120 AU, R ~ 120 AU x sqrt(L/Lsun) (est.) */
+function p35bubble(){
+  if (!P35.bub){
+    var g = new THREE.SphereGeometry(1, 48, 24), m = new THREE.MeshBasicMaterial({ color:0x6fa8ff, transparent:true, opacity:0.07, depthWrite:false, side:THREE.BackSide, blending:THREE.AdditiveBlending });
+    P35.bub = new THREE.Mesh(g, m); P35.bub.frustumCulled = false; scene.add(P35.bub);
+    var w = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color:0x8fbfff, wireframe:true, transparent:true, opacity:0.05, depthWrite:false })); P35.bub.add(w);
+    P35.lab = p21label('<b>Astrosphere</b><small>the star\u2019s wind bubble &middot; est. (model, scaled from the Sun\u2019s ~120 AU)</small>', 'p35bub', function(){ var R = P35.R || 1; return [R*0.7, R*0.7, 0]; }, { show:function(){ return P35.bub.visible; } });
+  }
+  var b = MODE === 'sys' && activeSys && byId[activeSys];
+  if (!b || b.id === 'sun'){ P35.bub.visible = false; if (P35.glow) P35.glow.visible = false; return; }
+  var T = b.teff || 5772, rS = b.rSunStar || 1, L = rS*rS*Math.pow(T/5772, 4), R = Math.max(5, Math.min(3000, 120*Math.sqrt(L)))*AU_KM/1e6;
+  /* the star itself is tiny at real size from a few AU, so give it a soft glow (point light look) that stays visible */
+  if (!P35.glow){ P35.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map:p31dot(), transparent:true, depthWrite:false, blending:THREE.AdditiveBlending })); P35.glow.frustumCulled = false; scene.add(P35.glow); }
+  var dS = Math.sqrt(ship.pos[0]*ship.pos[0]+ship.pos[1]*ship.pos[1]+ship.pos[2]*ship.pos[2]), gs = Math.max(b.rad.sys*8, dS*0.06);
+  P35.glow.material.color = teffColor(T); P35.glow.scale.set(gs, gs, 1); P35.glow.position.set(-ship.pos[0], -ship.pos[1], -ship.pos[2]); P35.glow.visible = true;
+  P35.R = R; P35.bub.scale.set(R, R, R); P35.bub.position.set(-ship.pos[0], -ship.pos[1], -ship.pos[2]); P35.bub.visible = true;
+}
+/* star-map speed: never faster than ~2x the gap to the nearest object per second, and at most 60 map units/s (the map is ~245 across) */
+var p35farV0 = p23farV;
+p23farV = function(){
+  var v = p35farV0(), nn = nearest(), s = nn && nn.b ? nn.surf : 50;
+  return Math.max(Math.min(v, 60, Math.max(s*2, 0.4)), Math.min(0.4, v));
+};
+function p35tick(){
+  P35.fc++;
+  try { p35bubble(); } catch (e) {}
+  if (MODE !== 'far' || trip || journey) return;
+  var nn = nearest(), b = nn && nn.b;
+  if (!b || b.vol || b.kind !== 'star' || !b.pos.far || b.id === 'sun_far' || /^sun/.test(b.id)) return;
+  /* the ship is pushed back at 1.12 x the star's drawn radius; touching that while thrusting forward = fly in */
+  var c = b.pos.far, d = dist3(ship.pos, c), R = brad(b), f = fwd(), to = norm3([c[0]-ship.pos[0], c[1]-ship.pos[1], c[2]-ship.pos[2]]);
+  if (d < R*1.35 && curSpeed > 0 && f[0]*to[0]+f[1]*to[1]+f[2]*to[2] > 0.3) p35enter(b);
+}
+var p20tick_p35 = p20tick;
+p20tick = function(){ p20tick_p35(); try { p35tick(); } catch (e) { console.warn('p35', e); } };
 
 /* ---------- about / credits ---------- */
 (function(){
