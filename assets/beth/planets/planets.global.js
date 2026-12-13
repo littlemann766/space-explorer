@@ -1,7 +1,7 @@
 (function(global){
 /*
  * planets.js - procedural, physically based planets for the offline Three.js space explorer.
- * Version 1.0.3 (Beth, Dec 2026).  v1.0.2: Jupiter rings at real optical depth (near-invisible sunlit, faint forward-scattered glow only when backlit), Uranus ring albedo ~0.02, Neptune rings faint with Adams-ring arcs; textured giants: map weather (zonal flow with crossfaded re-blend, GRS drift and rotation, Neptune dark spot drift; mapWeather:false turns it off); v1.0.1: textureMap works on the giants (mapProcedural blends the procedural bands/storms back in),
+ * Version 1.0.4 (Beth, Dec 2026).  v1.0.2: Jupiter rings at real optical depth (near-invisible sunlit, faint forward-scattered glow only when backlit), Uranus ring albedo ~0.02, Neptune rings faint with Adams-ring arcs; textured giants: map weather (zonal flow with crossfaded re-blend, GRS drift and rotation, Neptune dark spot drift; mapWeather:false turns it off); v1.0.1: textureMap works on the giants (mapProcedural blends the procedural bands/storms back in),
  *   mapGain (default 1) for all mapped planets, procedural clouds off by default over a map (mapClouds), ring shadows filtered over their screen footprint, and the ring mesh filtered over its screen footprint so Uranus's narrow ringlets no longer draw a dotted line across the tilted disc (the Uranus pole speckle).  Licence: MIT / own work (all procedural, no assets, no network).
  *
  * Exports: buildPlanet, classifyPlanet, planetColor, normalizePlanetRecord, recordFromCat6, sceneRadius, p4id, planetGameId,
