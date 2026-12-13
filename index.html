@@ -379,6 +379,9 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -14184,7 +14187,7 @@ function p57mass(m){ var nf = function(x){ return x >= 1e7 ? x.toExponential(3) 
 function p57type(b){ return (P57_NAME[b.k] || b.k) + (b.type && typeof b.type === 'string' && b.type !== b.k && (b.k === 'planet' || b.k === 'moon' || b.k === 'star') ? ' (' + b.type + ')' : ''); }
 function p57state(b){ var an = (typeof P56 !== 'undefined' && P56.anim) ? P56.anim.filter(function(a){ return a.b === b; })[0] : null; return { m:b.m, r:an ? an.r1 : b.r, t:p57type(b), k:b.k }; }
 /* ---- 1. never leave the sandbox UI locked ---- */
-(function(){ var css = document.createElement('style'); css.textContent = '#sbvLegend,#sbvHint,#sbvSlow,#sbChip,#sbStats,#sbSpeedL,#p57ring,#p57hint{pointer-events:none}#sbvLegend span{display:inline-block;margin-right:8px}#p57ban{margin:6px 0;padding:6px 8px;background:rgba(255,207,122,.14);border:1px solid #6b5a2e;border-radius:6px;font-size:12px;transition:opacity 1s}#p57ring{position:fixed;left:0;top:0;width:100%;height:100%;z-index:2}#p57hint{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:6;font-size:11px;color:#cfe3ff;background:rgba(8,14,30,.8);border:1px solid #33426B;border-radius:8px;padding:3px 9px;transition:opacity 1s}'; document.head.appendChild(css); })();
+(function(){ var css = document.createElement('style'); css.textContent = '#sbvLegend,#sbvHint,#sbvSlow,#sbChip,#sbStats,#sbSpeedL,#p57ring,#p57hint{pointer-events:none}#sbvLegend span{display:inline-block;margin-right:8px}#p57ban{margin:6px 0;padding:6px 8px;background:rgba(255,207,122,.14);border:1px solid #6b5a2e;border-radius:6px;font-size:12px;transition:opacity 1s}#p57ring{position:fixed;left:0;top:0;width:100%;height:100%;z-index:2}html body.sbOn #sbWrap #sbTop{right:118px!important}#p57hint{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:6;font-size:11px;color:#cfe3ff;background:rgba(8,14,30,.8);border:1px solid #33426B;border-radius:8px;padding:3px 9px;transition:opacity 1s}'; document.head.appendChild(css); })();
 function p57unlock(why){ try {
   if (!document.body.classList.contains('sbOn')) return; var o = $('sbvOriginBtn'); if (!o) return; var n = 0;
   for (var a = document.body; a; a = null){ if (a.hasAttribute && a.hasAttribute('inert')) a.removeAttribute('inert'); }
@@ -14282,8 +14285,8 @@ sbDt = function(B){ var sp = p57split(B), nd = sp[0], deb = sp[1], d1 = nd.lengt
   var hv = H0.filter(function(h){ return h.alive; }); if (!hv.length) return;
   var G = SB.G, c2 = SB.c*SB.c, hp0 = [], hp1 = [], hi = 0; H0.forEach(function(h, i){ if (h.alive){ hp0.push(P0[i]); hp1.push(h.p); } });
   var hx = new Array(hv.length), ev = 0;
-  for (var q = 0; q < deb.length; q++){ var d = deb[q]; if (!d.alive) continue; var t = 0, n = 0, a = [0,0,0], k, hit = null;
-    var acc = function(f){ a[0] = a[1] = a[2] = 0; for (k = 0; k < hv.length; k++){ var h = hv[k], hx0 = hp0[k][0] + (hp1[k][0]-hp0[k][0])*f, hy0 = hp0[k][1] + (hp1[k][1]-hp0[k][1])*f, hz0 = hp0[k][2] + (hp1[k][2]-hp0[k][2])*f, dx = hx0 - d.p[0], dy = hy0 - d.p[1], dz = hz0 - d.p[2], eps = 0.1*d.r, r2 = dx*dx + dy*dy + dz*dz + eps*eps, r = Math.sqrt(r2), ff = G*h.m/(r2*r); a[0] += dx*ff; a[1] += dy*ff; a[2] += dz*ff; hx[k] = [dx, dy, dz, r]; } };
+  for (var q = 0; q < deb.length; q++){ var d = deb[q]; if (!d.alive || !d.p || !d.v) continue; var t = 0, n = 0, a = [0,0,0], k, hit = null;
+    var acc = function(f){ a[0] = a[1] = a[2] = 0; for (k = 0; k < hv.length; k++){ var h = hv[k]; if (!hp0[k] || !hp1[k] || !h.p){ hx[k] = [1e30, 1e30, 1e30, 1e30]; continue; } var hx0 = hp0[k][0] + (hp1[k][0]-hp0[k][0])*f, hy0 = hp0[k][1] + (hp1[k][1]-hp0[k][1])*f, hz0 = hp0[k][2] + (hp1[k][2]-hp0[k][2])*f, dx = hx0 - d.p[0], dy = hy0 - d.p[1], dz = hz0 - d.p[2], eps = 0.1*d.r, r2 = dx*dx + dy*dy + dz*dz + eps*eps, r = Math.sqrt(r2), ff = G*h.m/(r2*r); a[0] += dx*ff; a[1] += dy*ff; a[2] += dz*ff; hx[k] = [dx, dy, dz, r]; } };
     acc(0);
     while (t < dt && n < P57S.cap){ var tm = 1e30; for (k = 0; k < hv.length; k++){ var rr = hx[k][3], vv = Math.hypot(d.v[0]-hv[k].v[0], d.v[1]-hv[k].v[1], d.v[2]-hv[k].v[2]) + 1e-12; tm = Math.min(tm, P57S.K*Math.sqrt(rr*rr*rr/(G*hv[k].m)), 0.05*rr/vv); }
       var s = Math.min(Math.max(tm, dt/P57S.cap), dt - t); d.v[0] += a[0]*s/2; d.v[1] += a[1]*s/2; d.v[2] += a[2]*s/2; d.p[0] += d.v[0]*s; d.p[1] += d.v[1]*s; d.p[2] += d.v[2]*s; t += s; n++; acc(t/dt);
@@ -14328,6 +14331,14 @@ setInterval(function(){ try { var m = $('p45more'); if (m && !m.p57){ m.p57 = 1;
 /* ---- 10. Explore fixes: fmtN("50", 0) was stripping the zero ("5 AU"); long-period / interstellar comet orbits are long near-straight lines, keep them faint ---- */
 fmtN = function(v, d){ if (v == null) return 'not listed'; if (Math.abs(v) >= 1000) return fmtInt(v); var s = (+v).toFixed(d == null ? 2 : d); return s.indexOf('.') >= 0 ? s.replace(/\.?0+$/, '') : s; };
 (function(){ var tk = p20tick; p20tick = function(){ tk.apply(this, arguments); try { if (typeof P18 !== 'undefined' && P18.grp && !P18.p57){ P18.p57 = 1; P18.grp.children.forEach(function(l, i){ var o = P18_LIST[i >> 1]; if (o && o[2] > 0.95 && l.material){ l.userData.p55o = 0.1; l.material.opacity = Math.min(l.material.opacity, 0.1); } }); } } catch (e) {} }; })();
+
+/* ---- 11. names follow the live mass; a Reset button that is always on top ---- */
+function p57names(){ SB.bodies.forEach(function(b){ if (b.debris || !b.name) return; var m = /\(([\d.,]+) Suns\)/.exec(b.name); if (!m) return; var v = b.m/SB.MS, t = v >= 100 ? Math.round(v).toLocaleString() : Number(v.toPrecision(3)).toLocaleString(); if (m[1] !== t) b.name = b.name.replace(m[0], '(' + t + ' Suns)'); }); }
+function p57resetBtn(){ var on = document.body.classList.contains('sbOn'), bt = $('p57reset');
+  if (!bt){ bt = document.createElement('button'); bt.id = 'p57reset'; bt.textContent = '\u21bb Reset'; bt.title = 'Reset this scenario to its start (R)'; bt.style.cssText = 'position:fixed;right:10px;top:10px;z-index:2147483647;pointer-events:auto;background:#1d3a24;color:#e6ffe9;border:1px solid #4f9a62;border-radius:10px;padding:8px 14px;font-weight:700;font-size:14px;cursor:pointer';
+    bt.addEventListener('click', function(e){ e.stopPropagation(); try { p39reset(); } catch (er) { try { sbClear(); SB_PRESETS[0][2](); } catch (e2) {} } try { SB.paused = false; var pb = $('sbPlay'); if (pb) pb.textContent = '\u23f8'; p57unlock('reset'); } catch (e3) {} }, true); document.body.appendChild(bt); }
+  bt.style.display = on ? '' : 'none'; }
+setInterval(function(){ try { p57resetBtn(); if (SB.on) p57names(); } catch (e) {} }, 500);
 
 /* ---------- about / credits ---------- */
 (function(){
