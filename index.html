@@ -374,6 +374,10 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -14176,8 +14180,8 @@ function p56refresh(force){ var o = $('p56out'), pn = $('sbPanel'); if (!o || !p
 var P57 = { fixed:[], err:0, snap:{}, swallowed:0, hov:null, row:null, fr:0 };
 var P57_NAME = { bh:'black hole', ns:'neutron star', wd:'white dwarf', star:'star', planet:'planet', moon:'moon', debris:'debris', ast:'asteroid', comet:'comet', gstar:'star' };
 function p57mass(m){ var nf = function(x){ return x >= 1e7 ? x.toExponential(3) : Number(x.toPrecision(4)).toLocaleString(); }; return m/SB.MS > 0.01 ? nf(m/SB.MS) + ' Suns' : m/SB.ME > 1e-4 ? nf(m/SB.ME) + ' Earth masses' : m.toExponential(3) + ' kg'; }
-function p57type(b){ return (P57_NAME[b.k] || b.k) + (b.type && typeof b.type === 'string' && b.type !== b.k ? ' (' + b.type + ')' : ''); }
-function p57state(b){ return { m:b.m, r:b.r, t:p57type(b), k:b.k }; }
+function p57type(b){ return (P57_NAME[b.k] || b.k) + (b.type && typeof b.type === 'string' && b.type !== b.k && (b.k === 'planet' || b.k === 'moon' || b.k === 'star') ? ' (' + b.type + ')' : ''); }
+function p57state(b){ var an = (typeof P56 !== 'undefined' && P56.anim) ? P56.anim.filter(function(a){ return a.b === b; })[0] : null; return { m:b.m, r:an ? an.r1 : b.r, t:p57type(b), k:b.k }; }
 /* ---- 1. never leave the sandbox UI locked ---- */
 (function(){ var css = document.createElement('style'); css.textContent = '#sbvLegend,#sbvHint,#sbvSlow,#sbChip,#sbStats,#sbSpeedL,#p57ring,#p57hint{pointer-events:none}#sbvLegend span{display:inline-block;margin-right:8px}#p57ban{margin:6px 0;padding:6px 8px;background:rgba(255,207,122,.14);border:1px solid #6b5a2e;border-radius:6px;font-size:12px;transition:opacity 1s}#p57ring{position:fixed;left:0;top:0;width:100%;height:100%;z-index:2}#p57hint{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:6;font-size:11px;color:#cfe3ff;background:rgba(8,14,30,.8);border:1px solid #33426B;border-radius:8px;padding:3px 9px;transition:opacity 1s}'; document.head.appendChild(css); })();
 function p57unlock(why){ try {
@@ -14223,20 +14227,20 @@ function p57absorb(){ var H = SB.bodies.filter(function(b){ return b.k === 'bh' 
   SB.bodies.forEach(function(d){ if (!d.debris || !d.alive) return; for (var i = 0; i < H.length; i++){ var h = H[i], dd = dist3(d.p, h.p), Rs = 2*SB.G*h.m/(SB.c*SB.c);
     if (dd < 3*Rs){ var Mt = h.m + d.m; h.v = [(h.v[0]*h.m + d.v[0]*d.m)/Mt, (h.v[1]*h.m + d.v[1]*d.m)/Mt, (h.v[2]*h.m + d.v[2]*d.m)/Mt]; h.m = Mt; h.r = 2*SB.G*Mt/(SB.c*SB.c); h.swallowed = (h.swallowed || 0) + d.m; P57.swallowed += d.m; d.alive = false; changed = true; SB.accelInit = false; return; }
     var rel = [d.v[0] - h.v[0], d.v[1] - h.v[1], d.v[2] - h.v[2]], eps = 0.5*(rel[0]*rel[0] + rel[1]*rel[1] + rel[2]*rel[2]) - SB.G*h.m/Math.max(dd, 1);
-    if (dd < 60*Rs && eps < 0){ if (!d.disk){ d.disk = true; d.plasma = true; d.hot = performance.now(); } d.col = 0xffd9a0; d.hot = performance.now(); } else if (d.disk && dd > 120*Rs){ d.disk = false; d.plasma = false; } } });
+    if (dd < 5000*Rs && eps < 0){ if (!d.disk){ d.disk = true; d.plasma = true; d.hot = performance.now(); } d.col = 0xffd9a0; d.hot = performance.now(); } else if (d.disk && dd > 8000*Rs){ d.disk = false; d.plasma = false; } } });
   if (changed){ SB.bodies = SB.bodies.filter(function(b){ return b.alive; }); sbDirty(); } }
 (function(){ var sv = sbvInfo; sbvInfo = function(b){ sv.apply(this, arguments); try { if (b && b.k === 'bh'){ var pn = $('sbPanel'); if (pn) pn.insertAdjacentHTML('beforeend', '<div id="p57sw" style="margin-top:4px">Event horizon radius: <b>' + sbFmtL(b.r) + '</b><br>Mass swallowed so far: <b>' + p57mass(b.swallowed || 0) + '</b><br><small style="color:#9fb2d8">Only matter moving faster than the local escape speed can leave. Matter inside 3 horizon radii (the innermost stable orbit) plunges in.</small></div>'); } } catch (e) {} }; })();
 /* ---- 4. debris hit rings + easier picking ---- */
 function p57proj(b, W, H, v){ var V = SB.view, s = 10/V.D; v.set((b.p[0]-V.tgt[0])*s, (b.p[1]-V.tgt[1])*s, (b.p[2]-V.tgt[2])*s).project(SB.cam); if (v.z > 1) return null; return [(v.x + 1)/2*W, (1 - v.y)/2*H]; }
 var P57V = new THREE.Vector3();
 function p57hit(cx, cy){ var W = innerWidth, H = innerHeight, bestB = null, bd = 1e9, rD = IS_PHONE ? 30 : 20, rB = IS_PHONE ? 22 : 16;
-  SB.bodies.forEach(function(b){ if (b.k === 'gstar' && SB.bodies.length > 300) return; var q = p57proj(b, W, H, P57V); if (!q) return; var d = Math.hypot(q[0] - cx, q[1] - cy), lim = b.debris ? rD : rB; if (d < lim && d - (b.debris ? 0 : 6) < bd){ bd = d - (b.debris ? 0 : 6); bestB = b; } }); return bestB; }
+  SB.bodies.forEach(function(b){ if (!b.alive || (b.k === 'gstar' && SB.bodies.length > 300)) return; var q = p57proj(b, W, H, P57V); if (!q) return; var d = Math.hypot(q[0] - cx, q[1] - cy), lim = b.debris ? rD : rB; if (d < lim && d - (b.debris ? 0 : 6) < bd){ bd = d - (b.debris ? 0 : 6); bestB = b; } }); return bestB; }
 sbvPick = function(cx, cy){ return p57hit(cx, cy); };
 function p57ringDraw(){ var cv = $('p57ring'); if (!cv){ cv = document.createElement('canvas'); cv.id = 'p57ring'; document.body.appendChild(cv); }
   var W = innerWidth, H = innerHeight, dpr = Math.min(2, window.devicePixelRatio || 1); if (cv.width !== Math.round(W*dpr) || cv.height !== Math.round(H*dpr)){ cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); }
   var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); var on = document.body.classList.contains('sbOn') && !SB.future; cv.style.display = on ? '' : 'none'; if (!on) return;
   var n = 0, hov = P57.hov ? p57hit(P57.hov[0], P57.hov[1]) : null, R = IS_PHONE ? 13 : 9; P57.hovB = hov;
-  SB.bodies.forEach(function(b){ if (!b.debris || n > 500) return; var q = p57proj(b, W, H, P57V); if (!q || q[0] < -20 || q[1] < -20 || q[0] > W + 20 || q[1] > H + 20) return; n++; var h = hov === b; g.beginPath(); g.arc(q[0], q[1], h ? R + 3 : R, 0, 6.2832); g.strokeStyle = h ? 'rgba(255,255,255,.95)' : 'rgba(170,205,255,.22)'; g.lineWidth = h ? 2 : 1; g.stroke(); });
+  SB.bodies.forEach(function(b){ if (!b.debris || !b.alive || n > 500) return; var q = p57proj(b, W, H, P57V); if (!q || q[0] < -20 || q[1] < -20 || q[0] > W + 20 || q[1] > H + 20) return; n++; var h = hov === b; g.beginPath(); g.arc(q[0], q[1], h ? R + 3 : R, 0, 6.2832); g.strokeStyle = h ? 'rgba(255,255,255,.95)' : 'rgba(170,205,255,.22)'; g.lineWidth = h ? 2 : 1; g.stroke(); });
   if (hov && !hov.debris){ var q2 = p57proj(hov, W, H, P57V); if (q2){ g.beginPath(); g.arc(q2[0], q2[1], 14, 0, 6.2832); g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1.5; g.stroke(); } }
   var c = $('sbCanvas'); if (c) c.style.cursor = hov ? 'pointer' : ''; }
 document.addEventListener('pointermove', function(e){ P57.hov = e.target && e.target.id === 'sbCanvas' ? [e.clientX, e.clientY] : null; }, { passive:true });
@@ -14292,7 +14296,7 @@ sbDt = function(B){ var sp = p57split(B), nd = sp[0], deb = sp[1], d1 = nd.lengt
 /* ---- 7. keep the sandbox alive: drop broken (non-finite) bodies instead of letting every frame throw ---- */
 function p57sanitize(){ var bad = 0; SB.bodies.forEach(function(b){ var ok = isFinite(b.p[0] + b.p[1] + b.p[2] + b.v[0] + b.v[1] + b.v[2] + b.m + b.r) && b.m > 0 && b.r > 0; if (!ok){ b.alive = false; bad++; } });
   if (bad){ SB.bodies = SB.bodies.filter(function(b){ return b.alive; }); SB.accelInit = false; sbDirty(); sbToast('Removed ' + bad + ' broken object(s) so the sandbox keeps running'); } return bad; }
-(function(){ var lp = sbLoop; sbLoop = function(){ var e0 = P57.err; lp.apply(this, arguments); if (P57.err !== e0){ try { p57sanitize(); } catch (e) {} } }; })();
+(function(){ var lp = sbLoop; sbLoop = function(){ var e0 = P57.err; try { if (SB.on && SB.bodies.length < 2000){ for (var z = 0; z < SB.bodies.length; z++){ var zb = SB.bodies[z]; if (!(zb.m > 0 && zb.r > 0 && isFinite(zb.m + zb.r))){ p57sanitize(); break; } } } } catch (e) {} lp.apply(this, arguments); if (P57.err !== e0){ try { p57sanitize(); } catch (e) {} } }; })();
 (function(){ var pa = p40after; p40after = function(b){ var r = pa.apply(this, arguments); try { p57sanitize(); } catch (e) {} return r; }; })();
 /* ---- 8. slow-mo ONLY for a real collision course (never for a plain close pass), and only when the option is on ---- */
 sbvSlowmo = function(list){ try { p45ui(); } catch (e) {} try { p38tick(); } catch (e) { if (!P38.err){ P38.err = 1; console.warn(e); } } if (P38.imp) return;
