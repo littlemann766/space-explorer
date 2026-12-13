@@ -205,6 +205,13 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
+
+
+
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -476,6 +483,26 @@ button.on,button.active,button[aria-pressed="true"]{background:#2A4A8A!important
 #p17start #p17explore{background:#2A4A8A;border-color:#6FA0FF}
 #p17start .p17big[disabled]{opacity:.6}
 #p17start .p17note{font-size:12px;color:#9fb2dd;margin-top:8px}
+#sbWrap{position:fixed;inset:0;z-index:55;background:#02040c;color:#e8eeff;font-family:inherit}
+#sbCanvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#sbTop{position:absolute;left:calc(8px + env(safe-area-inset-left));right:8px;top:calc(8px + env(safe-area-inset-top));display:flex;flex-wrap:wrap;gap:6px}
+#sbTop button,#sbTime button{min-height:44px;padding:0 12px;font-size:15px;border-radius:12px;background:#17203A;border:1px solid #33426B;color:#fff}
+#sbStats,#sbChip,#sbFuture{position:absolute;left:calc(8px + env(safe-area-inset-left));background:rgba(11,18,48,.84);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:6px 10px;font-size:13px;line-height:1.4;pointer-events:none}
+#sbStats{top:calc(112px + env(safe-area-inset-top));max-width:min(92vw,420px)}
+#sbChip{top:calc(62px + env(safe-area-inset-top));font-size:11px;color:#FFCF7A;padding:3px 8px;border-radius:10px}
+#sbFuture{bottom:calc(76px + env(safe-area-inset-bottom));color:#FFD36B}
+#sbFuture:empty{display:none}
+#sbToast{position:absolute;left:50%;transform:translateX(-50%);top:40%;background:#1b2a52;border:1px solid #6FA0FF;border-radius:12px;padding:10px 14px;font-size:14px;max-width:86vw;text-align:center}
+.sbPanel{position:absolute;right:calc(8px + env(safe-area-inset-right));top:calc(62px + env(safe-area-inset-top));width:min(420px,calc(100vw - 16px));max-height:calc(100vh - 160px);overflow:auto;background:rgba(11,18,48,.92);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:12px;font-size:14px;z-index:3}
+#sbResult{top:auto;bottom:calc(76px + env(safe-area-inset-bottom))}
+.sbPanel table{width:100%;border-collapse:collapse;margin-top:6px}.sbPanel td{border-top:1px solid rgba(255,255,255,.1);padding:4px 2px;vertical-align:top;font-size:13px}.sbPanel td:first-child{color:#9fb2dd;width:42%}
+.sbPanel .sbX{float:right;min-width:44px;min-height:44px;background:#17203A;border:1px solid #33426B;color:#fff;border-radius:10px}
+.sbGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:8px 0}
+.sbGrid button{min-height:44px;font-size:14px;background:#17203A;border:1px solid #33426B;color:#fff;border-radius:10px;padding:4px}
+.sbH{margin-top:8px;font-weight:700;color:#7FE0B0}.sbSmall{font-size:12px;color:#9fb2dd;margin-top:4px}
+#sbTime{position:absolute;left:calc(8px + env(safe-area-inset-left));right:calc(8px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:rgba(11,18,48,.84);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:6px}
+#sbScrub{flex:1 1 160px;min-height:32px}#sbSpeed{flex:0 1 140px}#sbSpeedL{font-size:12px;color:#c9d6f5;min-width:120px}
+body.sbOn #top,body.sbOn #p7bar,body.sbOn #touch,body.sbOn #p10pad,body.sbOn #p14time,body.sbOn #p13chip,body.sbOn #p13scale{display:none!important}
 </style></head>
 <body class="hudCollapsedAuto">
 <div id="stage"></div><div id="labels"></div>
@@ -10026,6 +10053,7 @@ function p13earthNight(){
   mat.needsUpdate = true; P13.night = { U:U };
 }
 function p13tick(){
+  try { p13res(); } catch (eR) {}
   try { p13earthNight(); } catch (e) {}
   if (P13.night){ var s = byId.sun.group; if (s){ s.getWorldPosition(P13.night.U.sunV.value); P13.night.U.sunV.value.applyMatrix4(camera.matrixWorldInverse); } }
   var n = (P13.n = (P13.n || 0) + 1);
@@ -10034,6 +10062,19 @@ function p13tick(){
 }
 
 function p13skyHit(x, y, w, force){ var b = { x0:x - 2, x1:x + w + 2, y0:y - 12, y1:y + 3 }; var hit = !force && SKY.lp.some(function(q){ return b.x0 < q.x1 && b.x1 > q.x0 && b.y0 < q.y1 && b.y1 > q.y0; }); if (!hit) SKY.lp.push(b); return hit; }
+/* adaptive resolution: keeps weak phones smooth by lowering the 3D drawing resolution when frames get slow */
+var P13R = { t:[], last:0, cap:0, pr:0, checkT:0 };
+function p13res(){
+  var now = performance.now(); if (P13R.last){ P13R.t.push(now - P13R.last); if (P13R.t.length > 90) P13R.t.shift(); } P13R.last = now;
+  if (!P13R.cap){ P13R.cap = renderer.getPixelRatio(); P13R.pr = P13R.cap; }
+  if (now - P13R.checkT < 2000 || P13R.t.length < 60) return; P13R.checkT = now;
+  var a = P13R.t.slice().sort(function(x, y){ return x - y; }), med = a[a.length >> 1];
+  if (document.hidden || med > 200) return;
+  var np = P13R.pr;
+  if (med > 24 && P13R.pr > 0.75) np = Math.max(0.75, P13R.pr - 0.25);
+  else if (med < 18 && P13R.pr < P13R.cap) np = Math.min(P13R.cap, P13R.pr + 0.25);
+  if (np !== P13R.pr){ P13R.pr = np; renderer.setPixelRatio(np); renderer.setSize(stage.clientWidth, stage.clientHeight, false); P13R.t = []; }
+}
 
 
 /* ---------- Phase 14: planets move on real dated orbits (JPL approximate Keplerian elements) ---------- */
@@ -10220,7 +10261,7 @@ function p15cancelUi(){
 /* ---------- Phase 16: real ring structure (radii from NASA NSSDC ring fact sheets; opacity levels est.) ---------- */
 /* each band: [inner km, outer km, opacity (0-1), brightness] */
 var P16_RINGS = {
-  saturn:{ R:60268, inner:66900, outer:140600, col:[0.86,0.80,0.68], bands:[
+  saturn:{ R:60268, inner:66900, outer:140600, col:[0.96,0.89,0.77], bands:[
     [66900,74510,0.03,0.4], /* D ring, very faint */
     [74658,92000,0.12,0.55], /* C ring, faint and see-through */
     [90200,91000,0.05,0.5],
@@ -10269,9 +10310,9 @@ function p16mat(spec){
       /* planet shadow: is this ring point behind the planet as seen from the Sun? (planet radius 1 in ring units) */
       'float t = dot(vP, sunL); vec3 perp = vP - t*sunL; float shadow = (t < 0.0 && length(perp) < 1.0) ? 0.08 : 1.0; c.a *= (shadow < 0.5 ? 0.6 : 1.0);',
       /* lit side vs. unlit side: from the dark side we only see light that leaks through */
-      'float sl = sunL.z, cl = camL.z; float side = (sl*cl >= 0.0) ? 1.0 : mix(0.45, 0.18, c.a);',
+      'float sl = sunL.z, cl = camL.z; float side = (sl*cl >= 0.0) ? 1.0 : mix(0.55, 0.22, c.a);',
       'float a = clamp(c.a*boost, 0.0, 1.0); if (a < 0.002) discard;',
-      'gl_FragColor = vec4(c.rgb*shadow*side*(0.62 + 0.45*sqrt(abs(sl))), a);','}'].join('\n'),
+      'gl_FragColor = vec4(c.rgb*shadow*side*(0.95 + 0.55*sqrt(abs(sl))), a);','}'].join('\n'),
     transparent:true, side:THREE.DoubleSide, depthWrite:false
   });
 }
@@ -10394,6 +10435,409 @@ function p18tick(){
   P18.bodies.forEach(function(b){ var m = p14map(p18pos(b.p18, jd)); p14moveTo(b, 'true', m['true']); p14moveTo(b, 'compressed', m.compressed); });
 }
 
+
+/* ================= Phase 19: Sandbox (separate scene and state; real N-body gravity) ================= */
+var SB = { on:false, bodies:[], t:0, speed:1, paused:false, G:6.674e-11, c:2.998e8, AU:1.495978707e11, MS:1.989e30, ME:5.972e24, RE:6.371e6,
+  view:{ D:5e11, yaw:0.6, pitch:0.5, tgt:[0,0,0] }, sizeMul:1, rec:[], recBytes:0, recCap:24e6, replay:null, frameT:[], lastNow:0, fps:60, limitHit:false, log:[], nextId:1, pending:null, gw:null };
+/* body catalog: real masses (kg), radii (m), densities; sources in Info */
+var SB_TYPES = {
+  bh10:{ n:'Black hole (10 Suns)', m:10*1.989e30, r:2*6.674e-11*10*1.989e30/(2.998e8*2.998e8), col:0x111111, k:'bh' },
+  ns:{ n:'Neutron star (1.4 Suns, 12 km)', m:1.4*1.989e30, r:1.2e4, col:0xbfe0ff, k:'ns' },
+  wd:{ n:'White dwarf (0.6 Suns)', m:0.6*1.989e30, r:8.7e6, col:0xe8f0ff, k:'star' },
+  O:{ n:'O star (40 Suns)', m:40*1.989e30, r:10*6.957e8, col:0x9bb0ff, k:'star' },
+  B:{ n:'B star (8 Suns)', m:8*1.989e30, r:4*6.957e8, col:0xaabfff, k:'star' },
+  A:{ n:'A star (2 Suns)', m:2*1.989e30, r:1.7*6.957e8, col:0xcad7ff, k:'star' },
+  F:{ n:'F star (1.3 Suns)', m:1.3*1.989e30, r:1.3*6.957e8, col:0xf8f7ff, k:'star' },
+  G:{ n:'G star (Sun-like)', m:1.989e30, r:6.957e8, col:0xfff4ea, k:'star' },
+  K:{ n:'K star (0.7 Suns)', m:0.7*1.989e30, r:0.7*6.957e8, col:0xffd2a1, k:'star' },
+  M:{ n:'M star (0.2 Suns)', m:0.2*1.989e30, r:0.25*6.957e8, col:0xffb070, k:'star' },
+  jupiter:{ n:'Jupiter', m:1.898e27, r:6.9911e7, col:0xd8b98c, k:'planet', rho:1326 },
+  earth:{ n:'Earth', m:5.972e24, r:6.371e6, col:0x4f86d8, k:'planet', rho:5514, g:9.81 },
+  mars:{ n:'Mars', m:6.417e23, r:3.3895e6, col:0xc1440e, k:'planet', rho:3934, g:3.73 },
+  moon:{ n:'Moon', m:7.342e22, r:1.7374e6, col:0xbbbbbb, k:'moon', rho:3344, g:1.62 },
+  ast100k:{ n:'Asteroid, 100 km stony', m:3000*4/3*Math.PI*Math.pow(5e4,3), r:5e4, col:0x9a8f80, k:'ast', rho:3000 },
+  ast10k:{ n:'Asteroid, 10 km stony', m:3000*4/3*Math.PI*Math.pow(5e3,3), r:5e3, col:0x9a8f80, k:'ast', rho:3000 },
+  ast1k_fe:{ n:'Asteroid, 1 km iron', m:7800*4/3*Math.PI*Math.pow(500,3), r:500, col:0x8a8a90, k:'ast', rho:7800 },
+  ast60:{ n:'Asteroid, 60 m stony', m:3000*4/3*Math.PI*Math.pow(30,3), r:30, col:0x9a8f80, k:'ast', rho:3000 },
+  comet:{ n:'Comet nucleus, 5 km', m:600*4/3*Math.PI*Math.pow(2500,3), r:2500, col:0xcfe8ff, k:'comet', rho:600 }
+};
+function sbFmtT(s){ var a = Math.abs(s); if (a < 120) return s.toFixed(a < 1 ? 3 : 1) + ' s'; if (a < 7200) return (s/60).toFixed(1) + ' min'; if (a < 172800) return (s/3600).toFixed(1) + ' h'; if (a < 3.156e7*2) return (s/86400).toFixed(1) + ' days'; if (a < 3.156e13) return (s/3.156e7).toLocaleString(undefined, { maximumFractionDigits:1 }) + ' years'; return (s/3.156e13).toFixed(2) + ' million years'; }
+function sbFmtL(m){ var a = Math.abs(m); if (a < 2e3) return a.toFixed(0) + ' m'; if (a < 0.05*SB.AU) return (a/1e3).toLocaleString(undefined, { maximumFractionDigits:0 }) + ' km'; if (a < 6e4*SB.AU) return (a/SB.AU).toFixed(2) + ' AU'; return (a/9.4607e15).toFixed(2) + ' ly'; }
+function sbFmtE(j){ var mt = j/4.184e15; return j.toExponential(2) + ' J (' + (mt >= 0.01 && mt < 1e6 ? mt.toLocaleString(undefined, { maximumFractionDigits:2 }) : mt.toExponential(2)) + ' megatons of TNT)'; }
+function sbAdd(type, pos, vel, extra){
+  var T = SB_TYPES[type] || type;
+  if (SB.limitHit && !(extra && extra.force)){ sbToast('Not added: the frame rate would drop below 30 fps on this device. Remove something first.'); return null; }
+  var b = { id:SB.nextId++, type:typeof type === 'string' ? type : 'custom', name:(extra && extra.name) || T.n, m:T.m, r:T.r, col:T.col, k:T.k, rho:T.rho || (T.m/(4/3*Math.PI*T.r*T.r*T.r)), g:T.g || 6.674e-11*T.m/(T.r*T.r),
+    p:pos.slice(), v:vel.slice(), a:[0,0,0], alive:true, debris:!!(extra && extra.debris), ignoreSunUntil:0 };
+  SB.bodies.push(b); sbDirty(); return b;
+}
+function sbDirty(){ SB.meshDirty = true; }
+function sbToast(t){ var d = $('sbToast'); if (!d) return; d.textContent = t; d.style.display = ''; clearTimeout(SB.toastT); SB.toastT = setTimeout(function(){ d.style.display = 'none'; }, 4200); }
+/* ---------- gravity: direct sum for small N, Barnes-Hut octree for large N ---------- */
+function sbAccelDirect(B){
+  var n = B.length, G = SB.G, i, j;
+  for (i = 0; i < n; i++){ B[i].a[0] = B[i].a[1] = B[i].a[2] = 0; }
+  for (i = 0; i < n; i++){ var bi = B[i];
+    for (j = i + 1; j < n; j++){ var bj = B[j];
+      if (bi.debris && bj.debris) continue;
+      var dx = bj.p[0]-bi.p[0], dy = bj.p[1]-bi.p[1], dz = bj.p[2]-bi.p[2], eps = 0.1*Math.min(bi.r, bj.r), r2 = dx*dx + dy*dy + dz*dz + eps*eps, r = Math.sqrt(r2), f = G/(r2*r);
+      var si = (bj.vanishAt != null && SB.t > bj.vanishAt + dist3(bi.p, bj.p)/SB.c) ? 0 : 1, sj = (bi.vanishAt != null && SB.t > bi.vanishAt + dist3(bi.p, bj.p)/SB.c) ? 0 : 1;
+      var fi = f*bj.m*si, fj = f*bi.m*sj;
+      bi.a[0] += dx*fi; bi.a[1] += dy*fi; bi.a[2] += dz*fi; bj.a[0] -= dx*fj; bj.a[1] -= dy*fj; bj.a[2] -= dz*fj;
+    }
+  }
+}
+function sbOct(B){
+  var mn = [1e300,1e300,1e300], mx = [-1e300,-1e300,-1e300];
+  B.forEach(function(b){ for (var k = 0; k < 3; k++){ if (b.p[k] < mn[k]) mn[k] = b.p[k]; if (b.p[k] > mx[k]) mx[k] = b.p[k]; } });
+  var size = Math.max(mx[0]-mn[0], mx[1]-mn[1], mx[2]-mn[2])*1.01 + 1;
+  function node(cx, cy, cz, s){ return { c:[cx,cy,cz], s:s, m:0, com:[0,0,0], kids:null, body:null }; }
+  var root = node(mn[0] + size/2, mn[1] + size/2, mn[2] + size/2, size);
+  function ins(nd, b, depth){
+    if (!nd.kids && !nd.body && nd.m === 0){ nd.body = b; nd.m = b.m; nd.com = b.p.slice(); return; }
+    if (!nd.kids){ nd.kids = []; var ob = nd.body; nd.body = null; if (ob && depth < 40) ins2(nd, ob, depth); }
+    ins2(nd, b, depth);
+    var M = nd.m + b.m; for (var k = 0; k < 3; k++) nd.com[k] = (nd.com[k]*nd.m + b.p[k]*b.m)/M; nd.m = M;
+  }
+  function ins2(nd, b, depth){ var o = (b.p[0] > nd.c[0] ? 1 : 0) + (b.p[1] > nd.c[1] ? 2 : 0) + (b.p[2] > nd.c[2] ? 4 : 0), h = nd.s/4;
+    if (!nd.kids[o]) nd.kids[o] = node(nd.c[0] + (o & 1 ? h : -h), nd.c[1] + (o & 2 ? h : -h), nd.c[2] + (o & 4 ? h : -h), nd.s/2);
+    ins(nd.kids[o], b, depth + 1); }
+  B.forEach(function(b){ ins(root, b, 0); });
+  return root;
+}
+function sbAccelBH(B){
+  var root = sbOct(B), G = SB.G, th2 = 0.36;
+  B.forEach(function(b){ b.a[0] = b.a[1] = b.a[2] = 0;
+    var st = [root];
+    while (st.length){ var nd = st.pop(); if (!nd || nd.m === 0 || nd.body === b) continue;
+      var dx = nd.com[0]-b.p[0], dy = nd.com[1]-b.p[1], dz = nd.com[2]-b.p[2], r2 = dx*dx + dy*dy + dz*dz;
+      if (nd.body || (nd.s*nd.s < th2*r2)){ var eps = 0.1*b.r; r2 += eps*eps; var r = Math.sqrt(r2), f = G*nd.m/(r2*r); b.a[0] += dx*f; b.a[1] += dy*f; b.a[2] += dz*f; }
+      else if (nd.kids) for (var k = 0; k < 8; k++) if (nd.kids[k]) st.push(nd.kids[k]);
+    }
+  });
+}
+function sbAccel(B){ if (B.length > 300) sbAccelBH(B); else sbAccelDirect(B); }
+/* time step from the closest encounter (keeps the leapfrog stable) */
+function sbDt(B){ /* each body against the few heaviest bodies: O(N*K) */
+  var H = B.slice().sort(function(x, y){ return y.m - x.m; }).slice(0, 8), dt = 1e30;
+  for (var i = 0; i < B.length; i++){ var bi = B[i];
+    for (var j = 0; j < H.length; j++){ var bj = H[j]; if (bj === bi) continue;
+      var dx = bj.p[0]-bi.p[0], dy = bj.p[1]-bi.p[1], dz = bj.p[2]-bi.p[2], r = Math.sqrt(dx*dx + dy*dy + dz*dz) + 1e-9;
+      var dv = Math.sqrt(Math.pow(bj.v[0]-bi.v[0],2) + Math.pow(bj.v[1]-bi.v[1],2) + Math.pow(bj.v[2]-bi.v[2],2)) + 1e-12;
+      dt = Math.min(dt, 0.02*Math.sqrt(r*r*r/(SB.G*(bi.m + bj.m))), 0.05*r/dv);
+    }
+  }
+  return dt;
+}
+/* GW150914-style radiation reaction (quadrupole formula, Peters 1964) for black-hole pairs */
+function sbGW(B, dt){
+  if (!SB.gw) return;
+  var a = SB.gw.a, b = SB.gw.b; if (!a.alive || !b.alive) return;
+  var dx = b.p[0]-a.p[0], dy = b.p[1]-a.p[1], dz = b.p[2]-a.p[2], r = Math.sqrt(dx*dx + dy*dy + dz*dz), G = SB.G, c = SB.c, M = a.m + b.m, mu = a.m*b.m/M;
+  var P = 32/5*Math.pow(G, 4)/Math.pow(c, 5)*Math.pow(a.m*b.m, 2)*M/Math.pow(r, 5); /* watts radiated */
+  /* remove energy by slowing both bodies along their relative velocity */
+  var vx = b.v[0]-a.v[0], vy = b.v[1]-a.v[1], vz = b.v[2]-a.v[2], v2 = vx*vx + vy*vy + vz*vz; if (v2 <= 0) return;
+  var dE = P*dt, k = Math.min(0.2, dE/(mu*v2)); /* fraction of relative velocity to remove */
+  var fa = b.m/M, fb = a.m/M;
+  a.v[0] += vx*k*fa; a.v[1] += vy*k*fa; a.v[2] += vz*k*fa; b.v[0] -= vx*k*fb; b.v[1] -= vy*k*fb; b.v[2] -= vz*k*fb;
+  SB.gw.f = Math.sqrt(G*M/(r*r*r))/Math.PI; /* GW frequency = 2 x orbital frequency */
+  SB.gw.P = P; SB.gw.r = r;
+}
+function sbStep(dt){
+  var B = SB.bodies;
+  for (var i = 0; i < B.length; i++){ var b = B[i]; b.v[0] += b.a[0]*dt/2; b.v[1] += b.a[1]*dt/2; b.v[2] += b.a[2]*dt/2; b.p[0] += b.v[0]*dt; b.p[1] += b.v[1]*dt; b.p[2] += b.v[2]*dt; }
+  sbAccel(B);
+  for (i = 0; i < B.length; i++){ b = B[i]; b.v[0] += b.a[0]*dt/2; b.v[1] += b.a[1]*dt/2; b.v[2] += b.a[2]*dt/2; }
+  sbGW(B, dt);
+  SB.t += dt;
+  sbEvents();
+}
+/* ---------- collisions, tidal disruption, captures ---------- */
+function sbEvents(){ /* sweep-and-prune on x for contacts; compact objects checked against everything for tidal disruption */
+  var B = SB.bodies, n = B.length, changed = false, i, j;
+  var C = B.filter(function(b){ return b.k === 'bh' || b.k === 'ns'; });
+  C.forEach(function(big){ if (!big.alive) return; for (var q = 0; q < B.length; q++){ var sm = B[q]; if (!sm.alive || sm === big || !(sm.k === 'star' || sm.k === 'planet') || big.m <= 3*sm.m) continue;
+    var d = dist3(big.p, sm.p), rt = sm.r*Math.pow(big.m/sm.m, 1/3); if (d < rt && d > big.r + sm.r){ sbTDE(big, sm, rt); changed = true; } } });
+  var idx = []; for (i = 0; i < n; i++) if (B[i].alive) idx.push(i);
+  idx.sort(function(x, y){ return (B[x].p[0] - B[x].r) - (B[y].p[0] - B[y].r); });
+  for (var s = 0; s < idx.length; s++){ var a = B[idx[s]]; if (!a.alive) continue; var ax1 = a.p[0] + a.r;
+    for (var t = s + 1; t < idx.length; t++){ var b = B[idx[t]]; if (b.p[0] - b.r > ax1 + (b.r > a.r ? 0 : 0)) break; if (!b.alive || (a.debris && b.debris)) continue;
+      if (dist3(a.p, b.p) < a.r + b.r){ sbCollide(a, b); changed = true; if (!a.alive) break; ax1 = a.p[0] + a.r; } } }
+  if (changed){ SB.bodies = B.filter(function(b){ return b.alive; }); sbDirty(); }
+}
+function sbTDE(big, sm, rt){
+  sm.alive = false;
+  var N = Math.min(120, SB.maxDebris()), vrel = [sm.v[0]-big.v[0], sm.v[1]-big.v[1], sm.v[2]-big.v[2]];
+  var vp = Math.sqrt(2*SB.G*big.m/rt), dvT = SB.G*big.m*sm.r/(rt*rt*vp); /* tidal energy spread: about half bound, half escaping */
+  for (var i = 0; i < N; i++){ var s = (i/N - 0.5)*2, spread = dvT*s*1.5;
+    var d = norm3(vrel), off = [sm.p[0] + d[0]*sm.r*s*3, sm.p[1] + d[1]*sm.r*s*3, sm.p[2] + d[2]*sm.r*s*3];
+    sbAdd({ n:'stellar debris', m:sm.m/N, r:Math.min(sm.r/Math.cbrt(N), 2e6), col:0xffc080, k:'debris' }, off, [sm.v[0] + d[0]*spread, sm.v[1] + d[1]*spread, sm.v[2] + d[2]*spread], { debris:true, force:true, name:'Star debris' }); }
+  sbResult('<b>' + sm.name + ' was torn apart by ' + big.name + '</b>', [['Tidal radius (where tides beat the star\u2019s own gravity)', sbFmtL(rt)], ['Rule used', 'r_t = R* x (M_bh / M*)^(1/3)'], ['About half the debris stays bound and falls in; the rest flies away', 'from published tidal-disruption models (Rees 1988)'], ['Debris cloud', 'drawn as ' + N + ' pieces that then follow real gravity']]);
+}
+function sbCollide(a, b){
+  if (a.debris || b.debris){ var bg = a.debris ? b : a, dd = a.debris ? a : b, Mt = bg.m + dd.m; bg.v = [(bg.v[0]*bg.m + dd.v[0]*dd.m)/Mt, (bg.v[1]*bg.m + dd.v[1]*dd.m)/Mt, (bg.v[2]*bg.m + dd.v[2]*dd.m)/Mt]; bg.m = Mt; dd.alive = false; return; } /* debris is absorbed quietly */
+  var nmA = a.name, nmB = b.name, mA = a.m, mB = b.m;
+  var M = a.m + b.m, mu = a.m*b.m/M, vr = [b.v[0]-a.v[0], b.v[1]-a.v[1], b.v[2]-a.v[2]], v = Math.sqrt(vr[0]*vr[0] + vr[1]*vr[1] + vr[2]*vr[2]);
+  var E = 0.5*mu*v*v, big = a.m >= b.m ? a : b, sm = big === a ? b : a;
+  var U = 3*SB.G*big.m*big.m/(5*big.r), Usm = 3*SB.G*sm.m*sm.m/(5*sm.r);
+  var rows = [['Impact speed', (v/1000).toFixed(2) + ' km/s'], ['Impact energy', sbFmtE(E)]];
+  /* crater: Collins, Melosh & Marcus 2005 (Purdue "Impact Earth"), 45 degree impact */
+  if ((big.k === 'planet' || big.k === 'moon') && (sm.k === 'ast' || sm.k === 'comet' || sm.k === 'moon' || sm.k === 'planet') && sm.r < big.r*0.2){
+    var L = 2*sm.r, g = big.g, ri = sm.rho, rt = big.rho > 4000 ? 2500 : 2500, Dtc = 1.161*Math.pow(ri/rt, 1/3)*Math.pow(L, 0.78)*Math.pow(v, 0.44)*Math.pow(g, -0.22)*Math.pow(Math.sin(Math.PI/4), 1/3);
+    var Dc = big.type === 'earth' ? 3200 : big.type === 'moon' ? 15000 : 3200*9.81/g, Dfr = Dtc*1.25 < Dc ? 1.25*Dtc : 1.17*Math.pow(Dtc, 1.13)/Math.pow(Dc, 0.13);
+    var air = sm.k !== 'ast' || sm.rho < 5000 ? (L < 100 && big.type === 'earth') : (L < 30 && big.type === 'earth');
+    rows.push(['Crater (final diameter)', air ? 'probably none: an object this small breaks up in the air (air burst, like Tunguska)' : sbFmtL(Dfr) + ' across (Collins et al. 2005 scaling, 45\u00b0 impact)']);
+  }
+  var disrupted = E > U;
+  rows.push([big.name + ' binding energy', U.toExponential(2) + ' J']);
+  rows.push(['Outcome', disrupted ? big.name + ' is disrupted: the impact energy is larger than the energy holding it together' : big.name + ' survives (impact energy is ' + (E/U*100 < 0.01 ? (E/U*100).toExponential(1) : (E/U*100).toFixed(2)) + '% of its binding energy)']);
+  /* merge (momentum conserved) */
+  big.p = [(a.p[0]*a.m + b.p[0]*b.m)/M, (a.p[1]*a.m + b.p[1]*b.m)/M, (a.p[2]*a.m + b.p[2]*b.m)/M];
+  big.v = [(a.v[0]*a.m + b.v[0]*b.m)/M, (a.v[1]*a.m + b.v[1]*b.m)/M, (a.v[2]*a.m + b.v[2]*b.m)/M];
+  var bh = a.k === 'bh' && b.k === 'bh';
+  if (bh){ var rad = SB.gw && SB.gw.gw150914 ? 3*SB.MS : 0.05*M; big.m = M - rad; big.r = 2*SB.G*big.m/(SB.c*SB.c); big.name = 'Merged black hole'; rows = [['Masses', (mA/SB.MS).toFixed(1) + ' + ' + (mB/SB.MS).toFixed(1) + ' Suns'], ['Final black hole', (big.m/SB.MS).toFixed(1) + ' Suns'], ['Energy carried away as gravitational waves', (rad/SB.MS).toFixed(1) + ' Suns of mass = ' + (rad*SB.c*SB.c).toExponential(2) + ' J'], ['Published values (LIGO, GW150914)', '36 + 29 Suns -> 62 Suns, about 3 Suns radiated'], ['Merger flash', 'drawn']]; SB.gw = null; sbChirpEnd(); }
+  else {
+    var keep = disrupted ? 0.6 : 1; big.m = M*keep; big.r = Math.cbrt(Math.pow(big.r, 3) + Math.pow(sm.r, 3)*(sm.k === 'bh' ? 0 : 1));
+    if (a.k === 'bh' || b.k === 'bh'){ big.k = 'bh'; big.r = 2*SB.G*big.m/(SB.c*SB.c); }
+    rows.push(['Merged mass', (big.m/SB.ME < 1e4 ? (big.m/SB.ME).toPrecision(4) + ' Earth masses' : (big.m/SB.MS).toPrecision(4) + ' Suns') + (disrupted ? ' (about 40% thrown out as debris, est.)' : '')]);
+    if (disrupted || sm.k === 'planet' || sm.k === 'moon'){ var N = Math.min(disrupted ? 80 : 30, SB.maxDebris()), vesc = Math.sqrt(2*SB.G*big.m/big.r);
+      for (var i = 0; i < N; i++){ var u = Math.random()*2 - 1, ph = Math.random()*6.283, s = Math.sqrt(1 - u*u), dir = [s*Math.cos(ph), s*Math.sin(ph), u], sp = vesc*(0.9 + Math.random()*0.5);
+        sbAdd({ n:'debris', m:(disrupted ? M*0.4 : sm.m*0.05)/N, r:big.r*0.03, col:0xffa060, k:'debris' }, [big.p[0] + dir[0]*big.r*1.2, big.p[1] + dir[1]*big.r*1.2, big.p[2] + dir[2]*big.r*1.2], [big.v[0] + dir[0]*sp, big.v[1] + dir[1]*sp, big.v[2] + dir[2]*sp], { debris:true, force:true, name:'Debris' }); }
+      rows.push(['Debris', N + ' pieces launched near escape speed (pattern drawn; then real gravity)']); }
+    if (a.k === 'star' && b.k === 'star') rows.push(['Star merger', 'the two stars merge into one heavier star (merger glow drawn)']);
+  }
+  sm.alive = false; SB.flash = { p:big.p.slice(), t:performance.now(), r:big.r };
+  sbResult('<b>' + nmA + ' + ' + nmB + '</b>', rows);
+}
+function sbResult(title, rows){
+  var h = title + '<table>' + rows.map(function(r){ return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</table><div class="sbSmall">At ' + sbFmtT(SB.t) + ' into the run.</div>';
+  var d = $('sbResult'); d.innerHTML = '<button class="sbX">\u2715</button>' + h; d.style.display = ''; d.querySelector('.sbX').onclick = function(){ d.style.display = 'none'; };
+}
+/* ---------- the Sun's real future (stellar evolution timeline, published values) ---------- */
+function sbFuture(){
+  var F = SB.future, sun = F.sun; if (!sun.alive) return;
+  var gyr = SB.t/3.156e16;
+  /* radius and mass vs time: main sequence brightening, red giant tip ~7.6 Gyr from now (Schroder & Smith 2008), mass down to ~0.54 Suns, then white dwarf */
+  var R, Mf;
+  if (gyr < 5) { R = 6.957e8*(1 + 0.2*gyr/5); Mf = 1; }
+  else if (gyr < 7.59) { var x = (gyr - 5)/2.59; R = 6.957e8*(1.2 + Math.pow(x, 6)*255); Mf = 1 - 0.33*Math.pow(x, 4); }
+  else if (gyr < 7.7) { R = 1.2*SB.AU*(1 - (gyr - 7.59)/0.11) + 0.02*SB.AU; Mf = 0.67 - 0.13*(gyr - 7.59)/0.11; }
+  else { R = 8.7e6; Mf = 0.54; sun.k = 'star'; sun.col = 0xe8f0ff; sun.name = 'White dwarf (what is left of the Sun)'; }
+  sun.r = R; sun.m = 1.989e30*Mf;
+  $('sbFuture').textContent = 'Sun in ' + gyr.toFixed(2) + ' billion years: radius ' + sbFmtL(R) + ', mass ' + Mf.toFixed(2) + ' Suns' + (gyr > 7.7 ? ' - white dwarf' : gyr > 5 ? ' - red giant phase' : '');
+}
+function sbFutureAdvance(dts){
+  var F = SB.future, sun = F.sun; if (!F.init){ F.init = true; F.pl = SB.bodies.filter(function(b){ return b !== sun; }).map(function(b){ var r = dist3(b.p, sun.p); return { b:b, a0:r, ph:Math.atan2(b.p[1], b.p[0]) }; }); }
+  var M0 = 1.989e30; SB.t += dts; sbFuture();
+  F.pl.forEach(function(o){ if (!o.b.alive) return; var a = o.a0*M0/sun.m, n = Math.sqrt(SB.G*sun.m/(a*a*a)); o.ph += n*Math.min(dts, 2e6); o.b.p = [a*Math.cos(o.ph), a*Math.sin(o.ph), 0]; o.b.v = [-n*a*Math.sin(o.ph), n*a*Math.cos(o.ph), 0];
+    if (a < sun.r*1.05 && !o.gone){ o.gone = true; o.b.alive = false; sbResult('<b>' + o.b.name + ' is swallowed by the red-giant Sun</b>', [['When', 'about ' + (SB.t/3.156e16).toFixed(2) + ' billion years from now (model est.)'], ['Sun\u2019s radius then', sbFmtL(sun.r)], ['Its orbit then', sbFmtL(a) + ' (orbits widen as the Sun loses mass)']]); } });
+  SB.bodies = SB.bodies.filter(function(b){ return b.alive; });
+}
+SB.maxDebris = function(){ return SB.limitHit ? 0 : Math.max(0, Math.min(200, Math.round((SB.fps - 30)*6))); };
+/* ---------- real Solar System state from the Explore planet clock ---------- */
+function sbSolarState(jd){
+  var out = [{ type:'G', name:'Sun', p:[0,0,0], v:[0,0,0] }], ids = ['mercury','venus','earth','mars','jupiter','saturn','uranus','neptune'];
+  var types = { earth:'earth', mars:'mars', jupiter:'jupiter' }, masses = { mercury:3.301e23, venus:4.867e24, saturn:5.683e26, uranus:8.681e25, neptune:1.024e26 }, radii = { mercury:2.4397e6, venus:6.0518e6, saturn:5.8232e7, uranus:2.5362e7, neptune:2.4622e7 };
+  ids.forEach(function(id){ var h0 = p9helio(id, jd - 0.5), h1 = p9helio(id, jd + 0.5), h = p9helio(id, jd);
+    var p = [h[0]*SB.AU, h[1]*SB.AU, h[2]*SB.AU], v = [(h1[0]-h0[0])*SB.AU/86400, (h1[1]-h0[1])*SB.AU/86400, (h1[2]-h0[2])*SB.AU/86400];
+    out.push({ type:types[id] || { n:id.charAt(0).toUpperCase() + id.slice(1), m:masses[id], r:radii[id], col:0xd0c0a0, k:'planet' }, name:id.charAt(0).toUpperCase() + id.slice(1), p:p, v:v, id:id }); });
+  var mo = p9moon(jd), md = mo.distKm*1e3, l = mo.lon*P9D, b = mo.lat*P9D, e = out[3];
+  var mp = [e.p[0] + md*Math.cos(b)*Math.cos(l), e.p[1] + md*Math.cos(b)*Math.sin(l), e.p[2] + md*Math.sin(b)], vm = 1022, tdir = norm3([-Math.sin(l), Math.cos(l), 0]);
+  out.push({ type:'moon', name:'Moon', p:mp, v:[e.v[0] + tdir[0]*vm, e.v[1] + tdir[1]*vm, e.v[2] + tdir[2]*vm] });
+  return out;
+}
+function sbLoadSolar(skip){
+  sbClear(); var jd = typeof p14jd === 'function' ? p14jd() : 2461387.5;
+  sbSolarState(jd).forEach(function(o){ if (skip && skip.indexOf(o.name) >= 0) return; var b = sbAdd(o.type, o.p, o.v, { name:o.name, force:true }); });
+  SB.view.D = 7*SB.AU; SB.view.tgt = [0,0,0];
+}
+function sbClear(){ SB.bodies = []; SB.t = 0; SB.rec = []; SB.recBytes = 0; SB.replay = null; SB.gw = null; SB.future = null; SB.limitHit = false; $('sbFuture').textContent = ''; $('sbResult').style.display = 'none'; sbChirpEnd(); sbDirty(); }
+var SB_PRESETS = [
+  ['what', 'Solar System now', function(){ sbLoadSolar(); SB.speed = 86400*30; }, 'The real planets and Moon from today\u2019s positions.'],
+  ['what', 'Remove Earth', function(){ sbLoadSolar(['Earth']); SB.speed = 86400*10; SB.view.D = 2.5*SB.AU; }, 'In reality, without Earth the Moon would simply go round the Sun near Earth\u2019s old path.'],
+  ['what', 'Sun vanishes', function(){ sbLoadSolar(); var s = SB.bodies[0]; s.vanishAt = 0; s.r = 1; s.col = 0x000000; SB.speed = 86400*20; SB.view.D = 12*SB.AU; }, 'Gravity changes travel at the speed of light: Earth feels the Sun\u2019s pull for 8 min 20 s after it is gone, then flies off in a straight line.'],
+  ['what', 'Sun explodes (supernova)', function(){ sbLoadSolar(); SB.nova = { t0:0, E:1e44, v:1e7 }; SB.speed = 3600*6; SB.view.D = 4*SB.AU; }, 'In reality the Sun is not heavy enough to explode; it will become a red giant. Numbers: about 1e44 J, debris at about 10,000 km/s.'],
+  ['what', 'The Sun\u2019s real future', function(){ sbLoadSolar(); SB.future = { sun:SB.bodies[0] }; SB.speed = 3.156e15; SB.view.D = 3*SB.AU; }, 'Red giant in about 5 billion years; Mercury and Venus are swallowed; whether Earth survives is uncertain (est.); then a white dwarf.'],
+  ['what', 'Remove Jupiter', function(){ sbLoadSolar(['Jupiter']); SB.speed = 86400*120; SB.view.D = 25*SB.AU; }, ''],
+  ['what', 'Double the Sun\u2019s mass', function(){ sbLoadSolar(); SB.bodies[0].m *= 2; SB.speed = 86400*30; SB.view.D = 8*SB.AU; }, ''],
+  ['what', 'Rogue star flyby', function(){ sbLoadSolar(); sbAdd('G', [-200*SB.AU, 40*SB.AU, 5*SB.AU], [3e4, 0, 0], { name:'Passing star', force:true }); SB.speed = 86400*365*3; SB.view.D = 60*SB.AU; }, ''],
+  ['throw', 'Chicxulub: 10 km rock at 20 km/s', function(){ sbClear(); var e = sbAdd('earth', [0,0,0], [0,0,0], { force:true }); sbAdd('ast10k', [4e7*Math.cos(0.785), 4e7*Math.sin(0.785), 0], [-2e4*Math.cos(0.785), -2e4*Math.sin(0.785), 0], { force:true, name:'Asteroid, 10 km' }); SB.speed = 300; SB.view.D = 6e7; }, 'The impact that ended the dinosaurs, 66 million years ago. Real crater: about 180 km.'],
+  ['throw', 'Tunguska: 60 m rock', function(){ sbClear(); sbAdd('earth', [0,0,0], [0,0,0], { force:true }); sbAdd('ast60', [3e7, 0, 0], [-1.5e4, 0, 0], { force:true, name:'Tunguska rock (size est.)' }); SB.speed = 300; SB.view.D = 4e7; }, 'Siberia, 1908: an air burst of about 10-15 megatons that flattened 2,000 km\u00b2 of forest, with no crater.'],
+  ['throw', 'Theia hits the young Earth', function(){ sbClear(); sbAdd('earth', [0,0,0], [0,0,0], { force:true, name:'Young Earth' }); sbAdd('mars', [6e7, 1.2e7, 0], [-9.3e3, 0, 0], { force:true, name:'Theia (Mars-size, est.)' }); SB.speed = 1500; SB.view.D = 1.2e8; }, 'The leading idea for how the Moon formed, about 4.5 billion years ago (sizes and speed est.).'],
+  ['bh', 'Black holes merge (GW150914)', function(){ sbClear(); var m1 = 36*SB.MS, m2 = 29*SB.MS, M = m1 + m2, a = 1000e3, w = Math.sqrt(SB.G*M/(a*a*a)), v1 = w*a*m2/M, v2 = w*a*m1/M;
+      var A = sbAdd({ n:'Black hole (36 Suns)', m:m1, r:2*SB.G*m1/(SB.c*SB.c), col:0x111111, k:'bh' }, [-a*m2/M, 0, 0], [0, -v1, 0], { force:true });
+      var B = sbAdd({ n:'Black hole (29 Suns)', m:m2, r:2*SB.G*m2/(SB.c*SB.c), col:0x111111, k:'bh' }, [a*m1/M, 0, 0], [0, v2, 0], { force:true });
+      SB.gw = { a:A, b:B, gw150914:true, f:0 }; SB.speed = 0.05; SB.view.D = 6e6; sbChirpStart(); }, 'Masses from LIGO (36 and 29 Suns). The real signal swept from 35 to 250 Hz in 0.2 s. Orbit decay uses the quadrupole formula; the final plunge is simplified.'],
+  ['bh', 'Star meets a black hole', function(){ sbClear(); sbAdd('bh10', [0,0,0], [0,0,0], { force:true }); sbAdd('G', [-3e10, 4e8, 0], [3e5, 0, 0], { force:true, name:'Sun-like star' }); SB.speed = 8000; SB.view.D = 4e10; }, 'Tidal disruption: tides from the black hole pull the star apart.']
+];
+/* ---------- GW chirp sound (WebAudio; frequency follows the simulated orbit) ---------- */
+function sbChirpStart(){ try { var C = SB.ac || (SB.ac = new (window.AudioContext || window.webkitAudioContext)()); var o = C.createOscillator(), g = C.createGain(); o.type = 'sine'; o.frequency.value = 35; g.gain.value = 0.0; o.connect(g); g.connect(C.destination); o.start(); SB.osc = { o:o, g:g }; } catch (e) {} }
+function sbChirpEnd(){ if (SB.osc){ try { SB.osc.g.gain.value = 0; SB.osc.o.stop(); } catch (e) {} SB.osc = null; } }
+/* ---------- recording and replay ---------- */
+function sbRecord(){
+  var n = SB.bodies.length, bytes = n*3*8 + 64;
+  if (SB.recBytes + bytes > SB.recCap){ /* thin out: keep every other frame */ SB.rec = SB.rec.filter(function(f, i){ return i % 2 === 0; }); SB.recBytes = SB.rec.reduce(function(s, f){ return s + f.p.length*8 + 64; }, 0); SB.recEvery = (SB.recEvery || 1)*2; }
+  var p = new Float64Array(n*3), ids = new Int32Array(n), r = new Float32Array(n), col = new Int32Array(n);
+  SB.bodies.forEach(function(b, i){ p[i*3] = b.p[0]; p[i*3+1] = b.p[1]; p[i*3+2] = b.p[2]; ids[i] = b.id; r[i] = b.r; col[i] = b.col; });
+  SB.rec.push({ t:SB.t, p:p, ids:ids, r:r, col:col }); SB.recBytes += bytes;
+}
+function sbReplayFrame(t){
+  var R = SB.rec; if (!R.length) return null; var lo = 0, hi = R.length - 1;
+  while (hi - lo > 1){ var mid = (lo + hi) >> 1; if (R[mid].t <= t) lo = mid; else hi = mid; }
+  var A = R[lo], B = R[hi], f = B.t > A.t ? Math.max(0, Math.min(1, (t - A.t)/(B.t - A.t))) : 0;
+  var out = [], map = {}; for (var i = 0; i < B.ids.length; i++) map[B.ids[i]] = i;
+  for (i = 0; i < A.ids.length; i++){ var j = map[A.ids[i]], p = [A.p[i*3], A.p[i*3+1], A.p[i*3+2]];
+    if (j != null){ p = [p[0] + (B.p[j*3]-p[0])*f, p[1] + (B.p[j*3+1]-p[1])*f, p[2] + (B.p[j*3+2]-p[2])*f]; }
+    out.push({ p:p, r:A.r[i], col:A.col[i], k:'' }); }
+  return out;
+}
+/* ---------- rendering (own renderer, scene and camera) ---------- */
+function sbInit(){
+  if (SB.R) return;
+  var w = document.createElement('div'); w.id = 'sbWrap'; w.innerHTML =
+    '<canvas id="sbCanvas"></canvas>' +
+    '<div id="sbTop"><button id="sbHome">\u2302 Menu</button><button id="sbAddBtn">+ Add</button><button id="sbPresetBtn">Presets</button><button id="sbThrowBtn">Throw</button><button id="sbClearBtn">Clear</button><button id="sbInfoBtn">Info</button></div>' +
+    '<div id="sbStats"></div><div id="sbChip"></div><div id="sbFuture"></div><div id="sbToast" style="display:none"></div>' +
+    '<div id="sbPanel" class="sbPanel" style="display:none"></div><div id="sbResult" class="sbPanel" style="display:none"></div>' +
+    '<div id="sbTime"><button id="sbRew">\u23ee</button><button id="sbPlay">\u23f8</button><input id="sbScrub" type="range" min="0" max="1000" value="1000"><span id="sbSpeedL"></span><input id="sbSpeed" type="range" min="-2" max="16" step="0.1" value="0"><button id="sbSize">Sizes \u00d71</button></div>';
+  document.body.appendChild(w);
+  SB.R = new THREE.WebGLRenderer({ canvas:$('sbCanvas'), antialias:true }); SB.R.setPixelRatio(Math.min(window.devicePixelRatio || 1, (window.matchMedia && matchMedia('(pointer:coarse)').matches) ? 1.5 : 2));
+  SB.scene = new THREE.Scene(); SB.cam = new THREE.PerspectiveCamera(55, 1, 0.01, 1e5);
+  SB.scene.add(new THREE.AmbientLight(0xffffff, 0.35)); SB.light = new THREE.PointLight(0xffffff, 2, 0, 0); SB.scene.add(SB.light);
+  SB.geo = new THREE.SphereGeometry(1, 20, 14);
+  SB.inst = new THREE.InstancedMesh(SB.geo, new THREE.MeshStandardMaterial({ roughness:0.9, metalness:0 }), 4096); SB.inst.count = 0; SB.inst.frustumCulled = false; SB.scene.add(SB.inst);
+  SB.lo = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color:0xffffff }), 20000); SB.lo.count = 0; SB.lo.frustumCulled = false; SB.scene.add(SB.lo);
+  SB.glow = new THREE.InstancedMesh(SB.geo, new THREE.MeshBasicMaterial({ color:0xffffff }), 1024); SB.glow.count = 0; SB.glow.frustumCulled = false; SB.scene.add(SB.glow);
+  SB.ring = new THREE.InstancedMesh(new THREE.RingGeometry(1.5, 2.6, 48), new THREE.MeshBasicMaterial({ color:0xffa040, side:THREE.DoubleSide, transparent:true, opacity:0.55 }), 256); SB.ring.count = 0; SB.ring.frustumCulled = false; SB.scene.add(SB.ring);
+  var sg = new THREE.BufferGeometry(), sp = new Float32Array(3000*3); for (var i = 0; i < sp.length; i++) sp[i] = (Math.random()*2 - 1)*900; sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+  SB.scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color:0x8899bb, size:1.2, sizeAttenuation:false })));
+  SB.arrow = new THREE.ArrowHelper(new THREE.Vector3(1,0,0), new THREE.Vector3(), 1, 0xffd36b); SB.arrow.visible = false; SB.scene.add(SB.arrow);
+  SB.flashM = new THREE.Mesh(SB.geo, new THREE.MeshBasicMaterial({ color:0xffeeaa, transparent:true, opacity:0.8, depthWrite:false, blending:THREE.AdditiveBlending })); SB.flashM.visible = false; SB.scene.add(SB.flashM);
+  sbWire();
+}
+function sbWire(){
+  $('sbHome').onclick = function(){ sbClose(); p17show(true); };
+  $('sbClearBtn').onclick = function(){ sbClear(); };
+  $('sbPlay').onclick = function(){ SB.paused = !SB.paused; if (!SB.paused && SB.replay != null){ /* resume live from the end */ SB.replay = null; $('sbScrub').value = 1000; } $('sbPlay').textContent = SB.paused ? '\u25b6' : '\u23f8'; };
+  $('sbRew').onclick = function(){ if (SB.rec.length){ SB.replay = SB.rec[0].t; SB.paused = false; SB.replayPlay = true; $('sbPlay').textContent = '\u23f8'; } };
+  $('sbScrub').oninput = function(){ if (!SB.rec.length) return; var v = +this.value/1000; if (v >= 0.999){ SB.replay = null; return; } SB.replay = SB.rec[0].t + (SB.rec[SB.rec.length-1].t - SB.rec[0].t)*v; SB.replayPlay = false; };
+  $('sbSpeed').oninput = function(){ SB.speed = Math.pow(10, +this.value); };
+  $('sbSize').onclick = function(){ SB.sizeMul = SB.sizeMul === 1 ? 10 : SB.sizeMul === 10 ? 100 : SB.sizeMul === 100 ? 1000 : 1; this.textContent = 'Sizes \u00d7' + SB.sizeMul; };
+  $('sbInfoBtn').onclick = function(){ sbPanel('<b>Sandbox</b><br>Real Newton gravity between every object (leapfrog integrator with an adaptive time step; Barnes-Hut tree above 300 objects). Collisions conserve momentum. Crater sizes use Collins, Melosh & Marcus (2005), the formulas behind Purdue\u2019s Impact Earth. Disruption = impact energy above the target\u2019s gravitational binding energy (3GM\u00b2/5R). Black-hole inspiral uses the quadrupole formula (Peters 1964); GW150914 values from LIGO (Abbott et al. 2016). Explosions, flashes and debris patterns are drawn; their motion afterwards is real gravity.<br><br>Masses and sizes: NASA fact sheets and standard star tables.<br><br>Objects you can add are limited only by your device: adding stops if the frame rate would fall under 30 fps.'); };
+  $('sbAddBtn').onclick = function(){ var h = '<b>Add an object</b><div class="sbGrid">'; for (var k in SB_TYPES) h += '<button data-k="' + k + '">' + SB_TYPES[k].n + '</button>'; h += '</div><div class="sbSmall">Then tap where to put it and drag to aim. Speed starts at the circular-orbit speed around the heaviest object.</div>'; sbPanel(h);
+    $('sbPanel').querySelectorAll('button[data-k]').forEach(function(bt){ bt.onclick = function(){ SB.pending = { mode:'add', k:bt.getAttribute('data-k') }; $('sbPanel').style.display = 'none'; sbToast('Tap where to place it, then drag to aim'); }; }); };
+  $('sbPresetBtn').onclick = function(){ var h = '<b>Presets</b>'; [['what','What if (real Solar System, today)'],['throw','Throw'],['bh','Black holes']].forEach(function(g){ h += '<div class="sbH">' + g[1] + '</div><div class="sbGrid">'; SB_PRESETS.forEach(function(p, i){ if (p[0] === g[0]) h += '<button data-i="' + i + '">' + p[1] + '</button>'; }); h += '</div>'; }); sbPanel(h);
+    $('sbPanel').querySelectorAll('button[data-i]').forEach(function(bt){ bt.onclick = function(){ var p = SB_PRESETS[+bt.getAttribute('data-i')]; p[2](); $('sbSpeed').value = Math.log10(SB.speed); $('sbPanel').style.display = 'none'; if (p[3]) sbToast(p[3]); SB.paused = false; $('sbPlay').textContent = '\u23f8'; }; }); };
+  $('sbThrowBtn').onclick = function(){ var h = '<b>Throw</b><br>Pick what to throw; it is aimed at the heaviest object.<div class="sbGrid">'; ['ast60','ast1k_fe','ast10k','ast100k','comet','moon','mars','earth','M','ns','bh10'].forEach(function(k){ h += '<button data-k="' + k + '">' + SB_TYPES[k].n + '</button>'; }); h += '</div><label>Extra speed far away (km/s): <input id="sbVinf" type="number" value="12" min="0" max="3000" step="1" style="width:80px"></label><div class="sbSmall">Impact speed = sqrt(extra\u00b2 + escape\u00b2). Drag on the screen afterwards to aim differently.</div>'; sbPanel(h);
+    $('sbPanel').querySelectorAll('button[data-k]').forEach(function(bt){ bt.onclick = function(){ sbThrow(bt.getAttribute('data-k'), +$('sbVinf').value*1000); $('sbPanel').style.display = 'none'; }; }); };
+  /* camera: drag to turn, wheel / pinch to zoom; placing objects */
+  var cv = $('sbCanvas'), drag = null, pts = {};
+  cv.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  cv.addEventListener('pointerdown', function(e){ cv.setPointerCapture(e.pointerId); pts[e.pointerId] = [e.clientX, e.clientY];
+    if (SB.pending && SB.pending.mode === 'add'){ var w = sbScreenToPlane(e.clientX, e.clientY); SB.pending.p = w; SB.pending.start = [e.clientX, e.clientY]; drag = 'aim'; return; }
+    drag = Object.keys(pts).length > 1 ? 'pinch' : 'rot'; SB.lastPt = [e.clientX, e.clientY]; SB.pinch0 = null; });
+  cv.addEventListener('pointermove', function(e){ if (!pts[e.pointerId]) return; pts[e.pointerId] = [e.clientX, e.clientY];
+    if (drag === 'aim'){ var w = sbScreenToPlane(e.clientX, e.clientY); var d = [w[0]-SB.pending.p[0], w[1]-SB.pending.p[1], 0]; SB.pending.dir = norm3(d); sbShowArrow(SB.pending.p, SB.pending.dir); return; }
+    var ks = Object.keys(pts);
+    if (ks.length > 1){ var a = pts[ks[0]], b = pts[ks[1]], d2 = Math.hypot(a[0]-b[0], a[1]-b[1]); if (SB.pinch0) SB.view.D *= SB.pinch0/d2; SB.pinch0 = d2; return; }
+    if (drag === 'rot'){ SB.view.yaw -= (e.clientX - SB.lastPt[0])*0.006; SB.view.pitch = Math.max(-1.5, Math.min(1.5, SB.view.pitch + (e.clientY - SB.lastPt[1])*0.006)); SB.lastPt = [e.clientX, e.clientY]; } });
+  function up(e){ delete pts[e.pointerId];
+    if (drag === 'aim' && SB.pending){ var P = SB.pending, hv = sbHeaviest(), sp = 0, dir = P.dir;
+      if (hv){ var r = dist3(P.p, hv.p) || 1; sp = Math.sqrt(SB.G*hv.m/r); if (!dir){ var rr = norm3([P.p[0]-hv.p[0], P.p[1]-hv.p[1], 0]); dir = [-rr[1], rr[0], 0]; } }
+      dir = dir || [0,0,0];
+      var b = sbAdd(P.k, P.p, [(hv ? hv.v[0] : 0) + dir[0]*sp, (hv ? hv.v[1] : 0) + dir[1]*sp, (hv ? hv.v[2] : 0) + dir[2]*sp]);
+      if (b) sbToast('Added ' + b.name + ' at ' + (sp/1000).toFixed(2) + ' km/s'); SB.pending = null; SB.arrow.visible = false; }
+    drag = null; }
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', function(e){ e.preventDefault(); SB.view.D *= Math.exp(e.deltaY*0.0015); }, { passive:false });
+}
+function sbPanel(h){ var d = $('sbPanel'); d.innerHTML = '<button class="sbX">\u2715</button>' + h; d.style.display = ''; d.querySelector('.sbX').onclick = function(){ d.style.display = 'none'; }; }
+function sbHeaviest(){ var h = null; SB.bodies.forEach(function(b){ if (b.vanishAt != null) return; if (!h || b.m > h.m) h = b; }); return h; }
+function sbThrow(k, vinf){
+  var hv = sbHeaviest(); if (!hv){ hv = sbAdd('earth', [0,0,0], [0,0,0], { force:true }); SB.view.D = 6e7; }
+  var T = SB_TYPES[k], vesc = Math.sqrt(2*SB.G*(hv.m + T.m)/(hv.r + T.r)), vimp = Math.sqrt(vinf*vinf + vesc*vesc), d0 = Math.max(hv.r*8, T.r*8), ang = 0.6;
+  var vstart = Math.sqrt(Math.max(0, vimp*vimp - 2*SB.G*hv.m*(1/hv.r - 1/d0))), pos = [hv.p[0] + d0*Math.cos(ang), hv.p[1] + d0*Math.sin(ang), hv.p[2]];
+  var aim = norm3([hv.p[0] + hv.r*0.5 - pos[0], hv.p[1] - pos[1], 0]);
+  sbAdd(k, pos, [hv.v[0] + aim[0]*vstart, hv.v[1] + aim[1]*vstart, hv.v[2]], { force:true });
+  SB.view.D = Math.max(SB.view.D, d0*1.6); SB.view.tgt = hv.p.slice(); SB.speed = Math.max(1, d0/vimp/8); $('sbSpeed').value = Math.log10(SB.speed);
+  sbToast('Thrown at ' + (vimp/1000).toFixed(1) + ' km/s impact speed (escape speed ' + (vesc/1000).toFixed(1) + ' km/s)');
+}
+function sbScreenToPlane(x, y){ /* ray from camera to the z=0 plane, in world metres */
+  var W = innerWidth, H = innerHeight, v = new THREE.Vector3((x/W)*2 - 1, -(y/H)*2 + 1, 0.5).unproject(SB.cam), o = SB.cam.position.clone(), d = v.sub(o).normalize();
+  var t = d.z !== 0 ? -o.z/d.z : 10; var p = o.add(d.multiplyScalar(t)); var s = SB.view.D/10; return [SB.view.tgt[0] + p.x*s, SB.view.tgt[1] + p.y*s, 0];
+}
+function sbShowArrow(p, dir){ var s = 10/SB.view.D; SB.arrow.position.set((p[0]-SB.view.tgt[0])*s, (p[1]-SB.view.tgt[1])*s, (p[2]-SB.view.tgt[2])*s); SB.arrow.setDirection(new THREE.Vector3(dir[0], dir[1], dir[2])); SB.arrow.setLength(2.5); SB.arrow.visible = true; }
+var SB_M = new THREE.Matrix4(), SB_C = new THREE.Color(), SB_Q = new THREE.Quaternion(), SB_S = new THREE.Vector3(), SB_P = new THREE.Vector3();
+function sbDraw(list){
+  var W = innerWidth, H = innerHeight; SB.R.setSize(W, H, false); SB.cam.aspect = W/H; SB.cam.updateProjectionMatrix();
+  var V = SB.view, s = 10/V.D; SB.cam.position.set(10*Math.cos(V.pitch)*Math.sin(V.yaw), 10*Math.cos(V.pitch)*Math.cos(V.yaw)*-1, 10*Math.sin(V.pitch)); SB.cam.up.set(0,0,1); SB.cam.lookAt(0,0,0);
+  var n = 0, ng = 0, nl = 0, minR = 0.012, enlarged = SB.sizeMul > 1;
+  var brightest = null;
+  list.forEach(function(b){ if (b.k === 'star' && (!brightest || b.r > brightest.r)) brightest = b; });
+  if (brightest) SB.light.position.set((brightest.p[0]-V.tgt[0])*s, (brightest.p[1]-V.tgt[1])*s, (brightest.p[2]-V.tgt[2])*s); else SB.light.position.set(50, -50, 80);
+  list.forEach(function(b){
+    var r = b.r*s*SB.sizeMul, tiny = false; if (r < minR){ r = minR; enlarged = true; tiny = true; }
+    SB_P.set((b.p[0]-V.tgt[0])*s, (b.p[1]-V.tgt[1])*s, (b.p[2]-V.tgt[2])*s); SB_S.set(r, r, r); SB_M.compose(SB_P, SB_Q, SB_S);
+    var glowK = b.k === 'star' || b.k === 'ns' || b.k === 'debris';
+    if (tiny && nl < 20000 && b.k !== 'bh'){ SB.lo.setMatrixAt(nl, SB_M); SB.lo.setColorAt(nl, SB_C.setHex(b.col)); nl++; }
+    else if (glowK && ng < 1024){ SB.glow.setMatrixAt(ng, SB_M); SB.glow.setColorAt(ng, SB_C.setHex(b.col)); ng++; }
+    else if (n < 4096){ SB.inst.setMatrixAt(n, SB_M); SB.inst.setColorAt(n, SB_C.setHex(b.col)); n++; }
+  });
+  SB.inst.count = n; SB.glow.count = ng; SB.lo.count = nl; SB.lo.instanceMatrix.needsUpdate = true; if (SB.lo.instanceColor) SB.lo.instanceColor.needsUpdate = true; SB.inst.instanceMatrix.needsUpdate = true; SB.glow.instanceMatrix.needsUpdate = true;
+  if (SB.inst.instanceColor) SB.inst.instanceColor.needsUpdate = true; if (SB.glow.instanceColor) SB.glow.instanceColor.needsUpdate = true;
+  /* black holes: drawn photon ring around the true-size horizon */
+  var nr = 0; list.forEach(function(b){ if (b.k !== 'bh' || nr >= 256) return; var r = Math.max(b.r*s*SB.sizeMul, minR); SB_P.set((b.p[0]-V.tgt[0])*s, (b.p[1]-V.tgt[1])*s, (b.p[2]-V.tgt[2])*s); SB_S.set(r, r, r); SB_Q.copy(SB.cam.quaternion); SB_M.compose(SB_P, SB_Q, SB_S); SB.ring.setMatrixAt(nr++, SB_M); SB_Q.identity(); });
+  SB.ring.count = nr; SB.ring.instanceMatrix.needsUpdate = true;
+  if (SB.flash){ var age = (performance.now() - SB.flash.t)/1000; if (age > 1.5) { SB.flash = null; SB.flashM.visible = false; } else { var fr = Math.max(SB.flash.r*s*SB.sizeMul, minR)*(1 + age*6); SB.flashM.position.set((SB.flash.p[0]-V.tgt[0])*s, (SB.flash.p[1]-V.tgt[1])*s, (SB.flash.p[2]-V.tgt[2])*s); SB.flashM.scale.setScalar(fr); SB.flashM.material.opacity = 0.8*(1 - age/1.5); SB.flashM.visible = true; } }
+  SB.R.render(SB.scene, SB.cam);
+  $('sbChip').textContent = (enlarged ? 'sizes enlarged \u00d7' + (SB.sizeMul > 1 ? SB.sizeMul : 'min') + ' to be visible' : 'true sizes') + ' \u00b7 view ' + sbFmtL(V.D);
+}
+function sbEnergy(){ var K = 0, U = 0, B = SB.bodies; if (B.length > 200) return null; for (var i = 0; i < B.length; i++){ var b = B[i]; K += 0.5*b.m*(b.v[0]*b.v[0] + b.v[1]*b.v[1] + b.v[2]*b.v[2]); for (var j = i + 1; j < B.length; j++) U -= SB.G*b.m*B[j].m/dist3(b.p, B[j].p); } return K + U; }
+function sbPeriod(){ var B = SB.bodies; if (B.length < 2) return ''; var hv = sbHeaviest(), best = null, bd = 1e300;
+  B.forEach(function(b){ if (b === hv || b.debris) return; var d = dist3(b.p, hv.p); if (d < bd){ bd = d; best = b; } }); if (!best) return '';
+  var rv = [best.p[0]-hv.p[0], best.p[1]-hv.p[1], best.p[2]-hv.p[2]], vv = [best.v[0]-hv.v[0], best.v[1]-hv.v[1], best.v[2]-hv.v[2]], mu = SB.G*(hv.m + best.m), r = Math.sqrt(rv[0]*rv[0] + rv[1]*rv[1] + rv[2]*rv[2]), v2 = vv[0]*vv[0] + vv[1]*vv[1] + vv[2]*vv[2];
+  var a = 1/(2/r - v2/mu); if (!(a > 0)) return best.name + ': not bound (escaping or falling in)';
+  return best.name + ' orbit period: ' + sbFmtT(2*Math.PI*Math.sqrt(a*a*a/mu)); }
+function sbLoop(){
+  if (!SB.on) return; requestAnimationFrame(sbLoop);
+  var now = performance.now(), dtR = SB.lastNow ? Math.min(0.1, (now - SB.lastNow)/1000) : 0.016; SB.lastNow = now;
+  SB.frameT.push(dtR*1000); if (SB.frameT.length > 60) SB.frameT.shift();
+  var a = SB.frameT.slice().sort(function(x, y){ return x - y; }); SB.fps = 1000/a[a.length >> 1];
+  SB.limitHit = SB.frameT.length > 30 && SB.fps < 31 && SB.bodies.length > 20 && SB.budget <= 1.6;
+  var list;
+  if (SB.replay != null){ if (SB.replayPlay && !SB.paused){ SB.replay += dtR*SB.speed; if (SB.replay >= SB.rec[SB.rec.length-1].t){ SB.replay = null; } } list = SB.replay != null ? sbReplayFrame(SB.replay) : SB.bodies; if (SB.replay != null) $('sbScrub').value = Math.round(1000*(SB.replay - SB.rec[0].t)/Math.max(1e-9, SB.rec[SB.rec.length-1].t - SB.rec[0].t)); }
+  else {
+    if (!SB.paused && SB.bodies.length){
+      var target = dtR*SB.speed, done = 0, steps = 0, t0 = performance.now();
+      if (SB.future){ sbFutureAdvance(target); target = 0; }
+      if (!SB.accelInit){ sbAccel(SB.bodies); SB.accelInit = true; }
+      SB.budget = SB.budget || 9; SB.budget = SB.fps < 45 ? Math.max(1.5, SB.budget*0.9) : Math.min(10, SB.budget*1.03);
+      while (done < target && steps < 4000 && performance.now() - t0 < SB.budget){ var dt = Math.min(sbDt(SB.bodies), target - done); if (!(dt > 0)) break; sbStep(dt); done += dt; steps++; if (!SB.bodies.length) break; }
+      SB.behind = done < target*0.98;
+      if (SB.nova) sbNova();
+      SB.recN = (SB.recN || 0) + 1; if (SB.recN % (SB.recEvery || 1) === 0) sbRecord();
+      $('sbScrub').value = 1000;
+    }
+    list = SB.bodies;
+  }
+  if (SB.gw && SB.osc){ var f = Math.min(400, SB.gw.f || 35); SB.osc.o.frequency.value = Math.max(20, f); SB.osc.g.gain.value = SB.speed <= 0.1 && SB.gw.f > 25 ? 0.08 : 0; }
+  sbDraw(list || []);
+  var E = sbEnergy();
+  $('sbStats').innerHTML = 'Objects: <b>' + SB.bodies.length + '</b> \u00b7 ' + Math.round(SB.fps) + ' fps' + (SB.limitHit ? ' \u00b7 <span style="color:#FFCF7A">device limit reached</span>' : '') + '<br>Sim time: <b>' + sbFmtT(SB.replay != null ? SB.replay : SB.t) + '</b>' + (SB.replay != null ? ' (replay)' : SB.behind && !SB.paused ? ' <span style="color:#FFCF7A">(device can\u2019t keep up with the set speed)</span>' : '') + '<br>' + (E != null ? 'Total energy: ' + E.toExponential(4) + ' J<br>' : '') + sbPeriod() + (SB.gw ? '<br>Gravitational-wave frequency: ' + (SB.gw.f || 0).toFixed(1) + ' Hz, separation ' + sbFmtL(SB.gw.r || 0) : '');
+  $('sbSpeedL').textContent = 'speed ' + (SB.speed < 1 ? SB.speed.toPrecision(2) : SB.speed < 1e4 ? Math.round(SB.speed) : SB.speed.toExponential(1)) + '\u00d7 (' + sbFmtT(SB.speed) + '/s)';
+}
+function sbNova(){ /* drawn blast shell; planets get the real kick: momentum from ejecta hitting their cross-section */
+  var N = SB.nova, r = N.v*SB.t; SB.flash = { p:[0,0,0], t:performance.now() - 300, r:r/7 };
+  SB.bodies.forEach(function(b, i){ if (i === 0 || b.novaHit) return; var d = Math.sqrt(b.p[0]*b.p[0] + b.p[1]*b.p[1] + b.p[2]*b.p[2]); if (r >= d){ b.novaHit = true;
+    var Eint = N.E*(Math.PI*b.r*b.r)/(4*Math.PI*d*d), dv = Math.sqrt(2*Eint/b.m)*0.1, u = norm3(b.p); b.v[0] += u[0]*dv; b.v[1] += u[1]*dv; b.v[2] += u[2]*dv;
+    sbResult('<b>Blast reaches ' + b.name + '</b>', [['Arrival', sbFmtT(SB.t) + ' after the explosion'], ['Energy hitting it', sbFmtE(Eint)], ['Its binding energy', (3*SB.G*b.m*b.m/(5*b.r)).toExponential(2) + ' J'], ['Result', Eint > 3*SB.G*b.m*b.m/(5*b.r) ? 'torn apart' : 'heated and stripped, pushed outward by ' + dv.toFixed(1) + ' m/s (est.)']]); } });
+  if (SB.t > 0 && !SB.nova.done){ SB.nova.done = true; SB.bodies[0].m *= 0.1; SB.bodies[0].col = 0xbfe0ff; SB.bodies[0].r = 1.2e4; SB.bodies[0].k = 'ns'; }
+}
+function sbOpen(){ sbInit(); SB.on = true; $('sbWrap').style.display = ''; P17.mode = 'sandbox'; document.body.classList.add('sbOn'); SB.lastNow = 0; if (!SB.bodies.length){ SB_PRESETS[0][2](); $('sbSpeed').value = Math.log10(SB.speed); } requestAnimationFrame(sbLoop); }
+function sbClose(){ SB.on = false; if ($('sbWrap')) $('sbWrap').style.display = 'none'; document.body.classList.remove('sbOn'); sbChirpEnd(); }
+(function(){ var b = $('p17sandbox'); if (!b){ p17show(P17.mode === 'menu'); b = $('p17sandbox'); } if (b){ b.disabled = false; b.innerHTML = 'Sandbox<small>Throw, collide, black holes, what-ifs and replay. Real gravity; separate from Explore.</small>'; b.addEventListener('click', function(){ p17show(false); sbOpen(); }); } })();
+window.__SB = SB;
+
 /* ---------- about / credits ---------- */
 (function(){
   var h = '<h2>About &amp; credits</h2>' +
@@ -10498,7 +10942,7 @@ function frame(now){
   camera.near = Math.max(shipLen*0.02, 1e-10); camera.far = (typeof P12 !== 'undefined' && P12.grp && P12.grp.visible) ? 1e9 : 1e6; /* p12far: far clouds */ camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   bodies.forEach(function(b){ if (b.billboard && b.group.visible) b.group.quaternion.copy(camera.quaternion); });
   if (window.__dots) window.__dots.position.copy(camera.position);
-  var p11cover = (typeof P17 !== 'undefined' && P17.mode === 'menu') || (typeof SKY !== 'undefined' && SKY.on) || !$('sizeOverlay').classList.contains('hidden') || !$('aboutOverlay').classList.contains('hidden'); /* P11 speed: don't redraw the hidden 3D view under full-screen panels */
+  var p11cover = (typeof P17 !== 'undefined' && P17.mode !== 'explore') || (typeof SKY !== 'undefined' && SKY.on) || !$('sizeOverlay').classList.contains('hidden') || !$('aboutOverlay').classList.contains('hidden'); /* P11 speed: don't redraw the hidden 3D view under full-screen panels */
   if (!p11cover){ renderer.render(scene, camera); updateLabels(); } else if (P11.lblShown !== false){ P11.lblShown = false; Array.prototype.forEach.call(document.querySelectorAll('.lbl'), function(el){ el.style.display = 'none'; }); }
   if (!p11cover) P11.lblShown = true;
   volTick(dt);
