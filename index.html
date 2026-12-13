@@ -260,6 +260,12 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
+
+
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -11291,7 +11297,7 @@ function p22build(){
     var w = 0.45 + 0.55*Math.min(1, z/0.08); col[i*3] = 0.75*w + 0.25; col[i*3+1] = 0.7*w + 0.2; col[i*3+2] = 0.95;
   }
   var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  P22.web = new THREE.Points(g, new THREE.PointsMaterial({ size:coarse ? 1.8 : 1.4, sizeAttenuation:false, vertexColors:true, transparent:true, opacity:0, depthWrite:false, blending:THREE.AdditiveBlending }));
+  P22.web = new THREE.Points(g, new THREE.PointsMaterial({ size:coarse ? 1.4 : 1.0, sizeAttenuation:false, vertexColors:true, transparent:true, opacity:0, depthWrite:false, blending:THREE.AdditiveBlending }));
   P22.web.frustumCulled = false; scene.add(P22.web);
   /* CMB: the edge of the observable universe, ~46 billion ly comoving (last-scattering surface ~45.7 billion ly) */
   P22.R = fFar(45.7e9);
@@ -11307,7 +11313,7 @@ function p22build(){
    ['Sloan Great Wall', 'about 1 billion ly · one of the biggest known structures (SDSS)', 197.5, 1.0, 1.0e9, 3e8]].forEach(function(s){
     var p = at(s[2], s[3], s[4]); p21label('<b>' + s[0] + '</b><small>' + s[1] + '</small>', '', function(){ return p; }, { show:show(s[5]) });
   });
-  p21label('<b>Cosmic web</b> <span class="est">real data</span><small>60,000 SDSS galaxies at their real sky positions; distances from redshift (est.), squeezed on this map</small>', 'p21title', function(){ return at(185, 35, 6e8); }, { show:show(3e8), dy:-60 });
+  p21label('<b>Cosmic web</b> <span class="est">real data</span><small>60,000 SDSS galaxies at their real sky positions (each dot is a whole galaxy); the long band shape is only the strip of sky the survey covered; distances from redshift (est.), squeezed on this map</small>', 'p21title', function(){ return at(185, 35, 6e8); }, { show:show(3e8), dy:-60 });
   P22.edgeL = p21label('<b>Edge of the observable universe</b><small>the cosmic microwave background: light from 380,000 years after the Big Bang, now about 46 billion ly away. Real Planck map (ESA)</small>', 'p21title', function(){ return at(10, 60, 45.7e9); }, { show:function(){ return MODE === 'far' && (P21.shipLy || 0) > 1e9; }, dy:-50 }); P22.edgeL.edge = true;
 }
 function p22tick(){
@@ -11588,11 +11594,11 @@ function p26tick(){
   var btn = $('p26btn'); if (btn) btn.style.display = far ? '' : 'none';
   (P21.sys || []).forEach(function(S){ var nr = far && S.g && S.g.visible && p21near(S); if (nr){ near = S; if (!P26.seen[S.host]){ P26.seen[S.host] = 1; if (!P26.userSet) p26setOn(true); on = p26on(); } } if (S.g) try { p26featTick(S, !!(nr && on)); } catch (e) {} });
   if (P26.local){ P26.local.visible = far && on && ly < 3000 && !near; if (P26.local.visible) P26.local.position.set(-ship.pos[0], -ship.pos[1], -ship.pos[2]); }
-  if (P26.orbits){ P26.orbits.visible = far && on && ly >= 3000; if (P26.orbits.visible) P26.orbits.position.set(-ship.pos[0], -ship.pos[1], -ship.pos[2]); }
+  if (P26.orbits){ P26.orbits.visible = far && on && ly >= 3000 && ly < 2e5; if (P26.orbits.visible) P26.orbits.position.set(-ship.pos[0], -ship.pos[1], -ship.pos[2]); }
   var txt = '';
   if (far && on){
     if (near){ var F = P26.feat[near.host]; txt = 'Galactic motion: ' + near.title + ' moves about ' + Math.round(F ? Math.sqrt(F.v[0]*F.v[0]+F.v[1]*F.v[1]+F.v[2]*F.v[2]) : 0) + ' km/s around the Milky Way\u2019s centre, so ' + (near.pl.length ? 'its planets trace stretched spirals' : 'its stars trace stretched paths (one 80-year lap would be far too long to show)') + '. Trail = last ' + (F && F.span ? fmtN(F.span, F.span < 10 ? 1 : 0) + ' days' : '') + '. ' + (F ? F.f[6] : ''); }
-    else if (ly >= 3000) txt = 'Galactic motion: orbits around Sgr A* for ' + (P26.orbits ? Math.round(P26.orbits.geometry.attributes.position.count/130) : 0) + ' real nearby stars and the Sun (yellow), one ~250-million-year lap each. Simple Milky Way model (est.).';
+    else if (ly >= 3000 && ly < 2e5) txt = 'Galactic motion: orbits around Sgr A* for ' + (P26.orbits ? Math.round(P26.orbits.geometry.attributes.position.count/130) : 0) + ' real nearby stars and the Sun (yellow), one ~250-million-year lap each. Simple Milky Way model (est.).';
     else txt = 'Galactic motion: trails show the last 20,000 years for 1,334 nearby stars with measured velocities, in the galaxy\u2019s frame. The Sun (yellow) and its neighbours all sweep along together at about 230 km/s.';
   }
   if (P26.note){ P26.note.textContent = txt; P26.note.style.display = txt ? '' : 'none'; }
@@ -12077,6 +12083,144 @@ function p30tick(){
 }
 var p20tick_p30 = p20tick;
 p20tick = function(){ p20tick_p30(); p30tick(); };
+
+
+/* Phase 31 (Dec 13): galaxies drawn as galaxies - procedural images from each galaxy's real type, tilt (inclination) and
+   position angle, plus a thin layer of soft particles for depth. Sizes are map size (not to scale). Look = drawn, shape est.
+   Tilt/PA sources: M51 Hu et al. 2013 (ApJL 762, L27); LMC van der Marel 2001 (AJ 122, 1827); M31/M33/M101/M104 RC3 via Wikipedia/NED;
+   colours from Beth's round-2 notes (bulge #FFE2A8, arms #AFC8FF, HII #FF8FB0, dust #3A2418). */
+var P31 = { list:[], built:false, i:0 };
+var P31_SPEC = {
+  m31:{ t:'S', pa:35, inc:77, arms:2, pitch:9, bulge:0.22, bar:0.0, dust:0.8, note:'Andromeda: big spiral seen almost edge-on (tilt 77\u00b0)' },
+  m33:{ t:'S', pa:23, inc:54, arms:2, pitch:24, bulge:0.06, bar:0, dust:0.3, flocc:1, note:'Triangulum: loose, patchy spiral (tilt 54\u00b0)' },
+  m51:{ t:'S', pa:12, inc:20.3, arms:2, pitch:18, bulge:0.12, bar:0, dust:0.7, comp:1, note:'Whirlpool: face-on spiral (tilt 20\u00b0, Hu et al. 2013) with companion NGC 5195' },
+  m101:{ t:'S', pa:39, inc:18, arms:3, pitch:26, bulge:0.06, bar:0, dust:0.4, flocc:0.5, note:'Pinwheel: big face-on spiral (tilt about 18\u00b0, est.)' },
+  m104:{ t:'Sa', pa:90, inc:84, arms:2, pitch:5, bulge:0.42, bar:0, dust:1, ring:1, note:'Sombrero: huge bulge and a dust ring, seen nearly edge-on (tilt 84\u00b0)' },
+  lmc:{ t:'Irr', pa:130, inc:34.7, bar:0.5, bulge:0.0, dust:0.2, note:'Large Magellanic Cloud: barred irregular (tilt 34.7\u00b0, van der Marel 2001)' },
+  smc:{ t:'Irr', pa:45, inc:65, bar:0.3, bulge:0, dust:0.1, note:'Small Magellanic Cloud: irregular dwarf (tilt est.)' },
+  m87:{ t:'E', q:0.9, note:'M87: giant round elliptical galaxy (no arms, old yellow stars)' },
+  cena:{ t:'E', q:0.85, lane:1, note:'Centaurus A: elliptical galaxy crossed by a dark dust lane' }
+};
+function p31rnd(seed){ var s = seed % 2147483647 || 7; return function(){ s = (s*16807) % 2147483647; return s/2147483647; }; }
+function p31tex(sp, N, seed){
+  var c = document.createElement('canvas'); c.width = c.height = N; var g = c.getContext('2d'), h = N/2, R = p31rnd(seed);
+  function gs(){ return Math.sqrt(-2*Math.log(R() + 1e-9))*Math.cos(6.2832*R()); }
+  function blob(x, y, r, col, a){ var gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(' + col + ',' + a + ')'); gr.addColorStop(1, 'rgba(' + col + ',0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2*r, 2*r); }
+  g.globalCompositeOperation = 'lighter';
+  if (sp.t === 'E'){
+    g.save(); g.translate(h, h); g.scale(1, sp.q || 1);
+    for (var k = 0; k < 5; k++) blob(0, 0, h*(0.18 + k*0.2), '255,226,168', 0.5/(k + 1));
+    g.restore();
+    for (var i = 0; i < N*3; i++){ var rr = Math.abs(gs())*h*0.35, a = R()*6.2832; blob(h + rr*Math.cos(a), h + rr*Math.sin(a)*(sp.q || 1), 1.2, '255,236,200', 0.25); }
+    if (sp.lane){ g.globalCompositeOperation = 'source-over'; g.save(); g.translate(h, h); g.rotate(-0.5); for (var j = 0; j < 260; j++){ var x = gs()*h*0.45, y = gs()*h*0.05; blob(x, y, h*0.06, '30,18,12', 0.25); } g.restore(); }
+    return c;
+  }
+  /* old disk */
+  blob(h, h, h*0.95, '255,240,215', 0.10); blob(h, h, h*0.6, '255,236,205', 0.12);
+  if (sp.t === 'Irr'){
+    g.save(); g.translate(h*0.92, h); g.rotate(0.3); g.scale(1, 0.35); blob(0, 0, h*0.5*(sp.bar || 0.4) + h*0.15, '255,232,190', 0.55); g.restore();
+    for (var i2 = 0; i2 < N*6; i2++){ var x2 = h + gs()*h*0.38, y2 = h + gs()*h*0.32; blob(x2, y2, 1.4 + R()*1.5, R() < 0.5 ? '175,200,255' : '255,240,220', 0.22); }
+    for (var i3 = 0; i3 < 40; i3++){ var x3 = h + gs()*h*0.35, y3 = h + gs()*h*0.3; blob(x3, y3, 3 + R()*6, '255,143,176', 0.35); }
+    return c;
+  }
+  var tp = Math.tan((sp.pitch || 15)*Math.PI/180), arms = sp.arms || 2, r0 = h*(sp.r0 || 0.08), thMax = Math.min(Math.log(0.95*h/r0)/tp, sp.turns ? sp.turns*6.2832 : 1e9);
+  for (var a1 = 0; a1 < arms; a1++){
+    for (var n = 0; n < N*14; n++){
+      var th = R()*thMax, r = r0*Math.exp(th*tp); if (r > h*0.95) continue;
+      var ang = th + a1*6.2832/arms + gs()*(sp.flocc ? 0.35 : 0.14), sc = r*0.05 + 2, x = h + r*Math.cos(ang) + gs()*sc, y = h + r*Math.sin(ang) + gs()*sc;
+      var f = r/h, blue = R() < 0.55 + 0.4*f;
+      blob(x, y, 1.1 + R()*1.6, blue ? '175,200,255' : '255,238,214', 0.20*(1.1 - f*0.6)*(sp.gain || 1));
+      if (R() < 0.004) blob(x, y, 2.5 + R()*3.5, '255,143,176', 0.5);
+    }
+  }
+  /* bulge (+ bar) */
+  if (sp.bar){ g.save(); g.translate(h, h); g.rotate(sp.barAng != null ? sp.barAng : 0.6); g.scale(1, 0.3); blob(0, 0, h*sp.bar, '255,226,168', 0.6); g.restore(); }
+  blob(h, h, h*(sp.bulge || 0.1)*1.8, '255,226,168', 0.75); blob(h, h, h*(sp.bulge || 0.1)*0.7, '255,245,225', 0.6);
+  /* dust lanes on the inner edge of the arms */
+  if (sp.dust){
+    g.globalCompositeOperation = 'source-over';
+    for (var a2 = 0; a2 < arms; a2++) for (var m = 0; m < N*3*sp.dust; m++){
+      var th2 = R()*thMax*0.97, rq = r0*Math.exp(th2*tp) * 0.93; if (rq < h*(sp.bulge || 0.1)*0.9) continue;
+      var an2 = th2 + a2*6.2832/arms - 0.12 + gs()*0.05; blob(h + rq*Math.cos(an2), h + rq*Math.sin(an2), 1.5 + R()*2, '58,36,24', 0.22);
+    }
+    if (sp.ring){ for (var q2 = 0; q2 < 1400; q2++){ var aa = R()*6.2832, rr2 = h*(0.62 + gs()*0.03); blob(h + rr2*Math.cos(aa), h + rr2*Math.sin(aa), 2.5, '40,24,16', 0.35); } }
+  }
+  if (sp.comp){ g.globalCompositeOperation = 'lighter'; blob(h, h*0.24, h*0.12, '255,205,140', 0.7); blob(h, h*0.24, h*0.045, '255,240,210', 0.7); }
+  return c;
+}
+function p31basis(b, sp){
+  var d0 = dirFromRaDec(b.ra, b.dec), dN = dirFromRaDec(b.ra, Math.min(89.9, b.dec + 0.05)), dE = dirFromRaDec(b.ra + 0.05/Math.max(0.05, Math.cos(b.dec*Math.PI/180)), b.dec);
+  var n = new THREE.Vector3(d0[0], d0[1], d0[2]).normalize(), N = new THREE.Vector3(dN[0]-d0[0], dN[1]-d0[1], dN[2]-d0[2]).normalize(), E = new THREE.Vector3(dE[0]-d0[0], dE[1]-d0[1], dE[2]-d0[2]).normalize();
+  var pa = (sp.pa || 0)*Math.PI/180, inc = (sp.t === 'E' ? 0 : (sp.inc || 0))*Math.PI/180;
+  var A = N.clone().multiplyScalar(Math.cos(pa)).add(E.clone().multiplyScalar(Math.sin(pa))).normalize();
+  var B = new THREE.Vector3().crossVectors(n, A).normalize();
+  var D2 = B.clone().multiplyScalar(Math.cos(inc)).add(n.clone().multiplyScalar(Math.sin(inc))).normalize();
+  var Z = new THREE.Vector3().crossVectors(A, D2).normalize();
+  return new THREE.Matrix4().makeBasis(A, D2, Z);
+}
+function p31build(id){
+  var b = byId[id], sp = P31_SPEC[id]; if (!b || !sp || !b.pos || !b.pos.far) return;
+  var coarse = typeof p13coarse === 'function' && p13coarse(), N = coarse ? 256 : 512, cv = p31tex(sp, N, id.length*977 + 13);
+  var tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace || tex.colorSpace;
+  var grp = new THREE.Group(), R = (b.rad && b.rad.far) || 10;
+  var mat = new THREE.MeshBasicMaterial({ map:tex, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide, opacity:0.95 });
+  var pl = new THREE.Mesh(new THREE.PlaneGeometry(2*R, 2*R), mat); pl.frustumCulled = false; grp.add(pl);
+  if (sp.t !== 'Irr' && sp.t !== 'E'){ var bs = new THREE.Sprite(new THREE.SpriteMaterial({ map:p31dot(), color:0xffe2a8, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, opacity:0.55 })); var bsz = R*Math.max(0.25, (sp.bulge || 0.1)*3.4); bs.scale.set(bsz, bsz*(sp.t === 'Sa' ? 0.75 : 1), 1); grp.add(bs); }
+  /* soft particles sampled from the image, with a thin real-looking thickness, for depth when close */
+  var ctx = cv.getContext('2d'), img = ctx.getImageData(0, 0, N, N).data, rnd = p31rnd(id.length*31 + 5), np = coarse ? 4000 : 14000, pos = new Float32Array(np*3), col = new Float32Array(np*3), k = 0, tries = 0;
+  var thick = sp.t === 'E' ? 0.55 : (sp.t === 'Irr' ? 0.12 : 0.035);
+  while (k < np && tries < np*30){ tries++; var x = (rnd()*N)|0, y = (rnd()*N)|0, o = (y*N + x)*4, L = (img[o] + img[o+1] + img[o+2])/765; if (rnd() > L*1.6) continue;
+    var gz = Math.sqrt(-2*Math.log(rnd() + 1e-9))*Math.cos(6.2832*rnd());
+    pos[k*3] = (x/N - 0.5)*2*R; pos[k*3+1] = (0.5 - y/N)*2*R; pos[k*3+2] = gz*thick*R*(sp.t === 'E' ? Math.sqrt(Math.max(0, 1 - ((x/N-0.5)*(x/N-0.5) + (y/N-0.5)*(y/N-0.5))*4)) : 1);
+    col[k*3] = img[o]/255; col[k*3+1] = img[o+1]/255; col[k*3+2] = img[o+2]/255; k++; }
+  var pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos.subarray(0, k*3), 3)); pg.setAttribute('color', new THREE.BufferAttribute(col.subarray(0, k*3), 3));
+  var pts = new THREE.Points(pg, new THREE.PointsMaterial({ size:R*0.0055, sizeAttenuation:true, vertexColors:true, transparent:true, opacity:0, depthWrite:false, blending:THREE.AdditiveBlending, map:p31dot() }));
+  pts.frustumCulled = false; grp.add(pts);
+  grp.quaternion.setFromRotationMatrix(p31basis(b, sp));
+  scene.add(grp);
+  var G = { id:id, b:b, grp:grp, pl:pl, pts:pts, R:R }; P31.list.push(G);
+  b.p31 = G; b.p31note = sp.note;
+  if (b.vol3d) b.vol3d.note = sp.note + '. Drawn from its real type, size and tilt (look est.); map size, not to scale. ' + (b.vol3d.note || '');
+}
+function p31dot(){ if (P31.dot) return P31.dot; var c = document.createElement('canvas'); c.width = c.height = 32; var g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); P31.dot = new THREE.CanvasTexture(c); return P31.dot; }
+function p31tick(){
+  var ids = Object.keys(P31_SPEC);
+  if (P31.i < ids.length){ try { p31build(ids[P31.i]); } catch (e) { console.warn('p31', ids[P31.i], e); } P31.i++; }
+  var far = MODE === 'far';
+  P31.list.forEach(function(G){
+    var b = G.b; G.grp.visible = far; if (!far) return;
+    var q = bpos(b); G.grp.position.set(q[0]-ship.pos[0], q[1]-ship.pos[1], q[2]-ship.pos[2]);
+    /* hide the old photo-dot cloud for this galaxy */
+    if (b.mesh) b.mesh.children.forEach(function(ch){ ch.visible = false; });
+    var d = Math.sqrt(G.grp.position.lengthSq()), ang = G.R/Math.max(d, 1e-6); /* ~ angular radius in radians */
+    var close = Math.max(0, Math.min(1, (ang - 0.10)/0.08)); /* Beth: crossfade to particles between ~6 and ~10 deg */
+    G.pts.material.opacity = 0.75*close; G.pts.visible = close > 0.01; G.pl.material.opacity = 0.95 - 0.35*close;
+  });
+}
+var p20tick_p31 = p20tick;
+p20tick = function(){ p20tick_p31(); try { p31tick(); } catch (e) {} };
+
+/* the Milky Way itself, seen from outside: 4 main arms (pitch about 12 deg, Reid et al. 2019 average) + bar about 27 deg to the Sun-centre line
+   (Shen & Zheng 2020), disk 26.8 kpc across (D25). Same layout as the old dot model, now drawn as a galaxy. Look = drawn, arm positions est. */
+function p31mw(){
+  if (P31.mw || !P21 || !P21.gal || !P21.k) return;
+  var k = P21.k, R0 = 26670, Rd = 43700, sp = { t:'S', arms:4, pitch:12, bulge:0.11, bar:0.32, barAng:-27*Math.PI/180, dust:0.9, gain:0.35, r0:0.13, turns:1.25 };
+  var coarse = typeof p13coarse === 'function' && p13coarse(), N = coarse ? 512 : 1024, cv = p31tex(sp, N, 4242);
+  var tex = new THREE.CanvasTexture(cv), grp = new THREE.Group();
+  var pl = new THREE.Mesh(new THREE.PlaneGeometry(2*Rd*k, 2*Rd*k), new THREE.MeshBasicMaterial({ map:tex, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide, opacity:0.9 }));
+  pl.frustumCulled = false; grp.add(pl);
+  var X = p21galToScene([-1, 0, 0]), Y = p21galToScene([0, -1, 0]), Z = p21galToScene([0, 0, 1]);
+  grp.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(X[0], X[1], X[2]).normalize(), new THREE.Vector3(Y[0], Y[1], Y[2]).normalize(), new THREE.Vector3(Z[0], Z[1], Z[2]).normalize()));
+  var c = p21galToScene([R0, 0, -68]); grp.userData.c = [c[0]*k, c[1]*k, c[2]*k];
+  scene.add(grp); P31.mw = grp;
+  
+}
+var p31tick0 = p31tick;
+p31tick = function(){ p31tick0(); try { p31mw(); } catch (e) { P31.mw = P31.mw || 1; console.warn('p31mw', e); }
+  if (P31.mw && P31.mw.isObject3D){ var far = MODE === 'far', ly = (P21.shipLy || 0); P31.mw.visible = far; if (far){ var c = P31.mw.userData.c; P31.mw.position.set(c[0]-ship.pos[0], c[1]-ship.pos[1], c[2]-ship.pos[2]); var lg = Math.log10(Math.max(ly, 1)); P31.mw.children[0].material.opacity = 0.9*Math.max(0.15, Math.min(1, (lg - 2.5)/1.5))*0.6*p31edge(); P31.mw.visible = P31.mw.children[0].material.opacity > 0.005; var op0 = P21.gal.children[0]; if (op0 && op0.isPoints) op0.material.opacity = 0.55*(1 - 0.85*p31edge()); } } };
+
+/* seen edge-on from inside the disk the drawn plane would be a bright wall: fade it out near the plane (the sky photo already shows the Milky Way band) */
+function p31edge(){ var g = P31.mw, c = g.userData.c, Z = new THREE.Vector3(0, 0, 1).applyQuaternion(g.quaternion), h = Math.abs((ship.pos[0]-c[0])*Z.x + (ship.pos[1]-c[1])*Z.y + (ship.pos[2]-c[2])*Z.z), H = 43700*P21.k*0.25; return Math.max(0, Math.min(1, (h - H*0.15)/H)); }
 
 /* ---------- about / credits ---------- */
 (function(){
