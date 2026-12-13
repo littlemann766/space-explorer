@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="color-scheme" content="dark only"><meta name="darkreader-lock"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Space Explorer (working title) - how big is space?</title>
 <style>
 *{box-sizing:border-box}
@@ -137,6 +137,11 @@ td{padding:3px 0;font-size:13px}
 /*p5*/@media (hover:none){button:hover,select:hover{background:#17203a}button.on:hover{background:#2a4a8a}#szTap.on:hover{background:#ffd36b}}
 
 /*p6*/#p6chip{position:fixed;left:50%;bottom:130px;transform:translateX(-50%);background:#0b1230f2;border:1px solid #3a4a7a;border-radius:12px;padding:10px 14px;z-index:70;color:#e6ebff;text-align:center;font-size:15px;line-height:1.5}#p6chip button{margin-top:6px;padding:8px 14px}#p6chip.hidden,#p6play.hidden{display:none}#p6play{position:fixed;right:12px;bottom:200px;z-index:65;padding:10px 14px}#p6btn.on{background:#ffd36b;color:#111}
+
+
+
+
+
 
 
 
@@ -699,6 +704,17 @@ body.sbOn #sbPanel,body.sbOn #sbResult{z-index:9}
 #p38time{z-index:10}
 @media (max-width:600px){body.sbOn .sbPanel{max-height:calc(100vh - 340px)}}
 body.p7browse #p20wind{bottom:calc(9rem + env(safe-area-inset-bottom))!important}
+/* p45: one speed control (the old speed slider is replaced by the -/+ bar); folded extras on phone */
+#sbSpeed,#sbSpeedL{display:none!important}
+#p45more{font-size:18px;line-height:1}
+.p45x{margin-left:6px;border:1px solid #5a7aa8;background:#0d1a2e;color:#d8e6ff;border-radius:8px;min-width:32px;min-height:28px}
+@media (max-width:600px){
+ #sbvHint{top:auto!important;bottom:calc(150px + env(safe-area-inset-bottom))!important}
+ body.sbOn:not(.p45more) #sbTime{display:none!important}
+ body.sbOn:not(.p45more) #p38pre,body.sbOn:not(.p45more) #p38step,body.sbOn:not(.p45more) #p43slow{display:none!important}
+ body.sbOn:not(.p45more) #p38time{bottom:calc(8px + env(safe-area-inset-bottom))!important}
+}
+body.p45more #p45play{display:none!important}
 </style></head>
 <body class="hudCollapsedAuto"><div id="seIntro" style="position:fixed;inset:0;z-index:100;background:#000;cursor:pointer;touch-action:none">
 <canvas id="seIntroC" style="position:absolute;inset:0;width:100%;height:100%;display:block"></canvas>
@@ -727,7 +743,7 @@ body.p7browse #p20wind{bottom:calc(9rem + env(safe-area-inset-bottom))!important
   if(!gl){ el.style.background='radial-gradient(circle,#fff 0,#ffd27a 8%,#e07020 25%,#5a1006 55%,#000 80%)'; cap.style.opacity='1'; (function w(){ if(done) return; var t=(performance.now()-t0)/1000; if(loaded&&t>MIN) finish(); else setTimeout(w,200); })(); return; }
   var vs='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
   var fs=[
-'precision mediump float;uniform vec2 R;uniform float T,F;',
+'#ifdef GL_FRAGMENT_PRECISION_HIGH','precision highp float;','#else','precision mediump float;','#endif','uniform vec2 R;uniform float T,F;',
 'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
 'float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}',
 'float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}',
@@ -758,7 +774,7 @@ body.p7browse #p20wind{bottom:calc(9rem + env(safe-area-inset-bottom))!important
   gl.useProgram(pr); var b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   var lp=gl.getAttribLocation(pr,'p'); gl.enableVertexAttribArray(lp); gl.vertexAttribPointer(lp,2,gl.FLOAT,false,0,0);
   var uR=gl.getUniformLocation(pr,'R'), uT=gl.getUniformLocation(pr,'T'), uF=gl.getUniformLocation(pr,'F');
-  var phone=Math.min(innerWidth,innerHeight)<700, sc=phone?0.5:0.7;
+  var phone=Math.min(innerWidth,innerHeight)<700, sc=phone?Math.min(1,0.4*Math.max(1,window.devicePixelRatio||1)):0.7;
   function size(){ var w=Math.max(2,Math.round(innerWidth*sc)), hh=Math.max(2,Math.round(innerHeight*sc)); if(cv.width!==w||cv.height!==hh){ cv.width=w; cv.height=hh; } }
   window.__seIntroT=0;
   function frame(){
@@ -12025,8 +12041,13 @@ function sbvTrails(list, s, V){
 function sbvLabels(list, s, V){
   var host = SBV.labs; if (!SBV.labels){ host.innerHTML = ''; return; }
   var cand = list.filter(function(b){ return !b.debris && b.k !== 'gstar'; }).sort(function(x, y){ return y.m - x.m; }).slice(0, 16), h = '', W = innerWidth, H = innerHeight;
+  if (SBV.lock && cand.indexOf(SBV.lock) > 0){ cand.splice(cand.indexOf(SBV.lock), 1); cand.unshift(SBV.lock); } /* the followed body's label comes first */
+  var placed = [];
   cand.forEach(function(b){ SBV_V.set((b.p[0]-V.tgt[0])*s, (b.p[1]-V.tgt[1])*s, (b.p[2]-V.tgt[2])*s).project(SB.cam); if (SBV_V.z > 1 || Math.abs(SBV_V.x) > 1.05 || Math.abs(SBV_V.y) > 1.05) return;
-    h += '<div class="sbvLab" style="left:' + ((SBV_V.x + 1)/2*W).toFixed(0) + 'px;top:' + ((1 - SBV_V.y)/2*H).toFixed(0) + 'px">' + b.name + '</div>'; });
+    var lx = (SBV_V.x + 1)/2*W, ly = (1 - SBV_V.y)/2*H, lw = b.name.length*6.5 + 10, lh = 16;
+    for (var q = 0; q < placed.length; q++){ var P = placed[q]; if (lx < P[0] + P[2] && lx + lw > P[0] && ly < P[1] + P[3] && ly + lh > P[1]) return; } /* overlaps a bigger body's label: skip it */
+    placed.push([lx, ly, lw, lh]);
+    h += '<div class="sbvLab" style="left:' + lx.toFixed(0) + 'px;top:' + ly.toFixed(0) + 'px">' + b.name + '</div>'; });
   if (host._h !== h){ host.innerHTML = h; host._h = h; }
 }
 
@@ -12990,7 +13011,7 @@ function p40after(b){ sbDirty(); try { if (typeof p39snap === 'function'){ p39sn
     '<div class="p40row"><label>Mass</label><input id="p40m" type="number" step="any" value="' + mVal.toPrecision(4) + '"><span>' + mUnit + '</span><input id="p40ms" type="range" min="-1" max="1" step="0.01" value="0" title="drag: \u00d71/10 to \u00d710"></div>' +
     '<div class="p40row"><label>Radius</label><input id="p40r" type="number" step="any" value="' + (b.r/1000).toPrecision(4) + '"><span>km</span>' + (star || b.k === 'bh' || b.k === 'planet' || b.k === 'moon' ? '<label class="p40chk"><input id="p40auto" type="checkbox" checked> work out from mass</label>' : '') + '</div>' +
     '<div class="p40row"><label>Speed' + (h ? ' vs ' + h.name : '') + '</label><input id="p40v" type="number" step="any" value="' + (vr/1000).toPrecision(4) + '"><span>km/s</span></div>' +
-    '<div class="p40row"><label>Spin period</label><input id="p40spin" type="number" step="any" value="' + (b.spinH || '') + '" placeholder="hours"><span>h (stored, shown)</span></div>' +
+    '<div class="p40row"><label>Spin period</label><input id="p40spin" type="number" step="any" value="' + (b.spinH || '') + '" placeholder="hours"><span>h (turns the globe)</span></div>' +
     '<div class="p40row"><label>Temperature</label><input id="p40temp" type="number" step="any" value="' + (b.tempK || (star ? Math.round(p40star(b.m/SB.MS).T) : '')) + '" placeholder="K"><span>K (est.)</span></div>' +
     '<div class="sbSmall" id="p40derived">Density ' + Math.round(b.m/(4/3*Math.PI*b.r*b.r*b.r)).toLocaleString() + ' kg/m\u00b3</div>' +
     '<div class="sbGrid p40btns">' + (h ? '<button id="p40circ">Circular orbit around ' + h.name + '</button><button id="p40esc">Escape speed from ' + h.name + '</button><button id="p40aim">Aim at ' + h.name + '</button>' : '') + '<button id="p40dup">Duplicate</button><button id="p40del">Delete</button></div></div>';
@@ -13005,7 +13026,7 @@ function p40after(b){ sbDirty(); try { if (typeof p39snap === 'function'){ p39sn
   $('p40r').onchange = function(){ b = p43live(b); var v = +this.value; if (v > 0){ b.r = v*1000; if ($('p40auto')) $('p40auto').checked = false; b.rho = b.m/(4/3*Math.PI*b.r*b.r*b.r); b.g = SB.G*b.m/(b.r*b.r); p40after(b); } };
   $('p40v').onchange = function(){ b = p43live(b); var v = +this.value*1000, hv = h ? h.v : [0,0,0], d = [b.v[0]-hv[0], b.v[1]-hv[1], b.v[2]-hv[2]], l = Math.hypot(d[0], d[1], d[2]); if (!(v >= 0)) return; if (l < 1e-9){ p40orbit(b, 1); return; } b.v = [hv[0] + d[0]/l*v, hv[1] + d[1]/l*v, hv[2] + d[2]/l*v]; p40after(b); };
   $('p40spin').onchange = function(){ b.spinH = +this.value || null; };
-  $('p40temp').onchange = function(){ b.tempK = +this.value || null; };
+  $('p40temp').onchange = function(){ b = p43live(b); b.tempK = +this.value || null; if (b.tempK && b.k === 'star'){ var c = p42bb(b.tempK); b.col = new THREE.Color(c[0], c[1], c[2]).getHex(); } sbDirty(); sbToast(b.k === 'star' ? 'Star colour set from its temperature' : 'Surface temperature set: hot surfaces glow (est.)'); };
   if (h){ $('p40circ').onclick = function(){ p40orbit(b, 1); sbToast('Set to a circular orbit around ' + h.name); }; $('p40esc').onclick = function(){ p40orbit(b, Math.SQRT2*1.01); sbToast('Set to just above escape speed'); }; $('p40aim').onclick = function(){ p40aim(b); sbToast('Aimed straight at ' + h.name); }; }
   $('p40dup').onclick = function(){ b = p43live(b); var T = { n:b.name + ' (copy)', m:b.m, r:b.r, col:b.col, k:b.k, rho:b.rho, g:b.g }, off = Math.max(b.r*6, SB.view.D*0.05), nb = sbAdd(T, [b.p[0] + off, b.p[1] + off*0.3, b.p[2]], b.v.slice(), { force:true, name:b.name + ' (copy)' }); if (nb){ nb.type = b.type; sbToast('Duplicated'); p40after(nb); } };
   $('p40del').onclick = function(){ b = p43live(b); b.alive = false; SB.bodies = SB.bodies.filter(function(o){ return o.alive; }); if (SBV.lock === b) SBV.lock = null; SB.accelInit = false; sbDirty(); pn.style.display = 'none'; try { p39snap(); } catch (e) {} sbToast('Deleted ' + b.name); };
@@ -13072,6 +13093,8 @@ function p42frame(){
   if (!SB.on) return; P42.f = (P42.f || 0) + 1; if (!SB.paused && P42.f % 15 === 0) try { p42clump(); } catch (e) {}
   SB.bodies.forEach(function(b){ var pm = SBV.planets && SBV.planets[b.id]; if (!pm) return;
     var P = p42spinH(b); if (P){ var w = SB.speed/(Math.abs(P)*3600); /* turns per real second */ if (w < 0.5) pm.rotation.y = p42ang(b) - 0.002; else { pm.rotation.y += Math.sign(P)*0.5*2*Math.PI/60 - 0.002; } }
+    if (b.tempK && !b.molten){ var Tk = b.tempK, ft = Math.max(0, Math.min(1, (Tk - 700)/1800)); pm.material.emissive = pm.material.emissive || new THREE.Color(); var bb = p42bb(Tk); pm.material.emissive.setRGB(bb[0]*ft, bb[1]*ft, bb[2]*ft); pm.userData.tempOn = true; } /* hot surface glows like a blackbody (est.) */
+    else if (pm.userData.tempOn && !b.molten){ pm.material.emissive.setRGB(0, 0, 0); pm.userData.tempOn = false; }
     if (b.molten){ var age = SB.t - b.molten.t0, f = Math.exp(-age/b.molten.tau); pm.material.emissive = pm.material.emissive || new THREE.Color(); pm.material.emissive.setRGB(0.85*f, 0.22*f, 0.02*f); pm.material.emissiveIntensity = 1; pm.material.color.setRGB(1 - 0.75*f, 1 - 0.85*f, 1 - 0.9*f); if (f < 0.01){ b.molten = null; pm.material.emissive.setRGB(0, 0, 0); pm.material.color.setRGB(1, 1, 1); } }
     if (!b.marks || !b.marks.length) return; pm.userData.dec = pm.userData.dec || [];
     var dec = pm.userData.dec;
@@ -13091,6 +13114,9 @@ function p42frame(){
   if (el){ var now = performance.now(); P42.log = P42.log.filter(function(l){ return now - l.t < 6000; }); var h = P42.log.map(function(l){ return '<div>' + l.s + '</div>'; }).join(''); if (el.innerHTML !== h) el.innerHTML = h; el.style.display = h ? '' : 'none'; }
 }
 (function(){ var s0 = sbvSlowmo; sbvSlowmo = function(list){ try { p42frame(); } catch (e) { if (!P42.err){ P42.err = 1; console.warn(e); } } return s0.apply(this, arguments); }; })();
+
+function p42bb(T){ /* rough blackbody colour (Tanner Helland fit), 0..1 */ var t = T/100, r, g, b; r = t <= 66 ? 255 : 329.7*Math.pow(t - 60, -0.1332); g = t <= 66 ? 99.47*Math.log(t) - 161.1 : 288.1*Math.pow(t - 60, -0.0755); b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5*Math.log(t - 10) - 305.0;
+  return [Math.max(0, Math.min(255, r))/255, Math.max(0, Math.min(255, g))/255, Math.max(0, Math.min(255, b))/255]; }
 
 
 /* ---------- Phase 43 (Dec 13, Robert): your speed is the boss. Slow-mo on impacts is an option; +/- step from YOUR speed and cancel slow-mo;
@@ -13164,6 +13190,14 @@ function p43live(b){ if (!b) return b; if (SB.replay != null){ SB.replay = null;
   if (bad){ SB.bodies = SB.bodies.filter(function(b){ return b.alive; }); SB.accelInit = false; sbDirty(); }
   if (badMain && !SB.errShown){ SB.errShown = true; SB.paused = true; try { var pb = $('sbPlay'); if (pb) pb.textContent = '\u25b6'; sbToast('Sim error: a body\u2019s numbers broke (too extreme). Tap \u27f2 Reset to start this scenario again.'); } catch (e) {} } }; })();
 (function(){ var r0 = p39reset; p39reset = function(){ SB.errShown = false; try { return r0.apply(this, arguments); } catch (e) { console.warn(e); sbClear(); if (P39.preset >= 0) SB_PRESETS[P39.preset][2](); } }; })();
+
+/* phone-friendly sandbox: help hint fades after a few seconds or the first tap (with an X); one speed control; extra controls fold away */
+(function(){ var tk0 = sbvSlowmo; sbvSlowmo = function(list){ try { p45ui(); } catch (e) {} return tk0.apply(this, arguments); }; })();
+function p45ui(){ var h = $('sbvHint'); if (h && !h.p45){ h.p45 = true; h.style.pointerEvents = 'auto'; h.insertAdjacentHTML('beforeend', ' <button class="p45x" title="hide">\u2715</button>'); var hide = function(){ h.style.display = 'none'; try { localStorage.setItem('seSbHint', '1'); } catch (e) {} };
+    h.querySelector('.p45x').onclick = hide; var seen = false; try { seen = localStorage.getItem('seSbHint') === '1'; } catch (e) {} if (seen) h.style.display = 'none'; else { setTimeout(hide, 7000); var cv = $('sbCanvas'); if (cv) cv.addEventListener('pointerdown', function(){ setTimeout(hide, 300); }, { once:true }); } }
+  var bar = $('p38time'); if (bar && !$('p45more')){ var mb = document.createElement('button'); mb.id = 'p45more'; mb.title = 'more controls'; mb.textContent = '\u22ef'; mb.onclick = function(){ document.body.classList.toggle('p45more'); }; bar.appendChild(mb);
+    var pl = $('sbPlay'); if (pl && IS_PHONE){ var pc = document.createElement('button'); pc.id = 'p45play'; pc.textContent = SB.paused ? '\u25b6' : '\u23f8'; pc.onclick = function(){ pl.click(); }; bar.insertBefore(pc, bar.firstChild); } }
+  var pc2 = $('p45play'); if (pc2){ var t = SB.paused ? '\u25b6' : '\u23f8'; if (pc2.textContent !== t) pc2.textContent = t; } }
 
 /* ---------- about / credits ---------- */
 (function(){
