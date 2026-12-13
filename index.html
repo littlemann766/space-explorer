@@ -235,6 +235,15 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
+
+
+
+
+
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -546,6 +555,13 @@ body.sbOn #top,body.sbOn #p7bar,body.sbOn #touch,body.sbOn #p10pad,body.sbOn #p1
 
 #p20wind{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;max-width:92vw;padding:6px 10px;border-radius:12px;background:rgba(10,16,34,.75);border:1px solid rgba(160,190,255,.4);color:#dfe8ff;font:12px system-ui,sans-serif;display:flex;gap:8px;align-items:center}
 #p20wind button{border:1px solid rgba(160,190,255,.6);background:rgba(40,60,110,.6);color:#fff;border-radius:8px;padding:3px 9px;font:600 12px system-ui}
+#p25jump{margin-top:4px;padding:3px 12px;border-radius:12px;border:1px solid #ff6a6a;background:rgba(120,20,30,.55);color:#fff;font-weight:600;cursor:pointer;font-size:13px}
+#p25jump:hover{background:rgba(170,30,40,.8)}
+body.p25jumping canvas{filter:blur(1.2px) brightness(1.25);transition:filter .3s}
+#p26btn{position:absolute;right:12px;top:96px;z-index:30;padding:6px 12px;border-radius:14px;border:1px solid #6fb6ff;background:rgba(10,25,60,.7);color:#dfefff;font-weight:600;cursor:pointer}
+#p26btn.on{background:rgba(40,110,200,.85);color:#fff}
+#p26note{position:absolute;right:12px;top:134px;max-width:340px;z-index:29;font-size:12px;line-height:1.35;padding:6px 9px;border-radius:10px;background:rgba(5,12,30,.72);color:#cfe3ff;pointer-events:none}
+@media (max-width:600px){#p26btn{top:104px;right:8px;font-size:12px}#p26note{top:140px;right:8px;max-width:62vw;font-size:11px}}
 </style></head>
 <body class="hudCollapsedAuto">
 <div id="stage"></div><div id="labels"></div>
@@ -6295,7 +6311,7 @@ var moonK = 384400 / MOON_Z;       // km per scene unit around Earth/Moon (compr
 var ship = { pos:[bodies[3].pos.compressed[0]-2, 1.5, 6.5], yaw:0, pitch:0 };
 var curSpeed = 0, odoKm = 0, trip = null, lastTrip = null, currentPlace = byId.earth, selectedId = '';
 var speedT = (0.875 - Math.log10(17/299792.458))/(13 - Math.log10(17/299792.458)); /* p21: same start speed as before */                  // slider 0..1, log scale
-var V_MIN = Math.log10(VOYAGER_KMS/C_KMS), V_MAX = 13; /* p21: warp up to 10 trillion x light (cross the Milky Way in seconds) */
+var V_MIN = Math.log10(VOYAGER_KMS/C_KMS), V_MAX = 18; /* p21: warp up to 10 trillion x light (cross the Milky Way in seconds) */
 function speedC(){ return Math.pow(10, V_MIN + speedT*(V_MAX - V_MIN)); }   // in multiples of light speed
 function setSpeedC(c){ speedT = (Math.log10(c) - V_MIN)/(V_MAX - V_MIN); speedT = Math.max(0, Math.min(1, speedT)); $('speedSlider').value = Math.round(speedT*1000); updateSpeedUI(); }
 function sysRadius(){ if (MODE === 'true') return 5870; if (MODE === 'far') return 200; if (MODE === 'sys') return sysR[activeSys]; return 390; }
@@ -6634,8 +6650,8 @@ function orbitBy(dx, dy){
 var shipRoot = new THREE.Group(), shipHolder = new THREE.Group(); shipRoot.add(shipHolder); scene.add(shipRoot);
 function buildPlaceholderShip(){ /* p20: slimmer placeholder (still a placeholder) */
   var g = new THREE.Group();
-  var hull = new THREE.MeshStandardMaterial({ color:0xe6ebf3, metalness:0.4, roughness:0.35 });
-  var trim = new THREE.MeshStandardMaterial({ color:0x8fa6c8, metalness:0.5, roughness:0.4 });
+  var hull = new THREE.MeshStandardMaterial({ color:0xe6ebf3, metalness:0.15, roughness:0.45, emissive:0x4a5160 }); /* p27: self-lit floor so it never turns into a dark block far from the Sun */
+  var trim = new THREE.MeshStandardMaterial({ color:0x8fa6c8, metalness:0.2, roughness:0.45, emissive:0x2c3e5c });
   var glass = new THREE.MeshStandardMaterial({ color:0x6fb6ff, metalness:0.1, roughness:0.15, emissive:0x10324f });
   var glow = new THREE.MeshBasicMaterial({ color:0x9fe4ff, transparent:true, opacity:0.85 });
   var body = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.5, 6, 16), hull); body.rotation.x = Math.PI/2; g.add(body);
@@ -7071,7 +7087,7 @@ function runStep(s){
       if (!journey || journey.token !== tok){ f.classList.remove('on'); return; }
       doEnter(s); journey.i++; setTimeout(function(){ f.classList.remove('on'); }, 250);
       runStep(journey.steps[journey.i]);
-    }, 500);
+    }, (typeof p25jumping === 'function' && P25.jumpT) ? 120 : 500); /* p25enter */
   }
 }
 function doEnter(s){
@@ -7152,7 +7168,9 @@ var PRESETS = [
   { id:'p1m', c:1e6, text:'1,000,000×' },
   { id:'p1g', c:1e9, text:'1 billion×' },
   { id:'p1t', c:1e12, text:'1 trillion×' },
-  { id:'p10t', c:1e13, text:'10 trillion×' }
+  { id:'p10t', c:1e13, text:'10 trillion×' },
+  { id:'p1q', c:1e15, text:'1 quadrillion×' },
+  { id:'p1qn', c:1e18, text:'1 quintillion×' }
 ];
 var presetEl = $('speedBtns');
 PRESETS.forEach(function(p){ var b = document.createElement('button'); b.id = p.id; b.textContent = p.text; b.addEventListener('click', function(){ setSpeedC(p.c); }); presetEl.appendChild(b); });
@@ -7294,7 +7312,7 @@ function updateHUD(){
   } else if (t){
     refKm = t.Dreal; refLabel = t.originName + ' to ' + t.target.lblText;
     extra = '<div>' + (trip ? 'Flying' : 'Arrived') + ': <b>' + refLabel + '</b></div>';
-  } else { refKm = MODE === 'far' ? 0 : dist3(estimateReal(ship.pos), [0,0,0]); refLabel = 'Sun to here'; extra = '<div class="dim">Pick a destination from the menu, or fly with the keys.</div>'; }
+  } else { refKm = MODE === 'far' ? fFarInv(Math.sqrt(ship.pos[0]*ship.pos[0]+ship.pos[1]*ship.pos[1]+ship.pos[2]*ship.pos[2]))*LY_KM : dist3(estimateReal(ship.pos), [0,0,0]); refLabel = 'Sun to here'; extra = '<div class="dim">Pick a destination from the menu, or fly with the keys.</div>'; }
   var c = speedC();
   var tr = '<div class="blk"><div class="hd">Real trip times: ' + refLabel + ' (' + fmtKm(refKm) + ')</div>' + extra +
     '<table class="times">' +
@@ -7895,7 +7913,7 @@ setInterval(function(){
     else if (b && b.real && !journey && !trip && b.realm === 'solar'){ d = fmtAU(Math.sqrt(b.real[0]*b.real[0] + b.real[1]*b.real[1] + b.real[2]*b.real[2])) + ' from the Sun'; }
     else { var sd = dist3(estimateReal(ship.pos), [0, 0, 0]); d = fmtAU(sd) + ' from the Sun'; }
   } catch (e) {}
-  p20card(b, nm, d); /* p20: target card shows it is the target, plus the ship's distance to it */
+  $('p7n1').textContent = (journey || trip ? 'Traveling to ' : '') + nm + (journey || trip ? '…' : ''); $('p7n2').textContent = (!(journey || trip) && currentPlace && currentPlace.id === 'heliosphere') ? 'its edge is about 120 AU from the Sun (shape est.)' : d;
 }, 300);
 P7.info = function(){ return { nav:P7.nav.length, list:P7.list.length, cur:P7.cur }; };
 
@@ -7955,6 +7973,9 @@ var P7_PROBES = [
   { key:'voyager2', name:'Voyager 2 (spacecraft)', lbl:'Voyager 2', v:[40.06627836237814, -105.8554438632557, -90.17714910454222], what:'Only spacecraft to visit Uranus and Neptune', launch:'Launched Aug 20, 1977; entered interstellar space in Nov 2018', status:'Still sending data' },
   { key:'pioneer10', name:'Pioneer 10 (spacecraft)', lbl:'Pioneer 10', v:[24.12244447845823, 140.1699494728725, 7.417669586473385], what:'First spacecraft to cross the asteroid belt and visit Jupiter', launch:'Launched Mar 2, 1972; last signal received Jan 23, 2003', status:'Silent; position is a calculation from its last tracking, not a live fix' },
   { key:'pioneer11', name:'Pioneer 11 (spacecraft)', lbl:'Pioneer 11', v:[29.25606089063383, -111.1911883403796, 28.33100794901830], what:'First spacecraft to visit Saturn', launch:'Launched Apr 5, 1973; last contact Nov 1995', status:'Silent; position is a calculation from its last tracking, not a live fix' },
+  { key:'jwst', name:'James Webb Space Telescope (spacecraft)', lbl:'JWST', v:[0.1797865388485585, 0.9794152826634526, -0.002455846759708484], what:'Infrared space telescope orbiting the Sun-Earth L2 point, about 1.5 million km beyond Earth', launch:'Launched Dec 25, 2021; science since Jul 2022', status:'Working' },
+  { key:'parker', name:'Parker Solar Probe (spacecraft)', lbl:'Parker Solar Probe', v:[0.1821671929381675, -0.3502386326961672, -0.01534659703659631], what:'Flies through the Sun\'s outer atmosphere; closest pass 6.1 million km from the surface', launch:'Launched Aug 12, 2018', status:'Working' },
+  { key:'juno', name:'Juno (spacecraft)', lbl:'Juno', v:[-3.880499233102742, 3.637823231778657, 0.05049607696131645], what:'Jupiter orbiter (shown beside Jupiter; its real orbit loops over the poles)', launch:'Launched Aug 5, 2011; at Jupiter since Jul 4, 2016', status:'Mission was planned to end in 2025; position is JPL Horizons trajectory' },
   { key:'newhorizons', name:'New Horizons (spacecraft)', lbl:'New Horizons', v:[21.06937276896969, -62.79866141200649, 2.311094338405934], what:'Visited Pluto in 2015 and Arrokoth in 2019', launch:'Launched Jan 19, 2006; Pluto flyby Jul 14, 2015; Arrokoth flyby Jan 1, 2019', status:'Still working' }
 ];
 function spawnProbe(d){
@@ -8027,7 +8048,7 @@ function c8buildItems(){
   /* exoplanets (all known planets in the archive) */
   for (i = 0; i < CAT6.pl.length; i++){
     p = CAT6.pl[i]; h = CAT6.hosts[p[1]]; var rr = p6rad(p); if (!rr[0]) continue;
-    c8add({ id:'exo_' + i, name:p[0], grp:'exo', dia:2*rr[0]*6371, kind:'exo', est:rr[1], fact:'A planet around the star ' + h[0] + '.' + (rr[1] ? ' Its size is estimated, not measured directly.' : ' Its size was measured as it crossed its star.'), note:'No picture of this planet exists. It is a plain grey ball at its ' + (rr[1] ? 'estimated' : 'measured') + ' size.', src:'NASA Exoplanet Archive.' });
+    c8add({ id:'exo_' + i, name:p[0], grp:'exo', dia:2*rr[0]*6371, kind:'exo', est:rr[1], re:rr[0], teq:(h[4] && h[5] && p[6] ? h[4]*Math.sqrt(h[5]*0.00465047/(2*p[6])) : null), fact:'A planet around the star ' + h[0] + '.' + (rr[1] ? ' Its size is estimated, not measured directly.' : ' Its size was measured as it crossed its star.'), note:'No picture of this planet exists. It is a plain grey ball at its ' + (rr[1] ? 'estimated' : 'measured') + ' size.', src:'NASA Exoplanet Archive.' });
   }
   /* stars */
   var ST = [
@@ -8223,7 +8244,7 @@ function c8build(o){
       var rg = new THREE.RingGeometry(1.24, 2.27, 128, 1); var rm = new THREE.Mesh(rg, ss.ring); ss.ring.uniforms.uN.value = ss.n; spin.add(rm); rm.userData.ring = true;
       res.saturnRing = rm;
     } else {
-      mat = c8std(t, o.kind === 'exo' ? 0x8d8f96 : 0x8a8f99); mesh = new THREE.Mesh(C8_SPH, mat); spin.add(mesh);
+      mat = o.kind === 'exo' ? c8std(c8exoTex(o), 0xffffff) : c8std(t, 0x8a8f99); mesh = new THREE.Mesh(C8_SPH, mat); spin.add(mesh);
     }
     if (o.atm && C8_ATM[o.id]) spin.add(c8atmo(C8_ATM[o.id], 1.035));
     if (o.id === 'titan' || o.name.indexOf('Titan') === 0) spin.add(c8atmo(0xf0b860, 1.05));
@@ -8465,16 +8486,16 @@ function c8labelText(o){ return o.name; }
 function c8labels(c, arr, cy, W, H, overlap){
   var host = $('szLabs'); host.innerHTML = '';
   var rows = [], placed = [], shown = 0, hidden = 0;
-  var baseY = H - (C8.mode === 'cmp' ? 118 : 70);
   var rowH = 34;
+  var baseY = H - (C8.mode === 'cmp' ? 118 : 70) - 2*rowH; /* p27: all three label rows stay above the info box */
   var cands = arr.filter(function(a){ return a.onScreen && a.x > -80 && a.x < W + 80; });
   /* focused first, then larger first */
   cands.sort(function(a, b){ var fa = a.i === C8.focus ? 1 : 0, fb = b.i === C8.focus ? 1 : 0; if (fa !== fb) return fb - fa; return b.r - a.r; });
   if (overlap){ c8labelsOverlap(c, cands, cy, W, H); return; }
   var maxRows = W < 600 ? 3 : 3;
   cands.forEach(function(a){
-    var o = a.o, nm = o.name, sub = c8diam(o.dia) + (o.est && o.grp === 'exo' ? ' est.' : '');
-    var w = Math.max(nm.length*7.2, sub.length*6.4) + 10, h = 32;
+    var o = a.o, nm = o.name, sub = c8sub(o);
+    var w = Math.max(nm.length*8.0, sub.length*6.9) + 16, h = 32;
     var x = Math.max(w/2 + 2, Math.min(W - w/2 - 2, a.x));
     var done = false;
     for (var rr = 0; rr < maxRows && !done; rr++){
@@ -8591,9 +8612,9 @@ function c8card(arr, overlap){
     if (L.length > 2){ var kk = L[L.length-1].dia/L[0].dia; h += '<div class="c8sum"><b>Overall:</b> ' + L[L.length-1].name + ' is about ' + c8ratio(kk) + ' times wider than ' + L[0].name + '.</div>'; }
     h += '</div>';
   }
-  h += '<b>' + o.name + '</b> &mdash; ' + (o.kind === 'bh' ? 'event-horizon diameter ' : 'diameter ') + c8diam(o.dia) + (o.est ? ' <span class="est">est.</span>' : '');
+  h += '<b>' + o.name + '</b> &mdash; ' + (o.kind === 'bh' ? 'event-horizon diameter ' : 'diameter ') + (o.grp === 'exo' ? c8exoDia(o) : c8diam(o.dia)) + (o.est ? ' <span class="est">est.</span>' : '');
   if (o.fact) h += '<br>' + o.fact;
-  var n = c8note(o); if (n) h += '<br><span class="c8note">' + n + '</span>';
+  var n = o.grp === 'exo' ? c8exoNote(o) : c8note(o); if (n) h += '<br><span class="c8note">' + n + '</span>';
   if (o.src) h += '<br><span class="srcline">Source: ' + o.src + '</span>';
   h += '<br><span class="srcline">Tap an object to look at it up close in 3D. ' + (C8.mode === 'all' ? 'Item ' + (C8.focus + 1) + ' of ' + L.length + ', smallest to largest.' : '') + '</span>';
   $('szCard').innerHTML = h;
@@ -8685,14 +8706,14 @@ function c8bind(){
     var ks = Object.keys(ptr);
     if (pinch && ks.length >= 2){
       var dd = dist(ptr[ks[0]], ptr[ks[1]]), f = dd/pinch.d; pinch.d = dd;
-      c8zoomBy(Math.log10(f)); moved = true; return;
+      var rc2 = cv.getBoundingClientRect(); c8zoomBy(Math.log10(f), (ptr[ks[0]].x + ptr[ks[1]].x)/2 - rc2.left); moved = true; return;
     }
     if (!last) return;
     var dx = e.clientX - last.x, dy = e.clientY - last.y; last = { x:e.clientX, y:e.clientY };
     if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) moved = true;
     if (!moved) return;
     if (C8.insp){ C8.insp.ry += dx*0.01; C8.insp.rx = Math.max(-1.4, Math.min(1.4, C8.insp.rx + dy*0.01)); }
-    else { C8.pan += dx; C8.rotY += dx*0.004; C8.rotX = Math.max(-1.3, Math.min(1.3, C8.rotX + dy*0.008)); }
+    else { C8.pan += dx; c8refocus(); C8.rotY += dx*0.004; C8.rotX = Math.max(-1.3, Math.min(1.3, C8.rotX + dy*0.008)); }
     c8request();
   });
   function up(e){
@@ -8704,18 +8725,19 @@ function c8bind(){
     down = null; last = null;
   }
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', function(e){ delete ptr[e.pointerId]; pinch = null; down = null; });
-  cv.addEventListener('wheel', function(e){ e.preventDefault(); c8zoomBy(-e.deltaY*0.0015); }, { passive:false });
+  cv.addEventListener('wheel', function(e){ e.preventDefault(); var rc = cv.getBoundingClientRect(); c8zoomBy(-e.deltaY*0.0015, e.clientX - rc.left); }, { passive:false });
   $('szZoom').addEventListener('input', function(){ var v = +this.value/1000; var ls = -24 + v*25.5; if (C8.insp){ C8.insp.zoom = Math.pow(10, (v - 0.5)*2); } else if (C8.mode === 'cmp' && C8.view === 'overlap'){ C8.zoomOv = (v - 0.5)*3; } else { C8.logS = ls; } c8request(); }, true);
   $('szPrev').addEventListener('click', function(e){ e.stopImmediatePropagation(); c8step(-1); }, true);
   $('szNext').addEventListener('click', function(e){ e.stopImmediatePropagation(); c8step(1); }, true);
   window.addEventListener('resize', function(){ if (C8.on) c8request(); });
 }
-function c8zoomBy(dl){
+function c8zoomBy(dl, sx){
   if (C8.insp){ C8.insp.zoom = Math.max(0.2, Math.min(30, C8.insp.zoom*Math.pow(10, dl))); }
   else if (C8.mode === 'cmp' && C8.view === 'overlap'){ C8.zoomOv = Math.max(-1.5, Math.min(4, (C8.zoomOv || 0) + dl)); }
   else {
     /* keep the focused item, zoom around it */
-    C8.logS += dl; C8.logS = Math.max(-24, Math.min(1.5, C8.logS));
+    if (sx != null && isFinite(sx)) c8zoomAt(dl, sx); else { C8.logS += dl; C8.logS = Math.max(-24, Math.min(1.5, C8.logS)); }
+    $('szZoom').value = Math.round((C8.logS + 24)/(25.5)*1000);
   }
   c8request();
 }
@@ -9522,7 +9544,7 @@ function woOpen(s){
       vertexShader:'varying vec2 vUv; varying vec3 vN; varying vec3 vP; void main(){ vUv = uv; vN = normalize(mat3(modelMatrix)*normal); vP = (modelMatrix*vec4(position,1.0)).xyz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
       fragmentShader:'uniform sampler2D map; uniform vec3 uSun; varying vec2 vUv; varying vec3 vN; void main(){ vec3 c = texture2D(map, vUv).rgb; float d = dot(normalize(vN), normalize(uSun)); float l = smoothstep(-0.12, 0.18, d); gl_FragColor = vec4(c*(0.06 + 0.94*l), 1.0);\n#include <colorspace_fragment>\n}' });
     WO.earth = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), mat); WO.scene.add(WO.earth);
-    WO.sat = new THREE.Mesh(new THREE.SphereGeometry(0.025, 12, 8), new THREE.MeshBasicMaterial({ color:0xfff2a0 })); WO.scene.add(WO.sat);
+    WO.sat = p24woSat(); WO.scene.add(WO.sat); WO.scene.add(new THREE.AmbientLight(0xffffff, 0.8)); var p24wl = new THREE.DirectionalLight(0xffffff, 0.9); p24wl.position.set(2, 1, 1); WO.scene.add(p24wl);
     WO.orbit = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color:0x7fd0ff })); WO.scene.add(WO.orbit);
     WO.track = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color:0xffd36b })); WO.scene.add(WO.track);
     WO.pin = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), new THREE.MeshBasicMaterial({ color:0xff5050 })); WO.scene.add(WO.pin);
@@ -9548,7 +9570,7 @@ function woDraw(){
   var ms = skyTime(), s = WO.s; if (!s) return;
   var W = SKY.W, H = SKY.H, dpr = SKY.dpr;
   WO.R.setPixelRatio(dpr); WO.R.setSize(W, H, false); WO.cam.aspect = W/H; WO.cam.updateProjectionMatrix();
-  var info = $('woInfo'); $('woName').textContent = satName(s);
+  var info = $('woInfo'); $('woName').textContent = satName(s) + p24woPick(satName(s));
   $('woFollow').classList.toggle('on', WO.mode === 'follow'); $('woEarth').classList.toggle('on', WO.mode === 'earth');
   skyHud(ms);
   WO.sat.visible = WO.orbit.visible = WO.track.visible = satVisibleData(ms);
@@ -10266,12 +10288,12 @@ var P15 = { k:1 };
 function p15warpK(vmax, surf, dt){
   var want = 1;
   if (p10warpOn()){
-    var cap = sysRadius()/(MODE === 'far' ? 1.2 : MODE === 'sys' ? 2.5 : 3); /* Sun to Pluto in about 3 s; stronger between stars */
+    var cap = sysRadius()/(MODE === 'far' ? 1.2 : MODE === 'sys' ? 2.5 : 3); if (MODE !== 'far' && speedC() >= 1e11) cap *= (speedC() >= 1e15 ? 60 : 10); /* p25fast: top warp leaves the Solar System in about a second */ /* Sun to Pluto in about 3 s; stronger between stars */
     var desired = Math.min(cap, Math.max(surf*3, vmax*5));
     want = Math.max(5, Math.min(desired/Math.max(vmax, 1e-12), 1e6));
     if (surf < vmax*2) want = Math.min(want, 10); /* inside a system / near a body: 5-10x */
   }
-  P15.k += (want - P15.k)*Math.min(1, dt*4); /* about 0.5 s ease */
+  P15.k += (want - P15.k)*Math.min(1, dt*10); /* about 0.5 s ease */
   if (Math.abs(P15.k - 1) < 0.01 && want === 1) P15.k = 1;
   return P15.k;
 }
@@ -10977,7 +10999,7 @@ function p20rimMat(col, op){
 }
 function p20card(b, nm, d){
   var trav = journey || trip;
-  $('p7n1').textContent = trav ? 'Traveling to ' + nm + '\u2026' : (nm ? 'Target: ' + nm : '');
+  $('p7n1').textContent = trav ? 'Traveling to ' + nm + '\u2026' : (nm ? 'Target: ' + nm : ''); if (typeof P25 !== 'undefined') P25.target = b || null;
   if (!trav && currentPlace && currentPlace.id === 'heliosphere'){ $('p7n2').textContent = 'its edge is about 120 AU from the Sun (shape est.)'; return; }
   var s = d;
   try {
@@ -11047,10 +11069,10 @@ function p21galaxy(){
   var fb = new THREE.Group();
   [1, -1].forEach(function(sgn){
     var H2 = 25000, rr = 0.36*H2, prof = [];
-    for (var j = 0; j <= 40; j++){ var a = j/40*Math.PI, zz = (1 - Math.cos(a))/2*H2, rad = rr*Math.sin(a)*(0.55 + 0.45*Math.sin(a*0.5 + 0.6)); prof.push(new THREE.Vector2(Math.max(rad, 1), zz)); }
+    for (var j = 0; j <= 40; j++){ var a = j/40*Math.PI, tt = j/40, zz = tt*H2, rad = 0.45*H2*Math.pow(Math.sin(Math.PI*tt), 0.85)*(0.3 + 0.7*tt); /* teardrop: pinched at the centre, widest high up (shape est.) */ prof.push(new THREE.Vector2(Math.max(rad, 1), zz)); }
     var lg = new THREE.LatheGeometry(prof, 48), pa = lg.attributes.position;
     for (var i = 0; i < pa.count; i++){ var gx = pa.getX(i), gy = pa.getY(i), gz = pa.getZ(i), s2 = p21galToScene([gc[0] + gx, gz, gc[2] + sgn*gy]); pa.setXYZ(i, s2[0]*k, s2[1]*k, s2[2]*k); }
-    lg.computeVertexNormals(); var mm = new THREE.Mesh(lg, p20rimMat(0x9fd8ff, 0.55)); mm.frustumCulled = false; fb.add(mm);
+    lg.computeVertexNormals(); var mm = new THREE.Mesh(lg, p20rimMat(0x9fd8ff, 0.12)); var cc = p21galToScene([gc[0], 0, gc[2] + sgn*H2*0.6]); mm.userData.c = [cc[0]*k, cc[1]*k, cc[2]*k]; mm.userData.R = H2*0.45*k; mm.frustumCulled = false; fb.add(mm);
   });
   P21.gal.add(fb);
   var top = p21galToScene([gc[0], 0, gc[2] + 25000]);
@@ -11211,7 +11233,7 @@ function p21reveal(){
     if (vis && fa < 1) b.group.scale.multiplyScalar(0.25 + 0.75*fa);
     if (b.label) b.label.style.opacity = vis ? String(Math.max(0.15, fa)) : '';
   });
-  if (P21.gal){ var gf = Math.max(0, Math.min(1, (Math.log10(reach) - Math.log10(15000))/0.6)); P21.gal.visible = P21.gal.visible && gf > 0.01; P21.gal.children[0].material.opacity = 0.55*gf; P21.gal.children[1].children.forEach(function(l){ l.material.uniforms.op.value = 0.55*gf; }); }
+  if (P21.gal){ var gf = Math.max(0, Math.min(1, (Math.log10(reach) - Math.log10(15000))/0.6)); P21.gal.visible = P21.gal.visible && gf > 0.01; P21.gal.children[0].material.opacity = 0.55*gf; P21.gal.children[1].children.forEach(function(l){ var c = l.userData.c, R = l.userData.R || 1, dd = c ? Math.sqrt(Math.pow(ship.pos[0]-c[0],2)+Math.pow(ship.pos[1]-c[1],2)+Math.pow(ship.pos[2]-c[2],2)) : 1e9, near = Math.max(0, Math.min(1, (dd/R - 1.2)/1.5)); l.material.uniforms.op.value = 0.12*gf*near; }); }
 }
 
 var P22_SDSS_N = 60000;
@@ -11298,7 +11320,7 @@ function p23tick(){
     P23.fc = (P23.fc || 0) + 1;
     if ((MODE === 'compressed' || MODE === 'true') && !trip && !journey && P23.fc % 12 === 0){
       var r = estimateReal(ship.pos), km = Math.sqrt(r[0]*r[0]+r[1]*r[1]+r[2]*r[2]), ly = km/LY_KM;
-      if (ly > 0.05){
+      if (ly > (speedC() >= 1e11 ? 0.002 : 0.05)){
         var dir = p23solToFar([r[0]/km, r[1]/km, r[2]/km]), u = fFar(ly), f = p23solToFar(fwd());
         MODE = 'far'; rebuildActive(); ship.pos = [dir[0]*u, dir[1]*u, dir[2]*u]; setHeading(norm3(f)); P23.switched = Date.now(); curSpeed = Math.min(curSpeed, p23farV()); P15.k = 1;
       }
@@ -11320,9 +11342,266 @@ function p23tick(){
 /* free flight on the star map: move at the real chosen speed converted to the log map, capped so stars stay readable (about 0.7 s per x10 in distance at most) */
 function p23farV(){
   var uu = Math.sqrt(ship.pos[0]*ship.pos[0]+ship.pos[1]*ship.pos[1]+ship.pos[2]*ship.pos[2]), ly = fFarInv(uu), vly = speedC()/3.156e7;
-  return Math.min(18/Math.LN10*vly/(ly + 1e-3), 25);
+  var cap = speedC() >= 1e15 ? 1e9 : 25; return Math.min(18/Math.LN10*vly/(ly + 1e-3), cap);
 }
 function p23clamp(){ var uu = Math.sqrt(ship.pos[0]*ship.pos[0]+ship.pos[1]*ship.pos[1]+ship.pos[2]*ship.pos[2]), mx = fFar(4.6e10); if (uu > mx){ var k = mx/uu; ship.pos = [ship.pos[0]*k, ship.pos[1]*k, ship.pos[2]*k]; } }
+
+
+/* ---------- Phase 24: simplified low-poly spacecraft models (built from published dimensions) ---------- */
+SOURCES.p24_craft = { t:'Spacecraft models: simplified low-poly builds from published NASA dimensions and photos (not exact). Positions for JWST, Parker Solar Probe and Juno: JPL Horizons, Dec 12, 2026', u:'https://ssd.jpl.nasa.gov/horizons/' };
+var P24 = { mats:{} };
+function p24m(name, col, em, metal){
+  var k = name; if (P24.mats[k]) return P24.mats[k];
+  var c = new THREE.Color(col);
+  return P24.mats[k] = new THREE.MeshStandardMaterial({ color:c, emissive:c.clone().multiplyScalar(em == null ? 0.28 : em), roughness:0.55, metalness:metal || 0.2, side:THREE.DoubleSide });
+}
+function p24box(g, m, sx, sy, sz, x, y, z, rx, ry, rz){ var o = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); o.position.set(x||0, y||0, z||0); o.rotation.set(rx||0, ry||0, rz||0); g.add(o); return o; }
+function p24cyl(g, m, r1, r2, h, seg, x, y, z, rx, ry, rz){ var o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg||10), m); o.position.set(x||0, y||0, z||0); o.rotation.set(rx||0, ry||0, rz||0); g.add(o); return o; }
+function p24dish(g, m, r, depth, x, y, z, rx, ry, rz){ /* parabolic dish opening toward +y */
+  var pts = []; for (var i = 0; i <= 8; i++){ var t = i/8; pts.push(new THREE.Vector2(r*t, depth*t*t)); }
+  var o = new THREE.Mesh(new THREE.LatheGeometry(pts, 20), m); o.position.set(x||0, y||0, z||0); o.rotation.set(rx||0, ry||0, rz||0); g.add(o); return o;
+}
+function p24rod(g, m, a, b, r){ var A = new THREE.Vector3().fromArray(a), B = new THREE.Vector3().fromArray(b), L = A.distanceTo(B), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 5), m); o.position.copy(A).add(B).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), B.clone().sub(A).normalize()); g.add(o); return o; }
+function p24panel(g, sx, sz, x, y, z, ry, rz){ var m = p24m('cell', 0x1d2f6b, 0.35, 0.5); var o = p24box(g, m, sx, 0.03, sz, x, y, z, 0, ry||0, rz||0); return o; }
+var P24_BUILD = {
+  voyager: function(g){ var W = p24m('white', 0xe8e8e2), D = p24m('dark', 0x3a3a40), Au = p24m('gold', 0xc9a14a, 0.3, 0.6), S = p24m('steel', 0x9aa0a8, 0.25, 0.6);
+    p24dish(g, W, 1.83, 0.45, 0, 0.45, 0, Math.PI, 0, 0); p24cyl(g, S, 0.06, 0.06, 0.9, 6, 0, 0.9, 0); /* 3.7 m high-gain antenna + feed */
+    p24cyl(g, D, 0.9, 0.9, 0.47, 10, 0, -0.25, 0); p24cyl(g, Au, 0.25, 0.4, 0.6, 10, 0, -0.75, 0); /* 10-sided bus + propellant tank */
+    p24rod(g, S, [0.8,-0.3,0], [3.2,-0.6,0], 0.04); [2.4, 2.8, 3.2].forEach(function(x){ p24cyl(g, D, 0.2, 0.2, 0.5, 8, x, -0.6, 0, 0, 0, Math.PI/2); }); /* RTG boom: 3 RTGs */
+    p24rod(g, S, [-0.8,-0.3,0], [-2.6,-0.5,0], 0.05); p24box(g, Au, 0.5, 0.5, 0.6, -2.6, -0.5, 0); p24box(g, W, 0.3, 0.35, 0.3, -2.6, -0.1, 0); /* science boom + scan platform */
+    p24rod(g, S, [0,-0.3,0.85], [0,-0.9,13], 0.025); /* 13 m magnetometer boom */
+    p24rod(g, S, [0.3,-0.1,0.4], [2.2,6,-6], 0.012); p24rod(g, S, [-0.3,-0.1,0.4], [-2,6.5,-6], 0.012); /* 10 m plasma wave antennas */ },
+  pioneer: function(g){ var W = p24m('white', 0xe8e8e2), D = p24m('dark', 0x3a3a40), Au = p24m('gold', 0xc9a14a, 0.3, 0.6), S = p24m('steel', 0x9aa0a8, 0.25, 0.6);
+    p24dish(g, W, 1.37, 0.35, 0, 0.2, 0, Math.PI, 0, 0); p24cyl(g, S, 0.05, 0.05, 1.1, 6, 0, 0.75, 0);
+    p24cyl(g, Au, 0.7, 0.7, 0.36, 6, 0, -0.2, 0); p24box(g, Au, 0.6, 0.36, 0.5, 0, -0.2, 0.75);
+    [0, 2*Math.PI/3].forEach(function(a){ var c = Math.cos(a), s = Math.sin(a); p24rod(g, S, [c*0.6,-0.2,s*0.6], [c*3,-0.2,s*3], 0.03); p24cyl(g, D, 0.2, 0.2, 0.55, 8, c*2.3, -0.2, s*2.3, 0, -a, Math.PI/2); p24cyl(g, D, 0.2, 0.2, 0.55, 8, c*2.9, -0.2, s*2.9, 0, -a, Math.PI/2); });
+    var a3 = 4*Math.PI/3; p24rod(g, S, [Math.cos(a3)*0.6,-0.2,Math.sin(a3)*0.6], [Math.cos(a3)*6.6,-0.2,Math.sin(a3)*6.6], 0.02); /* 6.6 m magnetometer boom */ },
+  newhorizons: function(g){ var W = p24m('white', 0xe8e8e2), D = p24m('dark', 0x3a3a40), Au = p24m('gold', 0xc9a14a, 0.3, 0.6), S = p24m('steel', 0x9aa0a8, 0.25, 0.6);
+    p24cyl(g, Au, 1.25, 1.25, 0.7, 3, 0, 0, 0); p24dish(g, W, 1.05, 0.3, 0, 0.35, 0, 0, 0, 0); p24cyl(g, S, 0.04, 0.04, 0.6, 6, 0, 0.75, 0);
+    p24rod(g, S, [0.6,0,0], [1.4,-0.1,0.2], 0.05); p24cyl(g, D, 0.27, 0.2, 1.1, 10, 1.9, -0.15, 0.25, 0, 0, Math.PI/2.2); /* single RTG */
+    p24box(g, D, 0.35, 0.3, 0.3, -0.55, -0.1, 0.55); /* LORRI / Ralph instruments */ },
+  parker: function(g){ var W = p24m('white', 0xf2f2ee, 0.45), D = p24m('dark', 0x3a3a40), S = p24m('steel', 0x9aa0a8, 0.25, 0.6);
+    p24cyl(g, W, 1.15, 1.15, 0.115, 16, 0, 1.2, 0); p24cyl(g, D, 1.13, 1.13, 0.02, 16, 0, 1.13, 0); /* 2.3 m Thermal Protection System, white Sun side */
+    p24rod(g, S, [0.4,1.1,0], [0.3,0.6,0], 0.03); p24rod(g, S, [-0.4,1.1,0], [-0.3,0.6,0], 0.03);
+    p24cyl(g, S, 0.45, 0.6, 1.0, 6, 0, 0.05, 0); p24panel(g, 0.7, 0.35, 0.95, 0.3, 0, 0, -0.9); p24panel(g, 0.7, 0.35, -0.95, 0.3, 0, 0, 0.9); /* body + cooled solar arrays */
+    p24rod(g, S, [0,-0.45,0], [0,-3.2,0], 0.02); /* magnetometer boom */ },
+  jwst: function(g){ var Au = p24m('gold', 0xd9a83a, 0.45, 0.8), Sh = p24m('shield', 0xb9a6d9, 0.35, 0.4), S = p24m('steel', 0x9aa0a8, 0.25, 0.6), D = p24m('dark', 0x3a3a40);
+    var sp = new THREE.Shape(); sp.moveTo(-10.5, 0); sp.lineTo(-4, 7); sp.lineTo(4, 7); sp.lineTo(10.5, 0); sp.lineTo(4, -7); sp.lineTo(-4, -7); sp.closePath();
+    for (var k = 0; k < 5; k++){ var o = new THREE.Mesh(new THREE.ShapeGeometry(sp), Sh); o.rotation.x = -Math.PI/2; o.position.y = k*0.35; g.add(o); } /* 5-layer sunshield ~21 x 14 m */
+    p24box(g, D, 1.4, 1.6, 1.4, 0, -0.9, 0); p24panel(g, 2.5, 5.8, 0, -1.4, -4.2, 0, 0); /* bus + solar array */
+    var hx = [[0,0]], R = 1.32; for (var i = 0; i < 6; i++){ var a = i*Math.PI/3 + Math.PI/6; hx.push([Math.cos(a)*R, Math.sin(a)*R]); }
+    for (var j = 0; j < 12; j++){ var b2 = j*Math.PI/6, rr = j % 2 ? R*Math.sqrt(3) : R*2; hx.push([Math.cos(b2 + (j % 2 ? 0 : Math.PI/6))*rr, Math.sin(b2 + (j % 2 ? 0 : Math.PI/6))*rr]); }
+    hx.slice(1).forEach(function(h){ var o2 = p24cyl(g, Au, 0.7, 0.7, 0.1, 6, h[0], 3.6 + h[1], 1.0, Math.PI/2 - 0.12, 0, 0); o2.rotation.order = 'XYZ'; }); /* 18 hex segments, 6.5 m */
+    p24box(g, D, 1.2, 4.5, 0.6, 0, 2.6, 0.3); p24rod(g, S, [-2.4,1.6,1.4], [0,4.2,8], 0.04); p24rod(g, S, [2.4,1.6,1.4], [0,4.2,8], 0.04); p24rod(g, S, [0,6.5,1.4], [0,4.2,8], 0.04); p24cyl(g, Au, 0.37, 0.37, 0.1, 6, 0, 4.2, 8, Math.PI/2, 0, 0); /* secondary mirror tripod */ },
+  hubble: function(g){ var Sv = p24m('silver', 0xd4d6da, 0.35, 0.8), D = p24m('dark', 0x2a2a2e), S = p24m('steel', 0x9aa0a8, 0.25, 0.6);
+    p24cyl(g, Sv, 1.5, 1.5, 6.5, 16, 0, 2.5, 0); p24cyl(g, Sv, 2.1, 2.1, 6.0, 16, 0, -3.5, 0); p24cyl(g, D, 1.45, 1.45, 0.05, 16, 0, 5.78, 0); /* tube + aft shroud, 13.2 m */
+    p24box(g, Sv, 0.1, 0.1, 0.1, 0, 5.9, 0); var door = p24cyl(g, Sv, 1.5, 1.5, 0.08, 16, 0, 6.3, -1.4, 1.1, 0, 0); /* aperture door */
+    p24rod(g, S, [2.1,-2,0], [3,-2,0], 0.06); p24rod(g, S, [-2.1,-2,0], [-3,-2,0], 0.06);
+    p24panel(g, 2.5, 7.1, 4.3, -2, 0, 0, Math.PI/2); p24panel(g, 2.5, 7.1, -4.3, -2, 0, 0, Math.PI/2); /* two solar wings */
+    p24dish(g, Sv, 0.6, 0.15, 3, 1.5, 0, 0, 0, Math.PI/2); p24dish(g, Sv, 0.6, 0.15, -3, 1.5, 0, 0, 0, -Math.PI/2); /* high-gain antennas */ },
+  iss: function(g){ var W = p24m('white', 0xe8e8e2), S = p24m('steel', 0x9aa0a8, 0.25, 0.6), Au = p24m('arr', 0xc58a3a, 0.35, 0.5), R = p24m('rad', 0xf4f4f0, 0.45);
+    p24box(g, S, 109, 1.2, 1.2, 0, 0, 0); /* 109 m main truss */
+    [-50, -36, 36, 50].forEach(function(x){ [1, -1].forEach(function(s){ var p = p24box(g, Au, 11.6, 0.05, 34, x, 0, s*18); p.material = Au; }); }); /* 8 solar wings, ~35 m each */
+    p24cyl(g, W, 2.1, 2.1, 50, 10, 0, -2.5, 4, Math.PI/2, 0, 0); p24cyl(g, W, 2.1, 2.1, 22, 10, 0, -2.5, 4, 0, 0, Math.PI/2); /* pressurised modules (US / Russian line + Columbus-Kibo cross) */
+    p24box(g, R, 14, 0.1, 3, 12, -2.5, -9, 0, 0, 0); p24box(g, R, 14, 0.1, 3, -12, -2.5, -9, 0, 0, 0); /* radiators */
+    p24panel(g, 10, 2.5, 0, -2.5, 30, 0, 0); p24panel(g, 10, 2.5, 0, -2.5, 27, 0, 0); /* Russian segment arrays */ },
+  juno: function(g){ var D = p24m('dark', 0x3a3a40), W = p24m('white', 0xe8e8e2), Au = p24m('gold', 0xc9a14a, 0.3, 0.6);
+    p24cyl(g, Au, 1.75, 1.75, 1.5, 6, 0, 0, 0); p24dish(g, W, 1.25, 0.3, 0, 0.75, 0, 0, 0, 0);
+    for (var i = 0; i < 3; i++){ var a = i*2*Math.PI/3, c = Math.cos(a), s = Math.sin(a); for (var k = 0; k < 4; k++){ var r = 2.6 + k*2.2 + (i === 0 && k === 3 ? 0 : 0); if (i === 0 && k === 3) continue; var p = p24panel(g, 2.1, 2.65, c*r, 0, s*r, -a, 0); } } /* three 8.9 m solar wings (one carries the magnetometer) */
+    p24box(g, D, 0.6, 0.6, 0.6, 9.2, 0, 0); },
+  sat: function(g){ var Au = p24m('gold', 0xc9a14a, 0.3, 0.6); p24box(g, Au, 1.5, 1.5, 2.2, 0, 0, 0); p24panel(g, 5, 1.4, 3.4, 0, 0, 0, 0); p24panel(g, 5, 1.4, -3.4, 0, 0, 0, 0); }
+};
+var P24_REAL_M = { voyager:'about 3.7 m dish, 13 m magnetometer boom', pioneer:'2.7 m dish', newhorizons:'about 2.1 m dish, about the size of a grand piano', parker:'2.3 m heat shield', jwst:'21 m sunshield, 6.5 m mirror', hubble:'13.2 m long', iss:'109 m wide', juno:'about 20 m across with its solar wings', sat:'' };
+function p24craft(kind){
+  var inner = new THREE.Group(); (P24_BUILD[kind] || P24_BUILD.sat)(inner);
+  var bb = new THREE.Box3().setFromObject(inner), c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3()), m = Math.max(sz.x, sz.y, sz.z) || 1;
+  inner.position.sub(c); var g = new THREE.Group(); g.add(inner); g.scale.setScalar(2/m); var o = new THREE.Group(); o.add(g); o.userData.kind = kind; return o;
+}
+function p24kindFor(key){ return /voyager/.test(key) ? 'voyager' : /pioneer/.test(key) ? 'pioneer' : key; }
+/* put a model on a spacecraft body (keeps the old picking sphere invisible) */
+function p24dress(b, key){
+  if (!b || b.p24) return; var kind = p24kindFor(key); b.p24 = p24craft(kind); b.group.add(b.p24);
+  b.mesh.material = new THREE.MeshBasicMaterial({ transparent:true, opacity:0, depthWrite:false });
+  b.image = { type:'simplified 3D model', note:'Simplified model built from published dimensions (' + P24_REAL_M[kind] + '); not an exact replica, and drawn much bigger than real so you can see it.', srcKey:'p24_craft' };
+  if (b.facts) b.facts[0] = 'Shown as a simplified 3D model, drawn much bigger than real so you can see it: the real spacecraft is ' + P24_REAL_M[kind] + '.';
+}
+function p24tick(){
+  try {
+    if (typeof P4 !== 'undefined') P4.spawned.forEach(function(b){ var m = /^p4_p7_(\w+)/.exec(b.id || ''); if (m && !b.p24) p24dress(b, m[1].replace(/\d+$/, function(d){ return d; })); });
+    var j = byId.p4_p7_juno, jp = byId.jupiter;
+    if (j && jp && MODE !== 'far'){ var q = bpos(jp), R = brad(jp)*2.2; j.pos[MODE] = [q[0] + R*0.6, q[1] + R*0.8, q[2]]; }
+    bodies.forEach(function(b){ if (b.p24 && b.group.visible) b.p24.rotation.y += 0.002; });
+  } catch (e) {}
+}
+/* World-orbit view satellite */
+function p24woSat(){ var g = new THREE.Group(); g.userData.models = {}; ['iss','hubble','sat'].forEach(function(k){ var c = p24craft(k); c.scale.setScalar(0.03); c.visible = k === 'sat'; g.add(c); g.userData.models[k] = c; }); return g; }
+function p24woPick(nm){ try { var ms = WO.sat.userData.models; if (!ms) return ''; var k = nm === 'ISS' ? 'iss' : nm === 'Hubble' ? 'hubble' : 'sat'; for (var x in ms) ms[x].visible = x === k; return ' (simplified model, drawn much bigger than real)'; } catch (e) { return ''; } }
+
+
+/* ---------- Phase 25: faster travel: Jump button, quick acceleration, top warp leaves the Solar System fast ---------- */
+var P25 = { jumpT:0, target:null };
+function p25jumping(){ return P25.jumpT && (trip || journey) && Date.now() - P25.jumpT < 30000; }
+function p25jump(){
+  var b = P25.target || (selectedId && byId[selectedId]); if (!b) { toast('Pick a target first'); return; }
+  goTo(b.id); P25.jumpT = Date.now(); document.body.classList.add('p25jumping'); setTimeout(function(){ document.body.classList.remove('p25jumping'); }, 1600);
+}
+(function(){
+  var nm = $('p7name'); if (!nm) return;
+  var bt = document.createElement('button'); bt.id = 'p25jump'; bt.textContent = 'Jump'; bt.title = 'GAME WARP jump: get there in about 1-2 seconds (not real)';
+  bt.addEventListener('click', function(e){ e.stopPropagation(); p25jump(); }); nm.appendChild(bt);
+})();
+function p25tick(){
+  var j = $('p25jump'); if (!j) return;
+  var show = !!P25.target && !trip && !journey; if (j.style.display !== (show ? '' : 'none')) j.style.display = show ? '' : 'none';
+  if (P25.jumpT && !trip && !journey) P25.jumpT = 0;
+}
+
+var P26_VN = 1334;
+var P26_V = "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";
+
+
+/* ---------- Phase 26: galactic motion for other systems and stars (orbits around Sgr A*) ---------- */
+SOURCES.p26 = { t:'Star velocities: HYG v4.1 proper motions, parallaxes and radial velocities (1,334 stars within 25 pc that have a radial velocity), plus the Sun\u2019s motion (U,V,W) = (11.1, 245, 7.25) km/s (Sch\u00f6nrich 2010; Reid & Brunthaler 2020). Orbits use a simple flat-rotation-curve (230 km/s) logarithmic Milky Way potential (est.)', u:'https://github.com/astronexus/HYG-Database' };
+var P26 = { built:false, seen:{}, userSet:false };
+/* featured systems: ra, dec, distance (ly), pm RA*, pm Dec (mas/yr), radial velocity (km/s); inclination notes */
+var P26_FEAT = {
+  alphacen:[219.902, -60.834, 4.37, -3679.25, 473.67, -21.4, 'A-B orbit tilted 79\u00b0 to our line of sight; orientation in the galaxy est.'],
+  trappist1:[346.622, -5.041, 40.66, 930.9, -479.4, -54.0, 'planets seen edge-on (about 89.7\u00b0); orientation in the galaxy est.'],
+  p21_k16:[289.076, 51.757, 245, 13.9, -49.1, -32.8, 'seen edge-on (about 90\u00b0); orientation in the galaxy est.'],
+  p21_k452:[296.0, 44.28, 1800, -3.6, -8.0, 0, 'radial velocity unknown, set to 0 (est.); orientation est.']
+};
+function p26velGal(f){ /* km/s in galactic cartesian, galactic rest frame */
+  var a = f[0]*P9D, d = f[1]*P9D, pc = f[2]/3.26156, k = 4.74047*pc/1000, ca = Math.cos(a), sa = Math.sin(a), cd = Math.cos(d), sd = Math.sin(d);
+  var r = [cd*ca, cd*sa, sd], A = [-sa, ca, 0], D = [-sd*ca, -sd*sa, cd], v = [0,0,0];
+  for (var i = 0; i < 3; i++) v[i] = f[5]*r[i] + k*f[3]*A[i] + k*f[4]*D[i];
+  var T = P21_T, g = [0,0,0]; for (var j = 0; j < 3; j++) g[j] = T[j][0]*v[0] + T[j][1]*v[1] + T[j][2]*v[2];
+  return [g[0] + 11.1, g[1] + 245.04, g[2] + 7.25];
+}
+function p26on(){ return !!(typeof P21 !== 'undefined' && P21.helixOn); }
+function p26setOn(v, user){ P21.helixOn = v; if (user) P26.userSet = true; var b1 = $('p21helixBtn'), b2 = $('p26btn'); if (b1) b1.classList.toggle('on', v); if (b2) b2.classList.toggle('on', v); var n = $('p21helixNote'); if (n) n.style.display = v ? '' : 'none'; }
+function p26build(){
+  P26.built = true;
+  var b = document.createElement('button'); b.id = 'p26btn'; b.textContent = 'Galactic motion'; b.title = 'Show how stars and planets move around the centre of the Milky Way';
+  b.addEventListener('click', function(e){ e.stopPropagation(); p26setOn(!p26on(), true); }); stage.appendChild(b);
+  var ob = $('p21helixBtn'); if (ob){ var nb = ob.cloneNode(true); ob.parentNode.replaceChild(nb, ob); nb.addEventListener('click', function(){ p26setOn(!p26on(), true); }); }
+  P26.note = document.createElement('div'); P26.note.id = 'p26note'; stage.appendChild(P26.note);
+  /* local star trails: last 20,000 years of motion in the galaxy's frame (8 points each, bent by the squeezed map) */
+  var raw = atob(P26_V), N = P26_VN; function i16(i){ var v = raw.charCodeAt(i) | (raw.charCodeAt(i+1) << 8); return v > 32767 ? v - 65536 : v; }
+  P26.stars = []; for (var i = 0; i < N; i++){ var o = i*12; P26.stars.push({ p:[i16(o)/100, i16(o+2)/100, i16(o+4)/100], v:[i16(o+6), i16(o+8), i16(o+10)] }); }
+  P26.stars.push({ p:[0,0,0], v:[11.1, 245.04, 7.25], sun:true });
+  var SEG = 8, TAU = 20000, KL = 3.336e-6, pos = new Float32Array(P26.stars.length*SEG*2*3), col = new Float32Array(pos.length), w = 0;
+  P26.stars.forEach(function(s){
+    var prev = null;
+    for (var j = 0; j <= SEG; j++){ var t = -TAU*j/SEG, g = [s.p[0] + s.v[0]*KL*t, s.p[1] + s.v[1]*KL*t, s.p[2] + s.v[2]*KL*t], L = Math.sqrt(g[0]*g[0]+g[1]*g[1]+g[2]*g[2]) || 1e-6, sc = p21galToScene([g[0]/L, g[1]/L, g[2]/L]), u = fFar(L), q = [sc[0]*u, sc[1]*u, sc[2]*u], fade = 1 - j/SEG;
+      if (prev){ pos.set(prev.q, w*3); pos.set(q, w*3 + 3); var c = s.sun ? [1, 0.82, 0.4] : [0.55, 0.75, 1]; col.set([c[0]*prev.f, c[1]*prev.f, c[2]*prev.f, c[0]*fade, c[1]*fade, c[2]*fade], w*3); w += 2; }
+      prev = { q:q, f:fade }; }
+  });
+  var g1 = new THREE.BufferGeometry(); g1.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g1.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  P26.local = new THREE.LineSegments(g1, new THREE.LineBasicMaterial({ vertexColors:true, transparent:true, opacity:0.3, depthWrite:false, blending:THREE.AdditiveBlending })); P26.local.frustumCulled = false; P26.local.visible = false; scene.add(P26.local);
+  /* galaxy view: whole orbits around Sgr A* for a sample of these stars (flat 230 km/s rotation curve, est.) */
+  var coarse = typeof p13coarse === 'function' && p13coarse(), M = coarse ? 80 : 160, VC = 230*KL, q2 = 0.81, GC = [26670, 0, -68], dt = 1e5, STEPS = 2600, EVERY = 40;
+  var opos = [], ocol = [];
+  for (var m = 0; m < Math.min(M, P26.stars.length); m++){
+    var s2 = m === 0 ? P26.stars[P26.stars.length - 1] : P26.stars[Math.floor(m*P26.stars.length/M)];
+    var x = [s2.p[0] - GC[0], s2.p[1] - GC[1], s2.p[2] - GC[2]], v = [s2.v[0]*KL, s2.v[1]*KL, s2.v[2]*KL], last = null;
+    function acc(x){ var den = x[0]*x[0] + x[1]*x[1] + x[2]*x[2]/q2, f = -VC*VC/den; return [f*x[0], f*x[1], f*x[2]/q2]; }
+    var a0 = acc(x);
+    for (var st = 0; st <= STEPS; st++){
+      if (st % EVERY === 0){ var sc2 = p21galToScene([x[0] + GC[0], x[1] + GC[1], x[2] + GC[2]]), pk = [sc2[0]*P21.k, sc2[1]*P21.k, sc2[2]*P21.k];
+        if (last){ opos.push(last[0], last[1], last[2], pk[0], pk[1], pk[2]); var cc = m === 0 ? [1, 0.8, 0.35] : [0.4, 0.6, 1]; ocol.push(cc[0], cc[1], cc[2], cc[0], cc[1], cc[2]); } last = pk; }
+      v = [v[0] + a0[0]*dt*0.5, v[1] + a0[1]*dt*0.5, v[2] + a0[2]*dt*0.5]; x = [x[0] + v[0]*dt, x[1] + v[1]*dt, x[2] + v[2]*dt]; a0 = acc(x); v = [v[0] + a0[0]*dt*0.5, v[1] + a0[1]*dt*0.5, v[2] + a0[2]*dt*0.5];
+    }
+  }
+  var g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(opos, 3)); g2.setAttribute('color', new THREE.Float32BufferAttribute(ocol, 3));
+  P26.orbits = new THREE.LineSegments(g2, new THREE.LineBasicMaterial({ vertexColors:true, transparent:true, opacity:0.14, depthWrite:false, blending:THREE.AdditiveBlending })); P26.orbits.frustumCulled = false; P26.orbits.visible = false; scene.add(P26.orbits);
+  /* featured-system helices: one Line per planet / star, filled each frame */
+  P26.feat = {};
+}
+function p26featTick(S, on){
+  var F = P26.feat[S.host];
+  if (!F){ var f = P26_FEAT[S.host]; if (!f || !S.g) return; F = P26.feat[S.host] = { v:p26velGal(f), lines:[], f:f };
+    var n = S.pl.length + (S.bin ? 2 : 1);
+    for (var i = 0; i < n; i++){ var NP = 260, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NP*3), 3));
+      var isStar = i >= S.pl.length, c = isStar ? (S.bin ? S.bin.cols[i - S.pl.length] : 0xffd27a) : 0x7fc8ff;
+      var l = new THREE.Line(g, new THREE.LineBasicMaterial({ color:c, transparent:true, opacity:0.8, depthWrite:false })); l.frustumCulled = false; S.g.add(l); F.lines.push(l); }
+  }
+  F.lines.forEach(function(l){ l.visible = on; }); if (!on) return;
+  var vg = F.v, sc0 = p21galToScene(vg), vs = new THREE.Vector3(sc0[0], sc0[1], sc0[2]), spd = vs.length(); vs.normalize().applyQuaternion(S.g.quaternion.clone().invert());
+  var maxA = 0; S.pl.forEach(function(p){ maxA = Math.max(maxA, p[1]); }); if (!maxA) maxA = 1;
+  var sc = S.R/maxA; /* display units per AU (binary-only systems use their drawn size) */
+  var Pmax = 0; S.pl.forEach(function(p){ Pmax = Math.max(Pmax, p[0]); }); if (S.bin) Pmax = Math.max(Pmax, S.bin.P);
+  var span = Math.min(3*Pmax, 8*S.R/(spd*86400/AU_KM*sc)); /* days of history shown: up to 3 outer orbits, trail at most 8x the system size */
+  var d = (performance.now() - P21.t0)/1000*S.speed, vDisp = spd*86400/AU_KM*sc;
+  if (S.bin && !S.pl.length) vDisp = spd*86400/AU_KM*(S.bin.a/23.4); /* Alpha Cen: drawn semi-major axis = 23.4 AU */
+  F.lines.forEach(function(l, i){ var arr = l.geometry.attributes.position.array, NP = arr.length/3;
+    for (var j = 0; j < NP; j++){ var tau = span*j/(NP - 1), dd = d - tau, x = 0, z = 0;
+      if (i < S.pl.length){ var p = S.pl[i], th = 6.2832*dd/p[0]; x = p.a*Math.cos(th); z = p.a*Math.sin(th); }
+      else if (S.bin){ var bi = i - S.pl.length, M = 6.2832*dd/S.bin.P, e = S.bin.e, E = M; for (var k = 0; k < 6; k++) E = M + e*Math.sin(E); var bx = S.bin.a*(Math.cos(E) - e), bz = S.bin.a*Math.sqrt(1 - e*e)*Math.sin(E), qq = S.bin.q/(1 + S.bin.q); x = bi ? bx*(1 - qq) : -bx*qq; z = bi ? bz*(1 - qq) : -bz*qq; }
+      arr[j*3] = x - vs.x*vDisp*tau; arr[j*3+1] = -vs.y*vDisp*tau; arr[j*3+2] = z - vs.z*vDisp*tau; }
+    l.geometry.attributes.position.needsUpdate = true; });
+  F.span = span;
+}
+function p26tick(){
+  if (typeof P21 === 'undefined' || !P21.built) return;
+  if (!P26.built){ try { p26build(); } catch (e) { console.warn(e); P26.built = true; } }
+  var far = MODE === 'far', on = p26on(), ly = P21.shipLy || 0, near = null;
+  var btn = $('p26btn'); if (btn) btn.style.display = far ? '' : 'none';
+  (P21.sys || []).forEach(function(S){ var nr = far && S.g && S.g.visible; if (nr){ near = S; if (!P26.seen[S.host]){ P26.seen[S.host] = 1; if (!P26.userSet) p26setOn(true); on = p26on(); } } if (S.g) try { p26featTick(S, !!(nr && on)); } catch (e) {} });
+  if (P26.local){ P26.local.visible = far && on && ly < 3000 && !near; if (P26.local.visible) P26.local.position.set(-ship.pos[0], -ship.pos[1], -ship.pos[2]); }
+  if (P26.orbits){ P26.orbits.visible = far && on && ly >= 3000; if (P26.orbits.visible) P26.orbits.position.set(-ship.pos[0], -ship.pos[1], -ship.pos[2]); }
+  var txt = '';
+  if (far && on){
+    if (near){ var F = P26.feat[near.host]; txt = 'Galactic motion: ' + near.title + ' moves about ' + Math.round(F ? Math.sqrt(F.v[0]*F.v[0]+F.v[1]*F.v[1]+F.v[2]*F.v[2]) : 0) + ' km/s around the Milky Way\u2019s centre, so ' + (near.pl.length ? 'its planets trace stretched spirals' : 'its stars trace stretched paths (one 80-year lap would be far too long to show)') + '. Trail = last ' + (F && F.span ? fmtN(F.span, F.span < 10 ? 1 : 0) + ' days' : '') + '. ' + (F ? F.f[6] : ''); }
+    else if (ly >= 3000) txt = 'Galactic motion: orbits around Sgr A* for ' + (P26.orbits ? Math.round(P26.orbits.geometry.attributes.position.count/130) : 0) + ' real nearby stars and the Sun (yellow), one ~250-million-year lap each. Simple Milky Way model (est.).';
+    else txt = 'Galactic motion: trails show the last 20,000 years for 1,334 nearby stars with measured velocities, in the galaxy\u2019s frame. The Sun (yellow) and its neighbours all sweep along together at about 230 km/s.';
+  }
+  if (P26.note){ P26.note.textContent = txt; P26.note.style.display = txt ? '' : 'none'; }
+}
+
+
+/* ---------- Phase 27: Size compare: exoplanet looks by class (artist's impression), honest radius precision, zoom to cursor ---------- */
+var P27 = { tex:{} };
+function c8exoClass(o){ var r = o.re || 1, t = o.teq;
+  if (r < 1.6) return t && t > 900 ? 'lava world' : 'rocky planet';
+  if (r < 2.0) return 'super-Earth'; if (r < 4) return 'sub-Neptune'; if (r < 8) return 'ice giant';
+  return t && t > 1000 ? 'hot Jupiter' : 'gas giant'; }
+function c8exoTex(o){
+  var cls = c8exoClass(o), t = o.teq || 0, tb = t ? Math.min(6, Math.floor(t/250)) : -1, key = cls + tb;
+  if (P27.tex[key]) return P27.tex[key];
+  var cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; var g = cv.getContext('2d'), seed = key.length*97 + tb*13 + 5;
+  function rnd(){ seed = (seed*16807) % 2147483647; return seed/2147483647; }
+  var base = { 'rocky planet':[150,128,108], 'lava world':[60,40,36], 'super-Earth':[138,124,112], 'sub-Neptune':[150,196,206], 'ice giant':[96,150,210], 'hot Jupiter':[110,52,40], 'gas giant':[206,184,150] }[cls];
+  if (cls === 'rocky planet' || cls === 'super-Earth'){ if (t && t < 250){ base = [196,206,214]; } else if (t > 500){ base = [120,88,70]; } }
+  if (cls === 'gas giant' && t && t < 200) base = [190,200,214];
+  if (cls === 'sub-Neptune' && t > 700) base = [170,170,150];
+  g.fillStyle = 'rgb(' + base.join(',') + ')'; g.fillRect(0, 0, 256, 128);
+  var giant = /giant|Jupiter|Neptune/.test(cls);
+  if (giant){ for (var y = 0; y < 128; y += 2 + Math.floor(rnd()*6)){ var k = 0.82 + rnd()*0.3, h = 2 + Math.floor(rnd()*7); g.fillStyle = 'rgba(' + Math.round(base[0]*k) + ',' + Math.round(base[1]*k) + ',' + Math.round(base[2]*k) + ',0.85)'; g.fillRect(0, y, 256, h); } }
+  else { for (var i = 0; i < 900; i++){ var k2 = 0.7 + rnd()*0.5, rr = 1 + rnd()*6; g.fillStyle = 'rgba(' + Math.round(base[0]*k2) + ',' + Math.round(base[1]*k2) + ',' + Math.round(base[2]*k2) + ',0.6)'; g.beginPath(); g.arc(rnd()*256, rnd()*128, rr, 0, 6.2832); g.fill(); } }
+  if (cls === 'lava world' || cls === 'hot Jupiter'){ for (var j = 0; j < 120; j++){ g.strokeStyle = 'rgba(255,' + Math.round(90 + rnd()*90) + ',30,0.55)'; g.lineWidth = 1 + rnd()*1.5; g.beginPath(); var x0 = rnd()*256, y0 = rnd()*128; g.moveTo(x0, y0); g.lineTo(x0 + (rnd() - 0.5)*30, y0 + (rnd() - 0.5)*(giant ? 4 : 20)); g.stroke(); } }
+  var tx = new THREE.CanvasTexture(cv); tx.wrapS = THREE.RepeatWrapping; return P27.tex[key] = tx;
+}
+function c8exoNote(o){ return 'ARTIST\u2019S IMPRESSION - est. No picture of this planet exists. Drawn as a ' + c8exoClass(o) + ' from its ' + (o.est ? 'estimated' : 'measured') + ' size' + (o.teq ? ' and its estimated temperature (about ' + fmtInt(Math.round(o.teq/10)*10) + ' K, no greenhouse)' : '') + '.'; }
+function c8round3(km){ var p = Math.pow(10, Math.max(0, Math.floor(Math.log10(km)) - 2)); return Math.round(km/p)*p; }
+function c8exoDia(o){ return (o.re ? fmtN(o.re, o.re < 10 ? 2 : 1) + '\u00d7 Earth\u2019s width (about ' + fmtInt(c8round3(o.dia)) + ' km)' : c8diam(o.dia)); }
+function c8sub(o){ if (o.grp === 'exo' && o.re) return fmtN(o.re, o.re < 10 ? 2 : 1) + '\u00d7 Earth \u00b7 ~' + fmtInt(c8round3(o.dia)) + ' km' + (o.est ? ' est.' : ''); return c8diam(o.dia) + (o.est && o.grp === 'exo' ? ' est.' : ''); }
+/* keep the item nearest the middle of the screen as the "focus" (the info box describes it) without moving anything */
+function c8refocus(){
+  if (C8.insp || (C8.mode === 'cmp' && C8.view === 'overlap')) return;
+  var W = c8dims().W, arr = c8layout(W), best = C8.focus, bd = 1e18;
+  for (var i = 0; i < arr.length; i++){ var a = arr[i], dd = Math.max(0, Math.abs(a.x - W/2) - a.d/2); if (dd < bd || (dd === bd && a.d > (arr[best] ? arr[best].d : 0))){ bd = dd; best = i; } }
+  var f = Math.max(0, Math.min(arr.length - 1, C8.focus)); if (best === f || !arr[best]) return;
+  C8.pan += arr[best].c - arr[f].c; C8.focus = best;
+}
+function c8zoomAt(dl, sx){
+  var W = c8dims().W, arr = c8layout(W), j = 0, bd = 1e18;
+  for (var i = 0; i < arr.length; i++){ var dd = Math.max(0, Math.abs(arr[i].x - sx) - arr[i].d/2); if (dd < bd){ bd = dd; j = i; } }
+  var a = arr[j]; if (!a) { C8.logS += dl; return; }
+  var off = sx - a.x, inside = Math.abs(off) <= a.d/2;
+  var ls0 = C8.logS; C8.logS = Math.max(-24, Math.min(1.5, C8.logS + dl)); var fct = Math.pow(10, C8.logS - ls0);
+  var arr2 = c8layout(W), a2 = arr2[j], want = sx - (inside ? off*fct : off);
+  C8.pan += want - a2.x; c8refocus();
+}
 
 /* ---------- about / credits ---------- */
 (function(){
@@ -11377,7 +11656,7 @@ function frame(now){
   ship.yaw += turn*dt*1.4; ship.pitch = Math.max(-1.5, Math.min(1.5, ship.pitch + lift*dt*1.0));
   if (trip){
     p15tripFollow();
-    var u = screenSpeed(), ease = 3.5, s0 = trip.L*1e-3;
+    var u = p25jumping() ? trip.L/0.6 : screenSpeed(), ease = p25jumping() ? 14 : 3.5, s0 = trip.L*(p25jumping() ? 0.03 : 1e-3);
     var v = Math.min(u, ease*(trip.s + s0), ease*(trip.L - trip.s));
     var ds = Math.min(v*dt, trip.L - trip.s); trip.s += ds; odoKm += trip.Dreal*ds/trip.L;
     var po = posOnPath(trip, trip.s); ship.pos = po.p;
@@ -11385,12 +11664,12 @@ function frame(now){
     var want = (trip.L - trip.s) < trip.L*0.15 || trip.pts.length === 2 ? (trip.pts.length === 2 ? po.dir : toT) : po.dir;
     if (!dragging){ var cur = fwd(), tw = norm3(want); var wy = Math.atan2(tw[0], -tw[2]), wp = Math.asin(Math.max(-1,Math.min(1,tw[1]))); ship.yaw = angLerp(ship.yaw, wy, Math.min(1, dt*3)); ship.pitch += (wp - ship.pitch)*Math.min(1, dt*3); }
     curSpeed = ds/Math.max(dt,1e-6);
-    if (trip.L - trip.s < Math.max(trip.standoff*0.02, trip.L*1e-9)) arrive();
+    if (trip.L - trip.s < Math.max(trip.standoff*0.02, trip.L*(p25jumping() ? 2e-3 : 1e-9))) arrive();
   } else {
-    var vmax = Math.min(screenSpeed(), Math.max(nr.surf*1.5, 1e-9));
+    var vmax = Math.min(screenSpeed(), Math.max(nr.surf*1.5, speedC() >= 1e11 && MODE !== 'far' ? sysRadius()*(speedC() >= 1e15 ? 3 : 0.5) : 1e-9));
     var nv = insideVol(1.3); if (nv) vmax = Math.min(screenSpeed(), brad(nv.b)*0.18);
     if (MODE === 'far' && !journey){ vmax = p23farV(); if (Math.abs(curSpeed) > vmax) curSpeed = Math.sign(curSpeed)*vmax; }
-    curSpeed += (userThrust*vmax - curSpeed) * Math.min(1, dt*4);
+    curSpeed += (userThrust*vmax - curSpeed) * Math.min(1, dt*10);
     var p15k = (MODE === 'far' && !journey) ? (P15.k = 1) : p15warpK(vmax, nr.surf, dt); var f = fwd(), mv = curSpeed*dt*p15k; /* p15 context warp */
     ship.pos = [ship.pos[0]+f[0]*mv, ship.pos[1]+f[1]*mv, ship.pos[2]+f[2]*mv];
     var p10v = p10vert(); if (p10v){ var sp10 = Math.sin(ship.pitch), cp10 = Math.cos(ship.pitch); var uv = [-sp10*Math.sin(ship.yaw), cp10, sp10*Math.cos(ship.yaw)]; var vm = p10v*vmax*dt*P15.k*0.6; ship.pos = [ship.pos[0]+uv[0]*vm, ship.pos[1]+uv[1]*vm, ship.pos[2]+uv[2]*vm]; odoKm += Math.abs(vm)*kmPerUnitAt(ship.pos); if (trip && false) cancelTrip(); }
@@ -11444,6 +11723,9 @@ function frame(now){
   try { p21tick(); } catch (e21) {}
   try { p22tick(); } catch (e22) {}
   try { p23tick(); } catch (e23) {}
+  try { p24tick(); } catch (e24) {}
+  try { p25tick(); } catch (e25) {}
+  try { p26tick(); } catch (e26) {}
   try { p20tick(); } catch (e20) {}
   requestAnimationFrame(frame);
 }
