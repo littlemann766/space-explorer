@@ -429,6 +429,7 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -14444,7 +14445,7 @@ document.addEventListener('click', function(e){ var tr = e.target && e.target.cl
   var apply = function(){ var v = +inp.value; if (!isFinite(v)) return; var b2 = p43live(b), s2 = p56ensure(b2), h2 = p56hab(b2, s2); spec[4](b2, s2, h2, v); try { p56redo(b2, 'comp'); } catch (er) {} box.remove(); p40after(b2); try { p56refresh(true); } catch (er) {} sbToast(spec[1] + ' set to ' + v + ' ' + spec[2] + ' \u2014 habitability re-checked (est.)'); };
   $('p57hok').onclick = apply; inp.onkeydown = function(ev){ if (ev.key === 'Enter') apply(); }; $('p57hx').onclick = function(){ box.remove(); }; }, true);
 /* ---- 14. build tag so we can tell which build is running ---- */
-var P57_BUILD = 'build Dec13-1316';
+var P57_BUILD = 'build Dec13-1319';
 (function(){ function tag(){ if ($('p57build')) return; var d = document.createElement('div'); d.id = 'p57build'; d.textContent = P57_BUILD; d.style.cssText = 'position:fixed;left:4px;bottom:2px;z-index:2147483646;font-size:10px;color:#9fb2d8;opacity:.75;pointer-events:none;font-family:monospace'; document.body.appendChild(d); } if (document.body) tag(); else document.addEventListener('DOMContentLoaded', tag); setTimeout(tag, 1500); })();
 /* ---- 15. far-away header agrees with the Sun marker: show where the SHIP is, plus the distance to the object's centre ---- */
 (function(){ var fl = fmtLy; fmtLy = function(){ var s = fl.apply(this, arguments); return typeof s === 'string' ? s.replace(/(\d)\.00 (thousand|million|billion|trillion)/, '$1 $2') : s; }; })();
@@ -14841,6 +14842,11 @@ function p64spawnAll(){ if (P64.sp34 || typeof P34_GAL === 'undefined' || typeof
     if (byId[nid]){ byId[nid].p34sp = sp; byId[nid].p64keep = 1; var si = P4.spawned.indexOf(byId[nid]); if (si >= 0) P4.spawned.splice(si, 1); } n++; /* permanent: not part of the recently-spawned cap, so the LG dwarfs are never evicted */ } catch (e) { console.warn('p64 spawn', row[0], e); } });
   P64.list = null; P64.nsp = n; }
 setTimeout(function(){ try { p64spawnAll(); } catch (e) { console.warn('p64spawnAll', e); } }, 6000);
+
+
+/* lazy chunk loader: new features live in chunks/ next to the page (page is at its 24 MB limit) */
+function p64chunk(name){ var s = document.createElement('script'); s.src = 'chunks/' + name + '?v=' + (typeof P57_BUILD !== 'undefined' ? encodeURIComponent(P57_BUILD) : '1'); s.async = true; s.onerror = function(){ console.warn('chunk failed', name); }; document.head.appendChild(s); }
+setTimeout(function(){ p64chunk('p65_time.js'); }, 3000);
 
 
 /* ---------- about / credits ---------- */
