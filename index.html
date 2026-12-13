@@ -6728,7 +6728,7 @@ function fwd(){ var cp = Math.cos(ship.pitch); return [cp*Math.sin(ship.yaw), Ma
 function setHeading(f){ ship.yaw = Math.atan2(f[0], -f[2]); ship.pitch = Math.asin(Math.max(-1, Math.min(1, f[1]))); }
 function nearest(){
   var best = null, bd = 1e30;
-  activeList.forEach(function(b){ var s = dist3(ship.pos, bpos(b)) - (b.vol ? brad(b)*0.02 : brad(b)); if (s < bd){ bd = s; best = b; } });
+  activeList.forEach(function(b){ var s = dist3(ship.pos, bpos(b)) - (b.vol ? brad(b)*2e-4 : brad(b)); if (s < bd){ bd = s; best = b; } });
   return { b:best, surf:Math.max(bd, 1e-12) };
 }
 
@@ -14928,7 +14928,7 @@ function frame(now){
   if (MODE === 'far') p23clamp();
   /* keep the ship outside every body */
   activeList.forEach(function(b){
-    var c = bpos(b), d = dist3(ship.pos, c), mind = (b.vol ? brad(b)*0.02 : brad(b))*1.12;
+    var c = bpos(b), d = dist3(ship.pos, c), mind = (b.vol ? brad(b)*2e-4 : brad(b))*1.12;
     if (d < mind){ var n = norm3([ship.pos[0]-c[0], ship.pos[1]-c[1], ship.pos[2]-c[2]]); ship.pos = [c[0]+n[0]*mind, c[1]+n[1]*mind, c[2]+n[2]*mind]; }
   });
   /* ship size follows how close we are to things so it never looks silly */
