@@ -338,6 +338,9 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -10281,6 +10284,7 @@ function p12mapPoint(v){ /* v in AU, scene axes */ var au = v.length(); if (au <
 function p12tick(){
   var G = P12.grp; if (!G) return;
   var solar = (MODE === 'true' || MODE === 'compressed');
+  if (!solar || !bpos(byId.sun)){ G.visible = false; P12.labs.forEach(function(l){ l.el.style.display = 'none'; }); return; } /* Dec 13: in another star's system the Sun has no position, which threw before hiding (left the Sun's termination shock drawn as a grey-green disc) */
   var sp0 = bpos(byId.sun), sd = dist3(ship.pos, sp0), au = MODE === 'true' ? sd*1e6/AU_KM : Finv(sd)/AU_KM;
   P12.au = au;
   var show = solar && au > 25 && au < 3000;
@@ -13346,9 +13350,21 @@ function p47ins(e){ var i = 0, n = ENTRIES.length, fi = -1; for (i = 0; i < n; i
         image:{ type: lss ? 'generated cloud (not a photo)' : 'marker only', note: lss ? 'A generated cloud of points marks the cluster; the points are not real galaxies. Size est.' : 'Not a picture: a small glow marks where it is, not its real size.' },
         rows:[['Type', typ], ['Distance from the Sun', 'about ' + fmtLy(c[6]) + ' (est.)'], ['Sky position', 'RA ' + fmtN(c[4], 2) + '\u00b0, Dec ' + fmtN(c[5], 2) + '\u00b0']].concat(c[7]), facts:[c[8]],
         unc:'Distances to pulsars and magnetars are uncertain by 10-50%; quasar distances are light-travel times from redshift (standard cosmology).', src:[kind === 'qso' ? 'p47_qso' : lss ? 'p47_lss' : 'p47_psr'] };
-      var id = spawnFar(d), b = byId[id]; if (b && lss && b.vol3d) b.vol3d.note = 'Generated cloud, not a photo: the points are not real galaxies. Size from published estimates (est.).'; rebuildActive(); goTo(id); } }); });
+      var id = spawnFar(d), b = byId[id]; if (b && lss) try { p47cloud(b); } catch (e) {} if (b && lss && b.vol3d) b.vol3d.note = 'Generated cloud, not a photo: the points are not real galaxies. Size from published estimates (est.).'; rebuildActive(); goTo(id); } }); });
   var cs = $('p4cat'); if (cs) P4_CATS.forEach(function(c, i){ var n = ENTRIES.filter(function(e){ return e.cat === c[0]; }).length; if (cs.options[i+1]) cs.options[i+1].textContent = c[1] + ' (' + fmtInt(n) + ')'; });
 } catch (e) { console.warn('p47', e); } })();
+
+/* galaxy clusters: a visible swarm of small galaxy glows (generated, not real galaxies), packed toward the middle */
+function p47cloud(b){ if (!b.mesh || b.p47c) return; b.p47c = true; b.mesh.children.slice().forEach(function(c){ if (c.isPoints) c.visible = false; });
+  var N = IS_PHONE ? 260 : 420, pos = new Float32Array(N*3), col = new Float32Array(N*3), s = 7;
+  function rnd(){ s = (s*16807) % 2147483647; return s/2147483647; }
+  var R0 = b.rad.far && b.group ? 1/Math.max(1e-9, b.group.scale.x/b.rad.far) : 1;
+  for (var i = 0; i < N; i++){ var u = rnd(), r = 0.25*Math.pow(u, 0.75), th = rnd()*6.2832, ph = Math.acos(2*rnd() - 1), w = rnd();
+    pos[i*3] = r*Math.sin(ph)*Math.cos(th); pos[i*3+1] = r*Math.sin(ph)*Math.sin(th)*0.8; pos[i*3+2] = r*Math.cos(ph);
+    var c = w < 0.65 ? [1, 0.86, 0.66] : w < 0.9 ? [0.8, 0.85, 1] : [1, 0.95, 0.9], k = 0.6 + 0.4*rnd(); col[i*3] = c[0]*k; col[i*3+1] = c[1]*k; col[i*3+2] = c[2]*k; }
+  var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  var p = new THREE.Points(g, new THREE.PointsMaterial({ map:p31dot(), size:IS_PHONE ? 7 : 6, sizeAttenuation:false, vertexColors:true, transparent:true, opacity:0.9, depthWrite:false, blending:THREE.AdditiveBlending }));
+  p.frustumCulled = false; p.scale.setScalar(4); b.mesh.add(p); }
 
 /* p48: FORECASTS, real scientifically predicted future events only (Explore). Each has a source and a confidence. Updated by the monthly science check. */
 SOURCES.p48_fc = { t:'Future events: NASA CNEOS (Apophis), NASA Eclipse Web Site (Espenak), JPL Horizons (Halley), Bailer-Jones et al. 2018 (Gliese 710), Schroder & Smith 2008 (Sun as a red giant), van der Marel et al. 2012/2019 and Sawala et al. 2025 (Milky Way-Andromeda), retrieved Dec 13, 2026', u:'https://cneos.jpl.nasa.gov/' };
