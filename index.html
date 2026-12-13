@@ -413,6 +413,7 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -14428,7 +14429,7 @@ document.addEventListener('click', function(e){ var tr = e.target && e.target.cl
   var apply = function(){ var v = +inp.value; if (!isFinite(v)) return; var b2 = p43live(b), s2 = p56ensure(b2), h2 = p56hab(b2, s2); spec[4](b2, s2, h2, v); try { p56redo(b2, 'comp'); } catch (er) {} box.remove(); p40after(b2); try { p56refresh(true); } catch (er) {} sbToast(spec[1] + ' set to ' + v + ' ' + spec[2] + ' \u2014 habitability re-checked (est.)'); };
   $('p57hok').onclick = apply; inp.onkeydown = function(ev){ if (ev.key === 'Enter') apply(); }; $('p57hx').onclick = function(){ box.remove(); }; }, true);
 /* ---- 14. build tag so we can tell which build is running ---- */
-var P57_BUILD = 'build Dec13-1234';
+var P57_BUILD = 'build Dec13-1238';
 (function(){ function tag(){ if ($('p57build')) return; var d = document.createElement('div'); d.id = 'p57build'; d.textContent = P57_BUILD; d.style.cssText = 'position:fixed;left:4px;bottom:2px;z-index:2147483646;font-size:10px;color:#9fb2d8;opacity:.75;pointer-events:none;font-family:monospace'; document.body.appendChild(d); } if (document.body) tag(); else document.addEventListener('DOMContentLoaded', tag); setTimeout(tag, 1500); })();
 /* ---- 15. far-away header agrees with the Sun marker: show where the SHIP is, plus the distance to the object's centre ---- */
 (function(){ var fl = fmtLy; fmtLy = function(){ var s = fl.apply(this, arguments); return typeof s === 'string' ? s.replace(/(\d)\.00 (thousand|million|billion|trillion)/, '$1 $2') : s; }; })();
@@ -14633,6 +14634,22 @@ setInterval(function(){ try { p59ui(); } catch (e) {} }, 600);
     r.root.traverse(function(m){ var ms = m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : []; ms.forEach(function(mt){ if (mt.p59) return; mt.p59 = 1; if (mt.opacity != null && mt.transparent) mt.opacity = Math.min(1, mt.opacity*2.6 + 0.08); if (m.isPoints && mt.size) mt.size *= 1.7; if (m.isPoints && mt.isShaderMaterial && mt.fragmentShader && mt.fragmentShader.indexOf('p59b') < 0){ var fs = mt.fragmentShader, li = fs.lastIndexOf('}'); mt.fragmentShader = fs.slice(0, li) + ' gl_FragColor.rgb *= 3.5; /*p59b*/ }' + fs.slice(li + 1); mt.needsUpdate = true; if (mt.userData && mt.userData.base) mt.userData.base *= 2.2; } if (m.isPoints && !mt.isShaderMaterial){ mt.blending = THREE.AdditiveBlending; mt.depthWrite = false; mt.needsUpdate = true; var ca = m.geometry && m.geometry.getAttribute && m.geometry.getAttribute('color'); if (ca && !ca.p59){ ca.p59 = 1; for (var q = 0; q < ca.count; q++){ var rr = ca.getX(q), gg = ca.getY(q), bb = ca.getZ(q), mx = Math.max(rr, gg, bb, 1e-3), k = mx < 0.75 ? 0.75/mx : 1; ca.setXYZ(q, Math.min(1, rr*k), Math.min(1, gg*k), Math.min(1, bb*k)); } ca.needsUpdate = true; } } if (mt.color && mt.color.getHSL){ var h = {}; mt.color.getHSL(h); if (h.l < 0.55) mt.color.setHSL(h.h, h.s, Math.min(0.75, h.l*1.6 + 0.12)); } }); });
     var N = 128, pts = []; for (var i = 0; i <= N; i++){ var a = i/N*Math.PI*2; pts.push(new THREE.Vector3(Math.cos(a), Math.sin(a), 0)); }
     var ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color:0x9fc4ff, transparent:true, opacity:0.35, depthWrite:false })); ln.name = 'p59outline'; r.root.add(ln); } } catch (e) {} return r; }; })();
+
+
+/* p61: Beth's real texture pack, lazy-loaded from assets/beth/ next to the page; built-in maps stay as the offline fallback */
+var P61 = { base:'assets/beth/textures/', map:{ earth:IS_PHONE ? 'earth_day_2k.jpg' : 'earth_day_4k.jpg', earth_night:'earth_night_2k.jpg', mercury:'mercury_2k.jpg', map_mercury:'mercury_2k.jpg', mars:'mars_2k.jpg', jupiter:'jupiter_2k.jpg', saturn:'saturn_2k.jpg', uranus:'uranus_2k.jpg', neptune:'neptune_2k.jpg', pluto:'pluto_2k.jpg', map_pluto:'pluto_2k.jpg', moon:'moon_2k.jpg',
+  moon_callisto:'callisto_2k.jpg', moon_ceres:'ceres_1k.jpg', moon_charon:'charon_2k.jpg', moon_dione:'dione_2k.jpg', moon_enceladus:'enceladus_2k.jpg', moon_europa:'europa_2k.jpg', moon_ganymede:'ganymede_2k.jpg', moon_iapetus:'iapetus_2k.jpg', moon_io:'io_2k.jpg', moon_mimas:'mimas_2k.jpg', moon_rhea:'rhea_2k.jpg', moon_tethys:'tethys_2k.jpg', moon_triton:'triton_2k.jpg' }, ok:0, fail:0 };
+function p61swap(key, url){ var old = window.TEXTURES && window.TEXTURES[key]; window.TEXTURES[key] = url; var img = new Image(); img.onload = function(){ var done = 0;
+    [typeof scene !== 'undefined' ? scene : null, typeof SB !== 'undefined' ? SB.scene : null, typeof C8S !== 'undefined' ? C8S : null].forEach(function(sc){ if (!sc || !sc.traverse) return; sc.traverse(function(o){ var ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; ms.forEach(function(m){ ['map', 'emissiveMap'].forEach(function(k){ var t = m[k]; if (t && t.image && t.image.src === old){ t.image = img; t.needsUpdate = true; done++; } }); }); }); }); };
+  img.src = url; }
+function p61load(){ if (P61.started) return; P61.started = 1; if (location.protocol !== 'http:' && location.protocol !== 'https:' && !/space-explorer/.test(location.pathname)) return;
+  Object.keys(P61.map).forEach(function(key){ var url = P61.base + P61.map[key], probe = new Image();
+    probe.onload = function(){ P61.ok++; var u = url;
+      if (key === 'neptune'){ try { var c = document.createElement('canvas'); c.width = probe.naturalWidth; c.height = probe.naturalHeight; var g = c.getContext('2d'); g.drawImage(probe, 0, 0); g.globalCompositeOperation = 'screen'; g.fillStyle = 'rgba(150,185,230,0.30)'; g.fillRect(0, 0, c.width, c.height); u = c.toDataURL('image/jpeg', 0.88); } catch (e) {} } /* Voyager-era maps are over-saturated; true Neptune is paler (Irwin et al. 2024) */
+      p61swap(key, u); };
+    probe.onerror = function(){ P61.fail++; }; probe.src = url; }); }
+setTimeout(p61load, 2500);
+if (typeof SOURCES !== 'undefined') SOURCES.p61_beth = { t:'Planet and moon maps: USGS Astrogeology, NASA Earth Observatory, NASA/JPL (Jupiter PIA07782); Saturn, Uranus and Neptune maps: Solar System Scope, CC BY 4.0 (solarsystemscope.com). Unimaged areas filled with flat grey (not real detail). Neptune lightened toward its true pale colour (est.).' };
 
 
 /* ---------- about / credits ---------- */
