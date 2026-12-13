@@ -409,6 +409,10 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -14424,7 +14428,7 @@ document.addEventListener('click', function(e){ var tr = e.target && e.target.cl
   var apply = function(){ var v = +inp.value; if (!isFinite(v)) return; var b2 = p43live(b), s2 = p56ensure(b2), h2 = p56hab(b2, s2); spec[4](b2, s2, h2, v); try { p56redo(b2, 'comp'); } catch (er) {} box.remove(); p40after(b2); try { p56refresh(true); } catch (er) {} sbToast(spec[1] + ' set to ' + v + ' ' + spec[2] + ' \u2014 habitability re-checked (est.)'); };
   $('p57hok').onclick = apply; inp.onkeydown = function(ev){ if (ev.key === 'Enter') apply(); }; $('p57hx').onclick = function(){ box.remove(); }; }, true);
 /* ---- 14. build tag so we can tell which build is running ---- */
-var P57_BUILD = 'build Dec13-1225';
+var P57_BUILD = 'build Dec13-1234';
 (function(){ function tag(){ if ($('p57build')) return; var d = document.createElement('div'); d.id = 'p57build'; d.textContent = P57_BUILD; d.style.cssText = 'position:fixed;left:4px;bottom:2px;z-index:2147483646;font-size:10px;color:#9fb2d8;opacity:.75;pointer-events:none;font-family:monospace'; document.body.appendChild(d); } if (document.body) tag(); else document.addEventListener('DOMContentLoaded', tag); setTimeout(tag, 1500); })();
 /* ---- 15. far-away header agrees with the Sun marker: show where the SHIP is, plus the distance to the object's centre ---- */
 (function(){ var fl = fmtLy; fmtLy = function(){ var s = fl.apply(this, arguments); return typeof s === 'string' ? s.replace(/(\d)\.00 (thousand|million|billion|trillion)/, '$1 $2') : s; }; })();
@@ -14606,6 +14610,30 @@ function p58box(b){ var k = p58key(b), s = k && P58SND[k], d = document.createEl
     bt.onclick = function(){ if (P58.k === k && P58.a && !P58.a.paused){ p58stop(); bt.textContent = '\ud83d\udd0a Listen'; return; } p58stop(); var a = new Audio(s.d); P58.a = a; P58.k = k; a.onended = function(){ var x = document.getElementById('p58play'); if (x) x.textContent = '\ud83d\udd0a Listen'; P58.k = null; }; a.play().catch(function(){}); bt.textContent = '\u23f9 Stop'; }; }, 0);
   return d; }
 (function(){ var si = sbvInfo; sbvInfo = function(b){ var r = si.apply(this, arguments); try { var p = document.getElementById('sbPanel'); if (p && b && !b.debris){ var o = document.getElementById('p58box'); if (o) o.remove(); var bx = p58box(b), h = p.querySelector('h3, b'); if (h && h.parentNode === p) p.insertBefore(bx, h.nextSibling); else p.insertBefore(bx, p.firstChild ? p.firstChild.nextSibling : null); } } catch (e) {} return r; }; })();
+
+/* p59: size compare round 2 - collapse near-identical sizes, size-proportional gaps so full zoom-out shows everything, category jump to first item, search, brighter nebulae/clusters/galaxies with true-diameter outline */
+var P59 = { tol:1.10 };
+function p59group(){ var L = C8.items; if (!L || !L.length || P59.done === L) return; P59.done = L; var lead = null;
+  L.forEach(function(o){ o.c8hide = false; o.c8sim = 0; o.c8lead = null; });
+  for (var i = 0; i < L.length; i++){ var o = L[i]; if (lead && o.dia < lead.dia*P59.tol && o.grp === lead.grp){ o.c8hide = true; o.c8lead = lead; lead.c8sim++; if (lead.grp === 'exo' && o.grp !== 'exo'){ } } else lead = o; } }
+(function(){ var cl = c8list; c8list = function(){ if (C8.mode === 'cmp') return cl.apply(this, arguments); p59group(); return C8.items.filter(function(o){ return !o.c8hide; }); }; })();
+c8layout = function(W){ var L = c8list(), S = c8S(), gap = c8gap(W), x = 0, arr = [];
+  L.forEach(function(o){ var d = o.dia*S, g = Math.min(gap, Math.max(1.5, d*0.9)); arr.push({ o:o, c:x + d/2, d:d }); x += d + g; });
+  var f = Math.max(0, Math.min(arr.length - 1, C8.focus)), off = W/2 - (arr[f] ? arr[f].c : 0) + C8.pan; arr.forEach(function(a){ a.x = a.c + off; }); return arr; };
+(function(){ var lt = c8labelText; c8labelText = function(o){ var t = lt.apply(this, arguments); return o.c8sim ? t + ' (+' + o.c8sim + ' similar)' : t; }; })();
+c8jump = function(g){ c8showAllQuiet(); var L = c8list(); for (var i = 0; i < L.length; i++) if (L[i].grp === g){ c8fitItem(i, 0.45); return; } };
+function p59find(q){ q = String(q || '').toLowerCase().trim(); if (!q) return; c8showAllQuiet(); var L = c8list(), it = null;
+  C8.items.forEach(function(o){ if (!it && (o.name || '').toLowerCase().indexOf(q) >= 0) it = o; }); if (!it){ toast('Nothing called "' + q + '" in the size list'); return; }
+  var t = it.c8hide ? it.c8lead : it, k = L.indexOf(t); if (k >= 0){ c8fitItem(k, 0.45); if (it !== t) toast(it.name + ' is grouped with ' + t.name + ' (within 10% of the same size)'); } }
+function p59ui(){ if (!C8.on || $('p59q')) return; var z = $('szZoom'); if (!z || !z.parentNode) return; var w = document.createElement('span'); w.style.cssText = 'display:inline-flex;gap:4px;margin-left:8px;align-items:center';
+  w.innerHTML = '<input id="p59q" type="search" placeholder="Search sizes\u2026" style="width:130px">'; z.parentNode.insertBefore(w, z.nextSibling);
+  $('p59q').addEventListener('keydown', function(e){ if (e.key === 'Enter') p59find(this.value); }); $('p59q').addEventListener('change', function(){ p59find(this.value); }); }
+setInterval(function(){ try { p59ui(); } catch (e) {} }, 600);
+(function(){ var cb = c8build; c8build = function(o){ var r = cb.apply(this, arguments); try { if (r && r.root && /^(neb|clu|gal)$/.test(o.grp) && !r.p59){ r.p59 = 1;
+    r.root.traverse(function(m){ var ms = m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : []; ms.forEach(function(mt){ if (mt.p59) return; mt.p59 = 1; if (mt.opacity != null && mt.transparent) mt.opacity = Math.min(1, mt.opacity*2.6 + 0.08); if (m.isPoints && mt.size) mt.size *= 1.7; if (m.isPoints && mt.isShaderMaterial && mt.fragmentShader && mt.fragmentShader.indexOf('p59b') < 0){ var fs = mt.fragmentShader, li = fs.lastIndexOf('}'); mt.fragmentShader = fs.slice(0, li) + ' gl_FragColor.rgb *= 3.5; /*p59b*/ }' + fs.slice(li + 1); mt.needsUpdate = true; if (mt.userData && mt.userData.base) mt.userData.base *= 2.2; } if (m.isPoints && !mt.isShaderMaterial){ mt.blending = THREE.AdditiveBlending; mt.depthWrite = false; mt.needsUpdate = true; var ca = m.geometry && m.geometry.getAttribute && m.geometry.getAttribute('color'); if (ca && !ca.p59){ ca.p59 = 1; for (var q = 0; q < ca.count; q++){ var rr = ca.getX(q), gg = ca.getY(q), bb = ca.getZ(q), mx = Math.max(rr, gg, bb, 1e-3), k = mx < 0.75 ? 0.75/mx : 1; ca.setXYZ(q, Math.min(1, rr*k), Math.min(1, gg*k), Math.min(1, bb*k)); } ca.needsUpdate = true; } } if (mt.color && mt.color.getHSL){ var h = {}; mt.color.getHSL(h); if (h.l < 0.55) mt.color.setHSL(h.h, h.s, Math.min(0.75, h.l*1.6 + 0.12)); } }); });
+    var N = 128, pts = []; for (var i = 0; i <= N; i++){ var a = i/N*Math.PI*2; pts.push(new THREE.Vector3(Math.cos(a), Math.sin(a), 0)); }
+    var ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color:0x9fc4ff, transparent:true, opacity:0.35, depthWrite:false })); ln.name = 'p59outline'; r.root.add(ln); } } catch (e) {} return r; }; })();
+
 
 /* ---------- about / credits ---------- */
 (function(){
