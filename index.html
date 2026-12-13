@@ -258,6 +258,8 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -11584,7 +11586,7 @@ function p26tick(){
   if (!P26.built){ try { p26build(); } catch (e) { console.warn(e); P26.built = true; } }
   var far = MODE === 'far', on = p26on(), ly = P21.shipLy || 0, near = null;
   var btn = $('p26btn'); if (btn) btn.style.display = far ? '' : 'none';
-  (P21.sys || []).forEach(function(S){ var nr = far && S.g && S.g.visible; if (nr){ near = S; if (!P26.seen[S.host]){ P26.seen[S.host] = 1; if (!P26.userSet) p26setOn(true); on = p26on(); } } if (S.g) try { p26featTick(S, !!(nr && on)); } catch (e) {} });
+  (P21.sys || []).forEach(function(S){ var nr = far && S.g && S.g.visible && p21near(S); if (nr){ near = S; if (!P26.seen[S.host]){ P26.seen[S.host] = 1; if (!P26.userSet) p26setOn(true); on = p26on(); } } if (S.g) try { p26featTick(S, !!(nr && on)); } catch (e) {} });
   if (P26.local){ P26.local.visible = far && on && ly < 3000 && !near; if (P26.local.visible) P26.local.position.set(-ship.pos[0], -ship.pos[1], -ship.pos[2]); }
   if (P26.orbits){ P26.orbits.visible = far && on && ly >= 3000; if (P26.orbits.visible) P26.orbits.position.set(-ship.pos[0], -ship.pos[1], -ship.pos[2]); }
   var txt = '';
@@ -12018,6 +12020,63 @@ p7fill = function(){ p29fill0(); if (!P7.q && P29.p7az){ var el = $('p7lc'); if 
   var rs = $('p4res'); if (!rs) return;
   rs.addEventListener('click', function(ev){ if (ev.target.closest && ev.target.closest('.p4r') && document.body.classList.contains('menuOpen')) setTimeout(function(){ p7menu(false); }, 0); });
 })();
+/* tidy the search list: no "{{br}}" junk, and no second copy of M31/M51/etc. that opens the same object */
+(function(){
+  ENTRIES.forEach(function(e){ if (e.name.indexOf('{{') >= 0){ e.name = e.name.replace(/\{\{br\}\}/g, ' ').replace(/\s+/g, ' '); e.lc = (e.name + ' ' + e.sub).toLowerCase(); } });
+  var have = {}; ENTRIES.forEach(function(e){ var m = /\(M(\d+)\)/.exec(e.name); if (m) have[m[1]] = 1; });
+  ENTRIES = ENTRIES.filter(function(e){ var m = /^M(\d+)\b/.exec(e.name); return !(m && have[m[1]] && typeof M_KNOWN !== 'undefined' && M_KNOWN[+m[1]]); });
+  P29.n = -1; p29sortEntries();
+})();
+
+
+/* Phase 30 (Dec 13): clean view - local-only things stay local, labels never pile up, no giant discs/beams far away */
+var P30 = { fc:0 };
+/* black-hole close-up only when really close (it looked like a giant beam from far off) */
+p21bhTick = function(){
+  var t = (performance.now() - P21.t0)/1000;
+  P21.bh.forEach(function(B){
+    var b = B.b; if (!byId[b.id]){ B.m.visible = false; return; }
+    var q = bpos(b), d = q ? dist3(q, ship.pos) : 1e9, R = brad(b)*B.frac, on = p21far() && d < R*5;
+    B.m.visible = on; if (!on) return;
+    B.m.position.set(q[0]-ship.pos[0], q[1]-ship.pos[1], q[2]-ship.pos[2]); B.m.quaternion.copy(camera.quaternion); B.m.scale.setScalar(R); B.m.material.uniforms.uT.value = t;
+  });
+};
+function p30shipLy(){ var u = Math.sqrt(ship.pos[0]*ship.pos[0]+ship.pos[1]*ship.pos[1]+ship.pos[2]*ship.pos[2]); return MODE === 'far' ? fFarInv(u) : 0; }
+/* galaxy-wide captions (Fermi bubbles, "Milky Way") only once you are far enough out to see the galaxy */
+function p30fixLabels(){
+  if (P30.lab || !P21.labels || !P21.labels.length) return; P30.lab = true;
+  P21.labels.forEach(function(L){ var tx = L.el.textContent || '', s0 = L.show;
+    if (/^Fermi bubbles/.test(tx) || /^Milky Way/.test(tx)) L.show = function(){ return s0() && p30shipLy() > 3000; };
+    if (/^Galactic motion|Alpha Centauri system moves/.test(tx)) L.show = function(){ return s0() && p30shipLy() < 200; }; });
+}
+/* keep stars as points from far away: cap how big a star ball can look (Sun was a huge disc at 0.01 ly) */
+function p30capStars(){
+  if (MODE !== 'far') return;
+  for (var i = 0; i < bodies.length; i++){ var b = bodies[i]; if (b.realm !== 'far' || b.kind !== 'star' || !b.group) continue;
+    var q = bpos(b); if (!q) continue; var d = dist3(q, ship.pos), R = brad(b) || 1, s = Math.max(0.02, Math.min(1, 0.006*d/R)); b.group.scale.setScalar(s); }
+}
+/* labels: hide any label that would sit on top of a more important one */
+function p30declutter(){
+  var els = [], sel = typeof selectedId !== 'undefined' ? selectedId : null;
+  function add(list, pri){ for (var i = 0; i < list.length; i++){ var e = list[i]; e.style.visibility = ''; if (e.style.display === 'none' || !e.offsetParent) continue; els.push({ e:e, pri:pri + (e.classList.contains('sel') || e.classList.contains('cur') ? -10 : 0) + i*1e-4 }); } }
+  if (P21.layer) add(P21.layer.querySelectorAll('.p21cap'), 2);
+  var le = $('labels'); if (le) add(le.children, 1);
+  var t = (journey && journey.target) || (trip && trip.target) || (sel && byId[sel]);
+  if (t && t.label) els.forEach(function(o){ if (o.e === t.label) o.pri = -100; });
+  els.sort(function(a, b){ return a.pri - b.pri; });
+  var kept = [];
+  els.forEach(function(o){ var r = o.e.getBoundingClientRect(); if (r.width === 0) return;
+    for (var k = 0; k < kept.length; k++){ var q = kept[k]; if (r.left < q.right + 4 && r.right > q.left - 4 && r.top < q.bottom + 2 && r.bottom > q.top - 2){ o.e.style.visibility = 'hidden'; return; } }
+    kept.push(r); });
+}
+function p30tick(){
+  P30.fc++;
+  try { p30fixLabels(); } catch (e) {}
+  try { p30capStars(); } catch (e) {}
+  if (P30.fc % 4 === 0){ try { p30declutter(); } catch (e) {} }
+}
+var p20tick_p30 = p20tick;
+p20tick = function(){ p20tick_p30(); p30tick(); };
 
 /* ---------- about / credits ---------- */
 (function(){
@@ -12072,7 +12131,7 @@ function frame(now){
   ship.yaw += turn*dt*1.4; ship.pitch = Math.max(-1.5, Math.min(1.5, ship.pitch + lift*dt*1.0));
   if (trip){
     p15tripFollow();
-    var u = p25jumping() ? trip.L/0.6 : screenSpeed(), ease = p25jumping() ? 14 : 3.5, s0 = trip.L*(p25jumping() ? 0.03 : 1e-3);
+    var u = p25jumping() ? trip.L/0.6 : (trip.target.pseudo ? Math.max(screenSpeed(), trip.L/3) : MODE === 'far' ? Math.max(screenSpeed(), trip.L/5) : screenSpeed()), ease = p25jumping() ? 14 : (trip.target.pseudo ? 6 : 3.5), s0 = trip.L*(p25jumping() ? 0.03 : 1e-3);
     var v = Math.min(u, ease*(trip.s + s0), ease*(trip.L - trip.s));
     if (!trip.aligned){ trip.t0 = trip.t0 || performance.now(); var tg0 = bpos(trip.target), aim0 = trip.target.pseudo ? posOnPath(trip, Math.min(trip.L, trip.L*0.05)).dir : norm3([tg0[0]-ship.pos[0], tg0[1]-ship.pos[1], tg0[2]-ship.pos[2]]), f0 = fwd(), dot0 = f0[0]*aim0[0] + f0[1]*aim0[1] + f0[2]*aim0[2]; if (dot0 > 0.985 || performance.now() - trip.t0 > (p25jumping() ? 700 : 1400)) trip.aligned = true; else v = 0; }
     var ds = Math.min(v*dt, trip.L - trip.s); trip.s += ds; odoKm += trip.Dreal*ds/trip.L;
@@ -12081,7 +12140,7 @@ function frame(now){
     var want = trip.target.pseudo ? po.dir : toT; /* real targets: always look at it so you watch it grow */
     if (!dragging){ var cur = fwd(), tw = norm3(want); var wy = Math.atan2(tw[0], -tw[2]), wp = Math.asin(Math.max(-1,Math.min(1,tw[1]))); ship.yaw = angLerp(ship.yaw, wy, Math.min(1, dt*(trip.aligned ? 3 : 4.5))); ship.pitch += (wp - ship.pitch)*Math.min(1, dt*(trip.aligned ? 3 : 4.5)); }
     curSpeed = ds/Math.max(dt,1e-6);
-    if (trip.L - trip.s < Math.max(trip.standoff*0.02, trip.L*(p25jumping() ? 2e-3 : 1e-9))) arrive();
+    if (trip.L - trip.s < Math.max(trip.standoff*0.02, trip.L*(p25jumping() ? 2e-3 : trip.target.pseudo ? 3e-4 : 1e-9))) arrive();
   } else {
     var vmax = Math.min(screenSpeed(), Math.max(nr.surf*1.5, speedC() >= 1e11 && MODE !== 'far' ? sysRadius()*(speedC() >= 1e15 ? 3 : 0.5) : 1e-9));
     var nv = insideVol(1.3); if (nv) vmax = Math.min(screenSpeed(), brad(nv.b)*0.18);
