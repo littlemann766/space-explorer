@@ -1,0 +1,70 @@
+{
+ "licence_of_this_pack": "MIT / own work (Beth, 2026). Procedural only, no images or third-party data tables copied.",
+ "data": [
+  {
+   "what": "Planet and host parameters (via the game's CAT6)",
+   "source": "NASA Exoplanet Archive pscomppars",
+   "licence": "Public; NASA Exoplanet Archive asks for acknowledgement (commercial OK)",
+   "url": "https://exoplanetarchive.ipac.caltech.edu/"
+  },
+  {
+   "what": "Solar System radii, masses, rotation, obliquity, albedo",
+   "source": "NASA Planetary Fact Sheets (D. Williams, NSSDCA)",
+   "licence": "Public domain (US Government)"
+  },
+  {
+   "what": "Saturn/Uranus/Neptune/Jupiter ring radii and optical depths",
+   "source": "NASA ring fact sheets; Cuzzi 2009; French 1991; Smith 1989; Ockert-Bell 1999 (facts, not tables copied)",
+   "licence": "Facts (not copyrightable) / public domain"
+  }
+ ],
+ "papers": [
+  "Sudarsky, Burrows & Hubeny 2000, ApJ 538, 885",
+  "Sudarsky, Burrows & Hubeny 2003, ApJ 588, 1121",
+  "Fulton et al. 2017, AJ 154, 109",
+  "Zeng et al. 2019, PNAS 116, 9723",
+  "Luque & Pallé 2022, Science 377, 1211",
+  "Chen & Kipping 2017, ApJ 834, 17",
+  "Zahnle & Catling 2017, ApJ 843, 122",
+  "Cowan & Agol 2011, ApJ 729, 54",
+  "Showman & Guillot 2002, A&A 385, 166",
+  "Knutson et al. 2007, Nature 447, 183",
+  "Evans et al. 2013, ApJL 772, L16",
+  "Demory et al. 2016, Nature 532, 207",
+  "Hu et al. 2024, Nature 630, 609",
+  "Greene et al. 2023, Nature 618, 39",
+  "Zieba et al. 2023, Nature 620, 746",
+  "Kreidberg et al. 2019, Nature 573, 87",
+  "Kreidberg et al. 2014, Nature 505, 69",
+  "Kempton et al. 2023, Nature 620, 67",
+  "JWST Transiting Exoplanet Community ERS Team 2023, Nature 614, 649",
+  "Tsai et al. 2023, Nature 617, 483",
+  "Madhusudhan et al. 2023, ApJL 956, L13",
+  "Dyrek et al. 2024, Nature 625, 51",
+  "Evans et al. 2017, Nature 548, 58",
+  "Lustig-Yaeger et al. 2023, Nature Astronomy 7, 1317",
+  "Hoyer et al. 2023, A&A 675, A81",
+  "Demory et al. 2013, ApJL 776, L25",
+  "Gaudi et al. 2017, Nature 546, 514",
+  "Hoeijmakers et al. 2018, Nature 560, 453",
+  "Bell et al. 2017, ApJL 847, L2",
+  "Kipping & Spiegel 2011, MNRAS 417, L88",
+  "Grant et al. 2023, ApJL 956, L32",
+  "Bell et al. 2023, Nature 623, 709",
+  "Coulombe et al. 2023, Nature 620, 292",
+  "Ehrenreich et al. 2020, Nature 580, 597",
+  "Fraine et al. 2014, Nature 513, 526",
+  "Libby-Roberts et al. 2020, AJ 159, 57",
+  "Masuda 2014, ApJ 783, 53",
+  "Snellen et al. 2014, Nature 509, 63",
+  "Charbonneau et al. 2002, ApJ 568, 377",
+  "Irwin et al. 2024, MNRAS 527, 11521",
+  "Pierrehumbert 2011, ApJL 726, L8",
+  "Kenworthy & Mamajek 2015, ApJ 800, 126",
+  "Morley et al. 2015, ApJ 815, 110",
+  "Arcangeli et al. 2018, ApJL 855, L30",
+  "Parmentier et al. 2018, A&A 617, A110",
+  "Wyman, Sloan & Shirley 2013, JCGT 2(2)"
+ ],
+ "note": "Citations were written from memory and need a DOI check before any public credits page; the ones in STYLE.md marked † are least certain. Others in the MEASURED table (Benneke 2024, Holmberg & Madhusudhan 2024, Welbanks 2024, Sing 2024, Mikal-Evans 2023, Mansfield 2021, Bell 2024, Beatty 2024, Mukherjee 2025, Xue 2024, Zieba 2022, Coulombe 2025, Schmidt 2025, Evans-Soma 2025, GRAVITY 2019) are also from memory."
+}
