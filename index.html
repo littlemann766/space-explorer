@@ -426,6 +426,9 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -14441,7 +14444,7 @@ document.addEventListener('click', function(e){ var tr = e.target && e.target.cl
   var apply = function(){ var v = +inp.value; if (!isFinite(v)) return; var b2 = p43live(b), s2 = p56ensure(b2), h2 = p56hab(b2, s2); spec[4](b2, s2, h2, v); try { p56redo(b2, 'comp'); } catch (er) {} box.remove(); p40after(b2); try { p56refresh(true); } catch (er) {} sbToast(spec[1] + ' set to ' + v + ' ' + spec[2] + ' \u2014 habitability re-checked (est.)'); };
   $('p57hok').onclick = apply; inp.onkeydown = function(ev){ if (ev.key === 'Enter') apply(); }; $('p57hx').onclick = function(){ box.remove(); }; }, true);
 /* ---- 14. build tag so we can tell which build is running ---- */
-var P57_BUILD = 'build Dec13-1306';
+var P57_BUILD = 'build Dec13-1316';
 (function(){ function tag(){ if ($('p57build')) return; var d = document.createElement('div'); d.id = 'p57build'; d.textContent = P57_BUILD; d.style.cssText = 'position:fixed;left:4px;bottom:2px;z-index:2147483646;font-size:10px;color:#9fb2d8;opacity:.75;pointer-events:none;font-family:monospace'; document.body.appendChild(d); } if (document.body) tag(); else document.addEventListener('DOMContentLoaded', tag); setTimeout(tag, 1500); })();
 /* ---- 15. far-away header agrees with the Sun marker: show where the SHIP is, plus the distance to the object's centre ---- */
 (function(){ var fl = fmtLy; fmtLy = function(){ var s = fl.apply(this, arguments); return typeof s === 'string' ? s.replace(/(\d)\.00 (thousand|million|billion|trillion)/, '$1 $2') : s; }; })();
@@ -14755,27 +14758,28 @@ var P64 = { cur:null, grp:null, pts:null, data:null, labels:[], card:null };
 function p64hms(h, m, s){ return (h + m/60 + s/3600)*15; }
 function p64dms(d, m, s){ var g = d < 0 || (d === 0 && 1/d < 0) ? -1 : 1; return g*(Math.abs(d) + m/60 + s/3600); }
 /* known objects: [name, what, raDeg, decDeg]; centre and angular radius (arcmin) per galaxy */
+/* known objects: [name, what, raDeg, decDeg, verified]. Verified positions: SIMBAD via CDS Sesame (queried Dec 13 2026). Centre and angular radius (arcmin) per galaxy */
 var P64K = {
-  m101:{ re:/^m101|pinwheel/i, c:[p64hms(14,3,12.5), p64dms(54,20,56)], r:14.4, k:[
-    ['SN 2011fe', 'Type Ia supernova seen in 2011, one of the nearest of its kind', p64hms(14,3,5.7), p64dms(54,16,25)],
-    ['SN 2023ixf', 'Type II supernova (a massive star exploding), found May 2023', p64hms(14,3,38.6), p64dms(54,18,42)],
-    ['NGC 5461', 'giant star-forming (HII) region', p64hms(14,3,41.3), p64dms(54,19,5)],
-    ['NGC 5462', 'giant star-forming (HII) region', p64hms(14,3,53.1), p64dms(54,22,6)],
-    ['NGC 5471', 'giant star-forming (HII) region in the outer disk', p64hms(14,4,29.0), p64dms(54,23,49)] ] },
-  m33:{ re:/^m33|triangulum/i, c:[p64hms(1,33,50.9), p64dms(30,39,37)], r:35, k:[
-    ['NGC 604', 'one of the biggest star-forming regions in the Local Group, about 1,500 ly across', p64hms(1,34,32.9), p64dms(30,47,4)],
-    ['Romano\u2019s Star (GR 290)', 'luminous blue variable star, a rare unstable giant', p64hms(1,35,9.7), p64dms(30,41,57)],
-    ['Var C', 'luminous blue variable star (Hubble & Sandage 1953)', p64hms(1,33,35.2), p64dms(30,38,23)] ] },
-  m31:{ re:/^m31|andromeda gal/i, c:[p64hms(0,42,44.3), p64dms(41,16,9)], r:95, k:[
-    ['M32', 'small elliptical companion galaxy', p64hms(0,42,41.8), p64dms(40,51,55)],
-    ['M110 (NGC 205)', 'dwarf elliptical companion galaxy', p64hms(0,40,22.1), p64dms(41,41,7)],
-    ['Hubble\u2019s V1', 'the Cepheid variable Edwin Hubble used in 1923 to prove Andromeda is a separate galaxy', p64hms(0,41,27.3), p64dms(41,10,10)],
-    ['Centre (M31*)', 'supermassive black hole, about 140 million Suns (Bender et al. 2005)', p64hms(0,42,44.3), p64dms(41,16,9)] ] },
-  sgr:{ re:/sagittarius dw|sgr dsph/i, c:[p64hms(18,55,19.5), p64dms(-30,32,43)], r:300, k:[
-    ['M54', 'globular cluster at the centre of the Sagittarius Dwarf (its nucleus)', p64hms(18,55,3.3), p64dms(-30,28,48)],
-    ['Terzan 7', 'globular cluster belonging to the Sagittarius Dwarf', p64hms(19,17,43.9), p64dms(-34,39,27)],
-    ['Arp 2', 'globular cluster belonging to the Sagittarius Dwarf', p64hms(19,28,44.1), p64dms(-30,21,14)],
-    ['Terzan 8', 'globular cluster belonging to the Sagittarius Dwarf', p64hms(19,41,44.4), p64dms(-34,0,1)] ] }
+  m101:{ re:/^m101|pinwheel/i, c:[210.80242917, 54.34875], r:14.4, k:[
+    ['SN 2011fe', 'Type Ia supernova seen in 2011, one of the nearest of its kind', 210.77379583, 54.27367222, 1],
+    ['SN 2023ixf', 'Type II supernova (a massive star exploding), found May 2023', 210.910675, 54.31165, 1],
+    ['NGC 5461', 'giant star-forming (HII) region', 210.92066667, 54.31733333, 1],
+    ['NGC 5462', 'giant star-forming (HII) region', 210.97124907, 54.36847036, 1],
+    ['NGC 5471', 'giant star-forming (HII) region in the outer disk', 211.119278, 54.398012, 1] ] },
+  m33:{ re:/^m33|triangulum/i, c:[23.46206906, 30.66017511], r:35, k:[
+    ['NGC 604', 'one of the biggest star-forming regions in the Local Group, about 1,500 ly across', 23.63375, 30.78361111, 1],
+    ['Romano\u2019s Star (GR 290)', 'luminous blue variable / Wolf-Rayet star, a rare unstable giant', 23.79042162, 30.69921138, 1],
+    ['Var C', 'luminous blue variable star (Hubble & Sandage 1953)', 23.39626334, 30.60007945, 1] ] },
+  m31:{ re:/^m31|andromeda gal/i, c:[10.68470833, 41.26875], r:95, k:[
+    ['M32', 'small elliptical companion galaxy', 10.67427, 40.86517, 1],
+    ['M110 (NGC 205)', 'dwarf elliptical companion galaxy', 10.09190515, 41.68541867, 1],
+    ['Hubble\u2019s V1', 'the Cepheid variable Edwin Hubble used in 1923 to prove Andromeda is a separate galaxy', 10.36375, 41.16944, 0],
+    ['Centre (M31*)', 'supermassive black hole, about 140 million Suns (Bender et al. 2005)', 10.68470833, 41.26875, 1] ] },
+  sgr:{ re:/sagittarius dw|sgr dsph/i, c:[283.8292, -30.5453], r:300, k:[
+    ['M54', 'globular cluster at the centre of the Sagittarius Dwarf (its nucleus)', 283.763875, -30.47986111, 1],
+    ['Terzan 7', 'globular cluster belonging to the Sagittarius Dwarf', 289.433, -34.65772222, 1],
+    ['Arp 2', 'globular cluster belonging to the Sagittarius Dwarf', 292.18379167, -30.35563889, 1],
+    ['Terzan 8', 'globular cluster belonging to the Sagittarius Dwarf', 295.43504167, -33.99947222, 1] ] }
 };
 function p64gals(){ if (P64.list && P64.list.length > 4 && P64.lt && Date.now() - P64.lt < 5000) return P64.list; P64.lt = Date.now();
   P64.list = Object.keys(byId).map(function(k){ return byId[k]; }).filter(function(b){ return b && b.pos && b.pos.far && b.rad && b.rad.far && (b.kind === 'galaxy' || b.gen === 'galaxy' || /galax/i.test(b.typeLine || b.type || '')); }); return P64.list; }
@@ -14807,7 +14811,7 @@ function p64build(b){
   if (K && typeof dirFromRaDec === 'function'){ var dc = dirFromRaDec(K.c[0], K.c[1]), sc = R/(K.r/60*Math.PI/180);
     K.k.forEach(function(o){ var d = dirFromRaDec(o[2], o[3]), off = [(d[0]-dc[0])*sc, (d[1]-dc[1])*sc, (d[2]-dc[2])*sc];
       var L = p21label('<b>' + o[0] + '</b><small>KNOWN \u00b7 ' + o[1] + '</small>', 'p64k', function(){ var q = bpos(b); return [q[0]+off[0], q[1]+off[1], q[2]+off[2]]; }, { show:function(){ return P64.cur === b && MODE === 'far'; } });
-      L.el.style.pointerEvents = 'auto'; L.el.style.cursor = 'pointer'; L.p57w = 1; L.el.addEventListener('click', function(ev){ ev.stopPropagation(); p64card(o[0], 'KNOWN object in ' + (b.lblText || b.name), o[1] + '. Real sky position (RA ' + o[2].toFixed(3) + '\u00b0, Dec ' + o[3].toFixed(3) + '\u00b0, NED/SIMBAD; position approx.), placed on the galaxy at map scale.'); });
+      L.el.style.pointerEvents = 'auto'; L.el.style.cursor = 'pointer'; L.p57w = 1; L.el.addEventListener('click', function(ev){ ev.stopPropagation(); p64card(o[0], 'KNOWN object in ' + (b.lblText || b.name), o[1] + '. Real sky position RA ' + o[2].toFixed(4) + '\u00b0, Dec ' + o[3].toFixed(4) + '\u00b0 (' + (o[4] ? 'SIMBAD, checked Dec 2026' : 'position approx., not yet verified') + '), placed on the galaxy at map scale.'); });
       P64.kn.push(L); }); }
   try { toast('Inside ' + (b.lblText || b.name) + ': stars placed from its measured shape (est.)' + (K ? ' plus ' + K.k.length + ' known objects at real positions' : '') + '. Click any star.'); } catch (e) {}
 }
@@ -14834,8 +14838,8 @@ function p64spawnAll(){ if (P64.sp34 || typeof P34_GAL === 'undefined' || typeof
     var nid = spawnFar({ id:id, kind:'galaxy', gen:'galaxy', shape:shape, name:row[0], lblText:row[0], typeLine:typ, ra:row[1], dec:row[2], distLy:row[3], sizeLy:row[4], inc:0, q:sp.q || 0.8, ncol:[1, 0.9, 0.8],
       image:{ type:'drawn from its real type and tilt (not a photo)', note:'Look est.; map size, not to scale.' },
       rows:[['Distance from the Sun', 'about ' + fmtLy(row[3]) + ' (est., McConnachie 2012 / NED)'], ['Size in space', 'about ' + fmtLy(row[4]) + ' across (est.)'], ['Type', typ]], facts:[], unc:'Distances to galaxies are uncertain by about 5-10%.', src:[] });
-    if (byId[nid]) byId[nid].p34sp = sp; n++; } catch (e) { console.warn('p64 spawn', row[0], e); } });
-  try { rebuildActive(); } catch (e) {} P64.list = null; P64.nsp = n; }
+    if (byId[nid]){ byId[nid].p34sp = sp; byId[nid].p64keep = 1; var si = P4.spawned.indexOf(byId[nid]); if (si >= 0) P4.spawned.splice(si, 1); } n++; /* permanent: not part of the recently-spawned cap, so the LG dwarfs are never evicted */ } catch (e) { console.warn('p64 spawn', row[0], e); } });
+  P64.list = null; P64.nsp = n; }
 setTimeout(function(){ try { p64spawnAll(); } catch (e) { console.warn('p64spawnAll', e); } }, 6000);
 
 
