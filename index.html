@@ -275,6 +275,8 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -12145,7 +12147,7 @@ p21bhTick = function(){
     B.m.position.set(q[0]-ship.pos[0], q[1]-ship.pos[1], q[2]-ship.pos[2]); B.m.quaternion.copy(camera.quaternion); B.m.scale.setScalar(R); B.m.material.uniforms.uT.value = t;
   });
 };
-function p30shipLy(){ var u = Math.sqrt(ship.pos[0]*ship.pos[0]+ship.pos[1]*ship.pos[1]+ship.pos[2]*ship.pos[2]); return MODE === 'far' ? fFarInv(u) : 0; }
+function p30shipLy(){ if (typeof P31 !== 'undefined' && P31.effLy > 3e5) return P31.effLy; var u = Math.sqrt(ship.pos[0]*ship.pos[0]+ship.pos[1]*ship.pos[1]+ship.pos[2]*ship.pos[2]); return MODE === 'far' ? fFarInv(u) : 0; }
 /* galaxy-wide captions (Fermi bubbles, "Milky Way") only once you are far enough out to see the galaxy */
 function p30fixLabels(){
   if (P30.lab || !P21.labels || !P21.labels.length) return; P30.lab = true;
@@ -12167,6 +12169,13 @@ function p30declutter(){
   var le = $('labels'); if (le) add(le.children, 1);
   var t = (journey && journey.target) || (trip && trip.target) || (sel && byId[sel]);
   if (t && t.label) els.forEach(function(o){ if (o.e === t.label) o.pri = -100; });
+  /* far out, labels of objects that are much closer to the Sun than you are (Sirius, Barnard's Star...) would all pile up on the Sun - hide them */
+  var sLy = (typeof P31 !== 'undefined' && P31.effLy) || P21.shipLy || 0;
+  if (MODE === 'far' && sLy > 5e4){
+    if (!P30.farLab){ P30.farLab = []; for (var id in byId){ var bb = byId[id]; if (bb && bb.realm === 'far' && bb.label && bb.distLy) P30.farLab.push(bb); } }
+    var hideSet = new Set(); P30.farLab.forEach(function(bb){ if (bb !== t && bb.distLy < sLy*0.02) hideSet.add(bb.label); });
+    els = els.filter(function(o){ if (hideSet.has(o.e)){ o.e.style.visibility = 'hidden'; return false; } return true; });
+  }
   els.sort(function(a, b){ return a.pri - b.pri; });
   var kept = [];
   els.forEach(function(o){ var r = o.e.getBoundingClientRect(); if (r.width === 0) return;
@@ -12319,14 +12328,17 @@ function p31mw(){
 }
 var p31tick0 = p31tick;
 p31tick = function(){ p31tick0(); try { p31mw(); } catch (e) { P31.mw = P31.mw || 1; console.warn('p31mw', e); }
-  if (P31.mw && P31.mw.isObject3D){ var far = MODE === 'far', ly = (P21.shipLy || 0); P31.mw.visible = far; if (P31.mwSmall && !far) P31.mwSmall.visible = false; if (far){ var c = P31.mw.userData.c; P31.mw.position.set(c[0]-ship.pos[0], c[1]-ship.pos[1], c[2]-ship.pos[2]); var lg = Math.log10(Math.max(ly, 1)); P31.mw.children[0].material.opacity = 0.9*Math.max(0.15, Math.min(1, (lg - 2.5)/1.5))*0.6*p31edge(); var fs = Math.max(0, Math.min(1, (lg - 5.4)/0.7)); P31.mw.children[0].material.opacity *= (1 - fs); P31.mw.visible = P31.mw.children[0].material.opacity > 0.005; var op0 = P21.gal.children[0]; if (op0 && op0.isPoints){ op0.material.opacity = 0.55*(1 - 0.85*p31edge())*(1 - fs); op0.visible = op0.material.opacity > 0.01; } var fb0 = P21.gal.children[1]; if (fb0) fb0.visible = fs < 0.5;
+  if (P31.mw && P31.mw.isObject3D){ var far = MODE === 'far', ly = p31effLy(); P31.mw.visible = far; if (P31.mwSmall && !far) P31.mwSmall.visible = false; if (far){ var c = P31.mw.userData.c; P31.mw.position.set(c[0]-ship.pos[0], c[1]-ship.pos[1], c[2]-ship.pos[2]); var lg = Math.log10(Math.max(ly, 1)); P31.mw.children[0].material.opacity = 0.9*Math.max(0.15, Math.min(1, (lg - 2.5)/1.5))*0.6*p31edge(); var fs = Math.max(0, Math.min(1, (lg - 5.4)/0.7)); P31.mw.children[0].material.opacity *= (1 - fs); P31.mw.visible = P31.mw.children[0].material.opacity > 0.005; var op0 = P21.gal.children[0]; if (op0 && op0.isPoints){ op0.material.opacity = 0.55*(1 - 0.85*p31edge())*(1 - fs); op0.visible = op0.material.opacity > 0.01; } var fb0 = P21.gal.children[1]; if (fb0) fb0.visible = fs < 0.5;
     if (P31.mwSmall){ var S2 = P31.mwSmall, c2 = S2.userData.c; S2.material.opacity = 0.85*fs; S2.visible = fs > 0.01; if (S2.visible) S2.position.set(c2[0]-ship.pos[0], c2[1]-ship.pos[1], c2[2]-ship.pos[2]); } } } };
 
 /* seen edge-on from inside the disk the drawn plane would be a bright wall: fade it out near the plane (the sky photo already shows the Milky Way band) */
+/* map distance is squeezed and galaxies are drawn big, so near another galaxy the map radius can read ~10x too small;
+   when you are close to another galaxy, use that galaxy's real distance so our own Milky Way stays small behind you */
+function p31effLy(){ var ly = P21.shipLy || 0; P31.list.forEach(function(G){ var b = G.b, q = bpos(b), dx = q[0]-ship.pos[0], dy = q[1]-ship.pos[1], dz = q[2]-ship.pos[2]; if (b.distLy > 1e5 && dx*dx+dy*dy+dz*dz < 36*G.R*G.R) ly = Math.max(ly, b.distLy); }); P31.effLy = ly; return ly; }
 function p31edge(){ var g = P31.mw, c = g.userData.c, Z = new THREE.Vector3(0, 0, 1).applyQuaternion(g.quaternion), h = Math.abs((ship.pos[0]-c[0])*Z.x + (ship.pos[1]-c[1])*Z.y + (ship.pos[2]-c[2])*Z.z), H = 43700*P21.k*0.25; return Math.max(0, Math.min(1, (h - H*0.15)/H)); }
 
 /* p34: the Gaia sky photo is the Milky Way as seen from Earth; hide it once you are far outside our galaxy */
-var p20tick_p34 = p20tick; p20tick = function(){ p20tick_p34.apply(this, arguments); try{ var sk = window.__dots && window.__dots.children[0]; if (sk && sk.isMesh){ var ly = (typeof P21 !== 'undefined' && P21.shipLy) || 0; sk.visible = !(MODE === 'far' && ly > 4e5); } }catch(e){} };
+var p20tick_p34 = p20tick; p20tick = function(){ p20tick_p34.apply(this, arguments); try{ var sk = window.__dots && window.__dots.children[0]; if (sk && sk.isMesh){ var ly = P31.effLy || 0; sk.visible = !(MODE === 'far' && ly > 4e5); } }catch(e){} };
 
 
 /* Phase 32 (Dec 13): planet time without the 1800-2050 cap, faster rates, and rewind.
@@ -12382,6 +12394,79 @@ function p33tick(){ var r = $('p33real'), p = $('p33pads'); if (!r) return;
   p.checked = document.body.classList.contains('p11pads'); }
 var p20tick_p33 = p20tick;
 p20tick = function(){ p20tick_p33(); if ((P30.fc || 0) % 10 === 0){ try { p33tick(); } catch (e) {} } };
+
+
+/* Phase 34 (Dec 13): more real galaxies at their real sky positions and distances - Local Group dwarfs (satellites of the Milky Way and
+   Andromeda) and notable nearby galaxies (M81 group, Sculptor, Virgo ellipticals...). Drawn by type: dSph = faint fuzzy ellipse,
+   E = smooth yellow, Irr = patchy blue, S = spiral with real tilt/PA. Positions: RA/Dec (real); distances from McConnachie 2012 (AJ 144, 4)
+   for the Local Group and NED for the rest (est., +-5-10%). Sizes: map size, not to scale. Look: drawn (est.). */
+var P34 = { list:[], i:0 };
+var P34_GAL = [
+  /* name, RA deg, Dec deg, distance ly, diameter ly, spec */
+  ['Sagittarius Dwarf', 283.83, -30.55, 65e3, 10e3, { t:'E', q:0.35, pa:104, dsph:1, note:'Sagittarius Dwarf: being torn apart by the Milky Way' }],
+  ['Ursa Minor Dwarf', 227.29, 67.22, 2.0e5, 2e3, { t:'E', q:0.45, pa:50, dsph:1 }],
+  ['Draco Dwarf', 260.06, 57.92, 2.6e5, 2.5e3, { t:'E', q:0.7, pa:89, dsph:1 }],
+  ['Sculptor Dwarf', 15.04, -33.71, 2.9e5, 3e3, { t:'E', q:0.68, pa:99, dsph:1 }],
+  ['Sextans Dwarf', 153.26, -1.61, 2.8e5, 8e3, { t:'E', q:0.65, pa:56, dsph:1 }],
+  ['Carina Dwarf', 100.40, -50.97, 3.3e5, 2e3, { t:'E', q:0.67, pa:65, dsph:1 }],
+  ['Fornax Dwarf', 39.99, -34.45, 4.6e5, 6.5e3, { t:'E', q:0.7, pa:41, dsph:1 }],
+  ['Leo II', 168.37, 22.15, 6.9e5, 1.2e3, { t:'E', q:0.93, pa:12, dsph:1 }],
+  ['Leo I', 152.12, 12.31, 8.2e5, 2e3, { t:'E', q:0.79, pa:79, dsph:1 }],
+  ["Barnard's Galaxy (NGC 6822)", 296.24, -14.80, 1.6e6, 7e3, { t:'Irr', pa:65, inc:60, bar:0.4 }],
+  ['NGC 185', 9.74, 48.34, 2.02e6, 8e3, { t:'E', q:0.8, pa:45 }],
+  ['IC 1613', 16.20, 2.12, 2.38e6, 10e3, { t:'Irr', pa:58, inc:38 }],
+  ['M32', 10.67, 40.87, 2.49e6, 6.5e3, { t:'E', q:0.8, pa:170, note:'M32: small elliptical next to Andromeda' }],
+  ['NGC 147', 8.30, 48.51, 2.53e6, 10e3, { t:'E', q:0.55, pa:25 }],
+  ['IC 10', 5.07, 59.30, 2.6e6, 5e3, { t:'Irr', pa:130, inc:40 }],
+  ['Leo A', 149.86, 30.75, 2.6e6, 4e3, { t:'Irr', pa:114, inc:60 }],
+  ['M110 (NGC 205)', 10.09, 41.69, 2.69e6, 17e3, { t:'E', q:0.5, pa:170 }],
+  ['WLM', 0.49, -15.46, 3.04e6, 8e3, { t:'Irr', pa:4, inc:74 }],
+  ['NGC 300', 13.72, -37.68, 6.1e6, 94e3, { t:'S', pa:111, inc:40, arms:2, pitch:22, bulge:0.05, dust:0.3, flocc:1 }],
+  ['Maffei 1', 39.15, 59.65, 9.8e6, 75e3, { t:'E', q:0.7, pa:84 }],
+  ['IC 342', 56.70, 68.10, 1.07e7, 75e3, { t:'S', pa:0, inc:31, arms:2, pitch:18, bulge:0.08, dust:0.6 }],
+  ['Sculptor Galaxy (NGC 253)', 11.89, -25.29, 1.14e7, 90e3, { t:'S', pa:52, inc:76, arms:2, pitch:14, bulge:0.1, dust:0.9 }],
+  ["Cigar Galaxy (M82)", 148.97, 69.68, 1.15e7, 37e3, { t:'Irr', pa:65, inc:80, dust:0.9, note:'M82: starburst galaxy, edge-on' }],
+  ["Bode's Galaxy (M81)", 148.89, 69.07, 1.18e7, 90e3, { t:'S', pa:157, inc:59, arms:2, pitch:14, bulge:0.25, dust:0.6, note:"M81: grand-design spiral (tilt 59 deg)" }],
+  ['Black Eye Galaxy (M64)', 194.18, 21.68, 1.73e7, 54e3, { t:'Sa', pa:115, inc:60, arms:2, pitch:8, bulge:0.3, dust:1 }],
+  ['M106', 184.74, 47.30, 2.37e7, 135e3, { t:'S', pa:150, inc:72, arms:2, pitch:12, bulge:0.15, dust:0.6 }],
+  ['Sunflower Galaxy (M63)', 198.96, 42.03, 2.93e7, 98e3, { t:'S', pa:105, inc:56, arms:4, pitch:14, bulge:0.12, dust:0.7, flocc:1 }],
+  ['M86', 186.55, 12.95, 5.2e7, 135e3, { t:'E', q:0.7, pa:128 }],
+  ['M49', 187.44, 8.00, 5.6e7, 157e3, { t:'E', q:0.8, pa:155 }],
+  ['M60', 190.92, 11.55, 5.7e7, 120e3, { t:'E', q:0.8, pa:105 }],
+  ['M84', 186.27, 12.89, 6.0e7, 100e3, { t:'E', q:0.9, pa:135 }],
+  ['NGC 1300', 49.92, -19.41, 6.1e7, 110e3, { t:'S', pa:106, inc:50, arms:2, pitch:15, bulge:0.1, bar:0.6, dust:0.5 }]
+];
+function p34build(row){
+  var name = row[0], sp = row[5], ly = row[3], d = dirFromRaDec(row[1], row[2]), u = fFar(ly), m31 = byId.m31;
+  var Rm = (m31 && m31.rad && m31.rad.far) || 10, R = Math.max(Rm*0.05, Rm*row[4]/152000);
+  var coarse = typeof p13coarse === 'function' && p13coarse(), N = (row[4] > 40e3 && !coarse) ? 256 : 128;
+  var cv = p31tex(sp, N, name.length*131 + 7), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace || tex.colorSpace;
+  var op = sp.dsph ? 0.38 : 0.9;
+  var mat = new THREE.MeshBasicMaterial({ map:tex, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide, opacity:op, color:sp.dsph ? 0xd8d0c0 : 0xffffff });
+  var pl = new THREE.Mesh(new THREE.PlaneGeometry(2*R, 2*R), mat); pl.frustumCulled = false;
+  pl.quaternion.setFromRotationMatrix(p31basis({ ra:row[1], dec:row[2] }, sp));
+  scene.add(pl);
+  var G = { name:name, pl:pl, c:[d[0]*u, d[1]*u, d[2]*u], R:R, ly:ly, op:op, sp:sp };
+  var lyTxt = ly >= 1e6 ? (ly/1e6).toFixed(ly >= 1e7 ? 0 : 1) + ' million ly' : Math.round(ly/1e3) + ',000 ly';
+  var typ = sp.dsph ? 'dwarf spheroidal' : sp.t === 'E' ? 'elliptical' : sp.t === 'Irr' ? 'irregular' : 'spiral';
+  G.label = p21label('<b>' + name + '</b><small>' + typ + ' galaxy &middot; ' + lyTxt + ' (est.) &middot; drawn, map size</small>', 'p34gal', function(){ return G.c; }, { show:function(){ return MODE === 'far' && G.vis && G.ang > 0.006 && G.ang < 0.35; } });
+  P34.list.push(G);
+}
+function p34tick(){
+  if (P31.i < Object.keys(P31_SPEC).length) return; /* wait until the big galaxies are built */
+  if (P34.i < P34_GAL.length){ try { p34build(P34_GAL[P34.i]); } catch (e) { console.warn('p34', P34_GAL[P34.i][0], e); } P34.i++; }
+  var far = MODE === 'far';
+  P34.list.forEach(function(G){
+    G.pl.visible = far; G.vis = far; if (!far) return;
+    G.pl.position.set(G.c[0]-ship.pos[0], G.c[1]-ship.pos[1], G.c[2]-ship.pos[2]);
+    var dd = Math.sqrt(G.pl.position.lengthSq()); G.ang = G.R/Math.max(dd, 1e-6);
+    /* fade tiny ones out when they are just a speck, and when you're inside one */
+    var a = Math.max(0, Math.min(1, (G.ang - 0.0015)/0.004)) * Math.max(0.25, Math.min(1, (0.9 - G.ang)/0.5));
+    G.pl.material.opacity = G.op*a; G.pl.visible = a > 0.01;
+  });
+}
+var p20tick_p34g = p20tick;
+p20tick = function(){ p20tick_p34g(); try { p34tick(); } catch (e) {} };
 
 /* ---------- about / credits ---------- */
 (function(){
