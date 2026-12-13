@@ -1,0 +1,47 @@
+{
+ "module": "BethSky (sky.js, sky.global.js): own code, MIT",
+ "files": [
+  {
+   "files": [
+    "mw_2048.jpg",
+    "mw_1024.jpg",
+    "mw_512.jpg",
+    "gx_lmc.jpg",
+    "gx_smc.jpg"
+   ],
+   "source": "ESA/Gaia/DPAC, Gaia all-sky colour map (Gaia DR2), Hammer-Aitoff galactic projection, 8k copy from Wikimedia Commons (\"Gaia's sky in colour\")",
+   "url": "https://sci.esa.int/web/gaia/-/60196-gaia-s-sky-in-colour-equirectangular-projection",
+   "licence": "CC BY-SA 3.0 IGO (per ESA); the Commons file page lists CC BY 4.0. Check which applies.",
+   "credit": "ESA/Gaia/DPAC",
+   "processing": "Re-projected to galactic equirectangular, median-filtered to remove point stars, galaxies painted out (mw_*), LMC/SMC cut as gnomonic crops"
+  },
+  {
+   "files": [
+    "gx_m31.jpg"
+   ],
+   "source": "Adam Block / NOIRLab / NSF / AURA, Andromeda (noao-m31fsqblock), Wikimedia Commons",
+   "licence": "CC BY 4.0",
+   "credit": "Adam Block / NOIRLab / NSF / AURA",
+   "processing": "cropped, background subtracted, edge feathered"
+  },
+  {
+   "files": [
+    "gx_m33.jpg"
+   ],
+   "source": "ESO / VST, Triangulum Galaxy (eso1424a)",
+   "licence": "CC BY 4.0",
+   "credit": "ESO",
+   "processing": "rotated to north up, cropped, background subtracted"
+  },
+  {
+   "files": [
+    "test_hyg65.json"
+   ],
+   "source": "HYG star database v3/v4 (astronexus), test page only, NOT shipped with the chunk",
+   "licence": "CC BY-SA 4.0",
+   "credit": "astronexus",
+   "note": "test only"
+  }
+ ],
+ "share_alike_note": "The Gaia map is CC BY-SA 3.0 IGO, so the derived mw_*.jpg and LMC/SMC sprites must stay under a compatible share-alike licence."
+}

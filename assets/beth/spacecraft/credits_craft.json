@@ -1,0 +1,14 @@
+{
+ "module": "BethCraft (spacecraft.js, spacecraft.global.js): own code and own procedural marker geometry, MIT",
+ "data": [
+  {
+   "what": "Trajectory tables (Voyager 1/2, New Horizons, Pioneer 10/11, JWST, Europa Clipper, JUICE, Jupiter reference) and seed states for Parker, Juno, ISS, Hubble",
+   "source": "NASA/JPL Horizons System API, VECTORS, Sun-centred or body-centred, ecliptic J2000",
+   "url": "https://ssd.jpl.nasa.gov/horizons/",
+   "licence": "US Government work / public data; credit NASA/JPL-Caltech. No imagery or model files used.",
+   "credit": "NASA/JPL-Caltech"
+  }
+ ],
+ "models": "All low-poly markers are my own simplified geometry (illustrative, exaggerated). No third-party models or images.",
+ "planet_fallback": "approxPlanetAU uses Standish \"Keplerian Elements for Approximate Positions of the Major Planets\" (JPL, 1800-2050); test/fallback only."
+}

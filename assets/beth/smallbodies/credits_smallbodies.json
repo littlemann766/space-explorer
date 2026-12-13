@@ -1,0 +1,35 @@
+{
+ "note": "Small-bodies module: all code is own work; all data are public-domain US Government (JPL) facts or facts from published papers (facts are not copyrightable). No NC/ND material. The five nucleus shape models (c67p, halley, tempel1, hartley2, wild2) are the existing files in ../models and are credited in ../credits_bodies.json (do not repeat the credit differently).",
+ "code": [
+  {
+   "file": "smallbodies.js / smallbodies.global.js",
+   "author": "Beth (for Robert's space explorer)",
+   "licence": "same as the game / MIT",
+   "notes": "Uses three.js (MIT) supplied by the app; test pages also use three/examples GLTFLoader and meshopt_decoder (MIT) from work/node_modules, test only, not shipped."
+  }
+ ],
+ "data": [
+  {
+   "what": "Orbital elements and physical parameters of comets, asteroids, Trojans, Hildas, TNOs, interstellar objects",
+   "by": "NASA/JPL Solar System Dynamics, Small-Body Database (SBDB) API",
+   "licence": "US Government work, public domain; JPL requests credit 'NASA/JPL-Caltech'",
+   "url": "https://ssd-api.jpl.nasa.gov/doc/sbdb.html",
+   "retrieved": "2026-12-13",
+   "tool": "/workspace/beth-asset-tools/smallbodies/fetch_objects.mjs, fetch_belts.mjs, make_data.mjs"
+  },
+  {
+   "what": "Approximate planetary positions (Table 1 Keplerian elements 1800-2050)",
+   "by": "NASA/JPL Solar System Dynamics (E. M. Standish)",
+   "licence": "US Government work, public domain",
+   "url": "https://ssd.jpl.nasa.gov/planets/approx_pos.html"
+  },
+  {
+   "what": "Shape models for comet nuclei 67P, Halley, Tempel 1, Hartley 2, Wild 2",
+   "by": "see ../credits_bodies.json (NASA PDS SBN / ESA Rosetta etc.)",
+   "licence": "as listed in ../credits_bodies.json (CC BY-SA IGO 3.0 for the ESA/Rosetta copy; PDS public domain)",
+   "url": "../credits_bodies.json"
+  }
+ ],
+ "hand_set_values": "Comet size class, activation distance, nucleus diameters where SBDB has none, 'Oumuamua aspect ratio, Borisov / 3I sizes and the Oort shell are estimates (est.) listed in STYLE.md and comet_meta.mjs. No text, art or image was copied.",
+ "audio": "none"
+}
