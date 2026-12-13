@@ -285,6 +285,21 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -628,6 +643,38 @@ body.menuOpen #hud{display:none!important}
 body.sbOn #p33strip{display:none}
 @media (max-width:760px){#p33strip{left:.5rem;right:.5rem;bottom:calc(4.9rem + env(safe-area-inset-bottom));justify-content:space-between;gap:.4rem;font-size:.8rem;flex-wrap:nowrap;padding:0 .5rem}#p33strip .long{display:none}body:not(.sbOn) #touch,body:not(.sbOn) #p20brakeBtn,body:not(.sbOn) #p20brk{transform:translateY(-3.8rem)}}
 @media (max-height:500px) and (orientation:landscape){#p33strip{bottom:auto;top:calc(4.6rem + env(safe-area-inset-top));left:calc(.5rem + env(safe-area-inset-left));right:auto;font-size:.75rem;flex-wrap:nowrap;gap:.5rem}#p33strip .long{display:none}body:not(.sbOn) #touch,body:not(.sbOn) #p20brakeBtn,body:not(.sbOn) #p20brk{transform:none}}
+/* p36: phone - keep the bottom strip above the Back / System N of N bar while browsing systems; wind note never over the controls */
+@media (max-width:760px){body.p7browse:not(.sbOn) #p33strip{bottom:calc(8.7rem + env(safe-area-inset-bottom))}body.p7browse:not(.sbOn) #touch,body.p7browse:not(.sbOn) #p20brakeBtn,body.p7browse:not(.sbOn) #p20brk{transform:translateY(-7.6rem)}#p20wind{display:none!important}}
+#p20wind{z-index:44}
+body.toastOn #p20wind{display:none!important}
+#p38slow{position:absolute;top:58px;left:50%;transform:translateX(-50%);background:rgba(120,60,10,.85);color:#ffe2b0;padding:5px 10px;border-radius:10px;font-size:13px;z-index:8;white-space:nowrap}
+#p38slow button{margin-left:6px;padding:4px 10px;border-radius:8px;border:1px solid #ffcf8a;background:#3a2208;color:#ffe2b0;font-size:13px;min-height:32px}
+#p38time{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;margin:4px 0}
+#p38time button,#p38time select{min-height:40px;min-width:40px;padding:4px 10px;border-radius:10px;border:1px solid #5a7aa8;background:#0d1a2e;color:#d8e6ff;font-size:14px}
+#p38read{min-width:150px}
+@media (max-width:600px){#p38slow{top:96px;font-size:12px}#p38time button,#p38time select{min-height:44px;font-size:13px}#p38read{min-width:120px}}
+#sbvSlow{display:none!important}
+#p38time{position:absolute;left:50%;transform:translateX(-50%);bottom:84px;z-index:7;background:rgba(11,16,32,.85);border:1px solid #33426B;border-radius:12px;padding:4px 6px;margin:0;max-width:calc(100vw - 16px)}
+#p39reset{background:#1d3a24!important;border-color:#4f9a62!important;font-weight:600}
+.p40make,.p40edit{margin-top:10px;padding-top:8px;border-top:1px solid #33426B}
+.p40row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.p40row label{min-width:86px;font-size:13px;color:#b8c8e8}
+.p40row input[type=number],.p40row select{min-height:40px;font-size:15px;background:#0d1a2e;color:#fff;border:1px solid #5a7aa8;border-radius:8px;padding:2px 8px;max-width:150px}
+.p40row input[type=range]{flex:1;min-width:120px;height:32px}
+.p40row button,.p40btns button{min-height:44px}
+.p40row .p40chk{min-width:0;font-size:12px}
+.p40t{width:100%;font-size:13px;border-collapse:collapse;margin-top:4px}.p40t td{padding:2px 4px;border-bottom:1px solid #22304f}.p40t td:first-child{color:#9fb3d8}
+@media (max-width:600px){#p38time{left:8px;right:8px;transform:none;max-width:none}#p38read{min-width:0;flex:1}}
+.p41{margin-top:8px}.p41b{display:block;width:100%;text-align:left;min-height:40px;margin:4px 0;padding:6px 10px;border-radius:10px;border:1px solid #33426B;background:#101c33;color:#dfe8ff;font-size:13px}
+.p40make{border-top:none;margin-top:6px;padding:8px;border:1px solid #4f9a62;border-radius:12px;background:rgba(20,50,30,.35);margin-bottom:8px}
+#sbvHint{bottom:calc(150px + env(safe-area-inset-bottom))!important}
+.p41none{color:#ffd08a;font-size:13px;margin:4px 0}
+#p38time{z-index:3;flex-wrap:nowrap}
+#p38time select{width:auto!important;max-width:110px;flex:0 0 auto}
+#p38time button{flex:0 0 auto}#p38time #p38read{flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sbvHint{z-index:2!important}
+body.sbOn #sbPanel,body.sbOn #sbResult{z-index:9}
+@media (max-width:600px){#p38time select{max-width:92px;padding:4px 4px}#p38time button{padding:4px 8px}}
 </style></head>
 <body class="hudCollapsedAuto"><div id="seIntro" style="position:fixed;inset:0;z-index:100;background:#000;cursor:pointer;touch-action:none">
 <canvas id="seIntroC" style="position:absolute;inset:0;width:100%;height:100%;display:block"></canvas>
@@ -646,7 +693,7 @@ body.sbOn #p33strip{display:none}
   if(!force && (seen || navigator.webdriver || /[?&]nointro/.test(q))){ el.parentNode.removeChild(el); window.__ldp=function(){}; window.__seIntroDone=true; return; }
   try{ sessionStorage.setItem('seIntro','1'); }catch(e){}
   var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var MIN=reduce?1.2:3.4, FADE=0.8;
+  var MIN=reduce?1.2:4.7, FADE=0.8;
   function finish(){ if(done) return; done=true; window.__seIntroDone=true; el.style.transition='opacity .5s'; el.style.opacity='0'; el.style.pointerEvents='none'; setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); },550); }
   el.addEventListener('pointerdown',function(e){ e.preventDefault(); finish(); });
   window.addEventListener('keydown',function k(e){ if(!done){ finish(); } window.removeEventListener('keydown',k); });
@@ -660,35 +707,27 @@ body.sbOn #p33strip{display:none}
 'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
 'float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}',
 'float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}',
-/* temperature ramp: white -> gold -> deep orange -> red -> dark */
 'vec3 heat(float k){k=clamp(k,0.,1.);vec3 c=mix(vec3(.25,.02,.01),vec3(.85,.18,.03),smoothstep(0.,.3,k));c=mix(c,vec3(1.,.55,.12),smoothstep(.3,.6,k));c=mix(c,vec3(1.,.85,.45),smoothstep(.6,.85,k));return mix(c,vec3(1.,.98,.92),smoothstep(.85,1.,k));}',
-'void main(){vec2 uv=(gl_FragCoord.xy-.5*R)/min(R.x,R.y);float r=length(uv)+1e-4,a=atan(uv.y,uv.x);',
-/* phases: 0-1.1 implode, 1.1-1.35 burst, then ongoing expansion */
-'float imp=clamp(T/1.1,0.,1.);float ex=max(T-1.15,0.);',
-'float flow=T<1.15? -2.2*imp*imp : 1.6*log(1.+ex*2.5);',
-'float lr=log(r);float sw=T<1.15? 2.4+imp*3. : 5.4/(1.+ex*.35);',
-'float ang=a+sw*lr*.55+T*.35;vec2 dr=vec2(cos(ang),sin(ang));float rad=lr*1.6-flow*1.4;vec2 q=dr*1.6+vec2(rad,-rad*.7);',
-'vec2 w=vec2(fb(q*1.3+T*.15),fb(q*1.3+vec2(5.2,1.3)-T*.12));',
-'float f=fb(q*1.8+w*2.2);float g=fb(q*5.+w*3.);',
-'float tex=f*.75+g*.35;',
-/* radius of the hot shell: shrinks during implode, grows after burst */
-'float shell=T<1.15? mix(1.2,.02,imp*imp) : .03+ex*.55+ex*ex*.05;',
-'float fall=exp(-max(r-shell,0.)*(T<1.15?2.2:2.8/(1.+ex*.25)));',
-'float cool=T<1.15? .55+.35*imp : clamp(1.-ex*.27,.12,1.);',
-'float k=(tex*.9+.15)*fall*(cool*.9+.1)+ .35*exp(-r/(shell*.6+.02))*cool;',
-'vec3 col=heat(k)*smoothstep(.02,.35,k)*(.4+1.2*k)*(.35+.65*cool);',
-/* amber sphere + white-hot core */
-'float sr=T<1.15? .015+.03*imp : .06+.025*sin(T*2.)/(1.+ex);',
-'float sph=smoothstep(sr*1.6,sr*.9,r);col=mix(col,vec3(1.,.62,.2)*1.25,sph*.85*smoothstep(.0,.3,T));',
-'col+=vec3(1.,.95,.85)*exp(-r/(.012+.01*imp))*(T<1.15?imp:1.);',
-/* thin flare streaks */
-'float st=pow(abs(sin(a*7.+fb(dr*3.+T)*4.)),60.)*exp(-r*4.)*(T>1.15?1.:imp*.5);col+=vec3(1.,.8,.5)*st*.35*cool;',
-/* burst flash */
-'float fl=exp(-pow((T-1.2)/.12,2.));col+=vec3(1.,.96,.9)*fl*exp(-r*1.2)*1.6;',
-/* grain + vignette + final fade to faint CMB glow */
-'col+=(h(gl_FragCoord.xy+T)-.5)*.06;col*=1.-.35*r*r;',
-'col=mix(col,vec3(.05,.03,.04)+vec3(.04,.02,.01)*fb(uv*3.),F);',
-'gl_FragColor=vec4(max(col,0.),1.);}'].join('\n');
+'void main(){vec2 uv=(gl_FragCoord.xy-.5*R)/min(R.x,R.y);float r=length(uv)+1e-4,a=atan(uv.y,uv.x),lr=log(r);vec3 col=vec3(0.);',
+'float grain=(h(gl_FragCoord.xy+T)-.5)*.06;',
+/* 1) clockwise vortex rushing inward (0 - 0.9 s) */
+'if(T<0.9){float im=T/0.9;float ang=a-(2.6+im*3.)*lr*.55-T*1.8;vec2 dr=vec2(cos(ang),sin(ang));float rad=lr*1.6+im*im*3.;vec2 q=dr*1.6+vec2(rad,-rad*.7);float f=fb(q*1.6+vec2(fb(q*1.3),fb(q*1.3+5.2))*2.);float shell=mix(1.3,.03,im*im);float k=(f*.9+.15)*exp(-max(r-shell,0.)*2.2)*(.6+.4*im)+.5*exp(-r/(.02+.03*(1.-im)))*im;col=heat(k)*smoothstep(.02,.35,k)*(.4+1.2*k);}',
+/* 2) montage of outward bursts, 0.48 s each (0.9 - 3.8 s) */
+'else if(T<3.78){float u=(T-0.9)/0.48;float sg=floor(u);float p=fract(u);float R0=.05+p*.9;float e=exp(-p*1.2);',
+' if(sg<0.5){float ring=smoothstep(.08,0.,abs(r-R0));float rock=step(.55,fb(vec2(cos(a),sin(a))*3.+vec2(r*14.,sg*7.)));col=vec3(1.,.45,.1)*exp(-r*2.5)*e*1.2+vec3(.12,.07,.05)*ring*rock*2.-vec3(.3)*ring*rock;col+=vec3(.9,.9,1.)*step(.997,h(floor(gl_FragCoord.xy/2.)))*.6;}',
+' else if(sg<1.5){float halo=smoothstep(R0+.08,R0,r)*smoothstep(R0*.4,R0,r);col=mix(vec3(.45,.1,.6),vec3(1.,.7,.2),smoothstep(0.,R0,r))*smoothstep(R0+.1,R0*.2,r)*1.2+vec3(1.,.8,.3)*halo*.8*fb(vec2(cos(a),sin(a))*2.5+r*9.);}',
+' else if(sg<2.5){float w=sin(r*42.-p*26.+fb(vec2(cos(a),sin(a))*2.+r*6.)*3.);vec3 c1=mix(vec3(.9,.25,.2),vec3(.95,.95,.9),.5+.5*sin(r*9.));c1=mix(c1,vec3(.1,.6,.6),smoothstep(.4,.9,r));c1=mix(c1,vec3(.05,.1,.35),smoothstep(.8,1.2,r));col=c1*(.5+.5*w)*smoothstep(R0+.2,R0-.1,r)*1.1;}',
+' else if(sg<3.5){vec2 q=uv*2.5/(.3+p);float f=fb(q+vec2(fb(q*1.5+T),fb(q*1.5-T))*1.6);col=heat(f*1.1*smoothstep(R0+.3,0.,r)+.15*e)*smoothstep(.1,.5,f)*1.2;}',
+' else if(sg<4.5){float cr=abs(fb(uv*7./(.4+p))-.5);float line=smoothstep(.04,0.,cr);col=vec3(.07,.04,.03)+vec3(1.,.5,.1)*line*smoothstep(R0+.15,0.,r)*1.6+vec3(1.,.8,.4)*exp(-r*8.)*e;}',
+' else {float ring=smoothstep(.06,0.,abs(r-R0*.8));col=vec3(.3,.6,1.)*exp(-r/(.08+.1*p))*1.5+vec3(1.,.7,.15)*ring*1.4*(.6+.4*fb(vec2(cos(a),sin(a))*4.+T*3.));}',
+' col*=smoothstep(0.,.08,p)*1.+.0;}',
+/* 3) the Big Bang star: white core, pink-purple aura, four-point cross flare, purple ripples expanding behind */
+'else{float t3=T-3.78;float rip=.5+.5*sin(r*30.-t3*7.);vec3 purple=mix(vec3(.55,.15,.6),vec3(.95,.45,.8),rip)*rip*.35*exp(-r*1.3)*smoothstep(t3*.6+.25,t3*.6,r*.6);',
+' vec3 aura=vec3(1.,.45,.85)*exp(-r*7.)*1.1+vec3(.6,.2,.9)*exp(-r*2.5)*.35;',
+' float core=smoothstep(.055,.035,r);float crs=exp(-abs(uv.y)*260.)*exp(-abs(uv.x)*2.2)+exp(-abs(uv.x)*260.)*exp(-abs(uv.y)*2.2);',
+' vec2 d2=vec2(uv.x+uv.y,uv.x-uv.y)*.7071;float diag=(exp(-abs(d2.y)*300.)*exp(-abs(d2.x)*9.)+exp(-abs(d2.x)*300.)*exp(-abs(d2.y)*9.))*.35;',
+' col=purple+aura+vec3(1.)*(core+crs*.95+diag)+vec3(1.,.9,1.)*exp(-r*30.)*.8;col*=smoothstep(0.,.15,t3)*.7+.3;}',
+'col+=grain;col*=1.-.3*r*r;col=mix(col,vec3(.05,.03,.05)+vec3(.03,.02,.04)*fb(uv*3.),F);gl_FragColor=vec4(max(col,0.),1.);}'].join('\n');
   function sh(t,s){ var o=gl.createShader(t); gl.shaderSource(o,s); gl.compileShader(o); return o; }
   var pr=gl.createProgram(); gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs)); gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs)); gl.linkProgram(pr);
   if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){ el.style.background='radial-gradient(circle,#fff 0,#ffd27a 8%,#e07020 25%,#5a1006 55%,#000 80%)'; }
@@ -700,8 +739,8 @@ body.sbOn #p33strip{display:none}
   window.__seIntroT=0;
   function frame(){
     if(done&&!el.parentNode) return;
-    var now=performance.now(), dt=Math.min(0.05,(now-(window.__seLast||now))/1000); window.__seLast=now; tc+=dt; var t=reduce?1.15+tc*1.5:tc; window.__seIntroT=t; /* clock only advances while frames are drawn, so a busy load cannot skip the implode/burst */
-    if(t>1.4) cap.style.opacity='1';
+    var now=performance.now(), dt=Math.min(0.05,(now-(window.__seLast||now))/1000); window.__seLast=now; tc+=dt; var t=reduce?3.8+tc*0.8:tc; window.__seIntroT=t; /* clock only advances while frames are drawn, so a busy load cannot skip the implode/burst */
+    if(t>3.9) cap.style.opacity='1';
     if(loaded&&!endAt&&t>MIN) endAt=t;
     var f=endAt?Math.min(1,(t-endAt)/FADE):0;
     if(endAt&&f>=1) finish();
@@ -6418,9 +6457,13 @@ function Finv(sx){ if (sx <= 0) return 0; if (sx < 10) return sx/10*R_SUN_KM; va
 function Kx(sx){ var xr = Finv(sx); return xr < R_SUN_KM ? R_SUN_KM/10 : Math.sqrt(xr/AU_KM)*AU_KM/30; }
 /* far map: distance in light-years is squeezed with a log scale (this is a MAP, not true scale); directions are real */
 var FAR_A = 18, FAR_R0 = 1e-3;
-function fFar(ly){ return FAR_A*Math.log(1 + ly/FAR_R0)/Math.LN10; }
-function fFarInv(u){ return FAR_R0*(Math.pow(10, u/FAR_A) - 1); }
-function lyPerUnitAt(u){ return FAR_R0*Math.LN10/FAR_A*Math.pow(10, u/FAR_A); }
+var P36REAL = (function(){ try { if (/[?&]map=compressed/.test(location.search)) return false; if (/[?&]map=real/.test(location.search)) return true; return localStorage.getItem('seMap') !== 'compressed'; } catch (e) { return true; } })();
+function p36rad(b){ var D = { m31:152000, m33:61000, lmc:32000, smc:18900, m51:76000, m104:49000, m101:170000, m87:132000, cena:60000 }; var vs = (typeof VOL_SPEC !== 'undefined' && VOL_SPEC[b.id]) || {};
+  if (!D[b.id] && (b.farSun || b.kind === 'star' || b.gen === 'star' || b.kind === 'bh' || (b.kind !== 'galaxy' && b.kind !== 'nebula' && b.kind !== 'cluster' && !b.vol))){ var rs = (b.rSunStar || 1)*R_SUN_KM/LY_KM; b.rad.far = rs; b.standoffK = 0.003/rs; b.p36pt = true; return; }
+  var s = D[b.id] || b.sizeLy || b.bethSizeLy || vs.sizeLy || (b.kind === 'galaxy' || b.gen === 'galaxy' ? 30000 : (b.kind === 'cluster' || b.gen === 'cluster') ? 30 : 20); b.rad.far = s/2; b.standoffK = 1.8; }
+function fFar(ly){ return P36REAL ? ly : FAR_A*Math.log(1 + ly/FAR_R0)/Math.LN10; }
+function fFarInv(u){ return P36REAL ? u : FAR_R0*(Math.pow(10, u/FAR_A) - 1); }
+function lyPerUnitAt(u){ return P36REAL ? 1 : FAR_R0*Math.LN10/FAR_A*Math.pow(10, u/FAR_A); }
 var sysR = {};
 bodies.forEach(function(b){
   b.avoid = 3; b.pos = {}; b.rad = {};
@@ -6444,6 +6487,7 @@ bodies.forEach(function(b){
   b.vol = !!(b.image && b.image.tex) && !b.sysId; b.billboard = false;
   b.rad.far = b.farSun ? 1.2 : (b.kind === 'star' ? 0.9 : b.disp*(b.kind === 'galaxy' ? 1.67 : 1.5));
   b.standoffK = b.vol ? 1.8 : 3.6;
+  if (P36REAL) p36rad(b);
   if (b.sysId && b.kind === 'star'){ b.pos.sys = [0, 0, 0]; b.rad.sys = b.rSunStar*R_SUN_KM/1e6; }
 });
 function inMode(b){ return !!b.pos[MODE] && (MODE !== 'sys' || b.sysId === activeSys); }
@@ -6954,6 +6998,7 @@ function spawnFar(d){
     b.vol3d = { note:GEN_NOTE[b.shape] || GEN_NOTE.nebula, sources:[] };
   }
   b.mesh = mesh; b.group = grp; scene.add(grp);
+  if (P36REAL){ var r36 = b.rad.far; p36rad(b); if (!b.p36pt && mesh.children[0] && r36) mesh.children[0].scale.multiplyScalar(1); }
   bodies.push(b); byId[b.id] = b; p4label(b); P4.spawned.push(b); p4trim();
   return b.id;
 }
@@ -10232,7 +10277,7 @@ function p13scale(){
   var real = MODE === 'true' || MODE === 'sys';
   var cp = (typeof currentPlace !== 'undefined' && currentPlace && currentPlace.realm === 'solar') ? currentPlace : null, nx = '';
   if (MODE === 'compressed' && cp && cp.diameterKm && cp.pos.compressed){ var kpu = kmPerUnitAt(cp.pos.compressed), N = brad(cp)/((cp.diameterKm/2)/kpu); if (N > 1.5 && isFinite(N)) nx = ' · sizes ×' + (N >= 100 ? Math.round(N/10)*10 : Math.round(N)).toLocaleString(); }
-  chip.textContent = MODE === 'true' ? 'REAL scale · sizes and distances true' : MODE === 'sys' ? 'REAL sizes · system view' : MODE === 'far' ? 'MAP · not to scale (distances squeezed)' : 'MAP · not to scale' + nx;
+  chip.textContent = MODE === 'true' ? 'REAL scale · sizes and distances true' : MODE === 'sys' ? 'REAL sizes · system view' : MODE === 'far' ? (P36REAL ? 'REAL sizes & distances · stars drawn as glows' : 'MAP · not to scale (distances squeezed)') : 'MAP · not to scale' + nx;
   chip.className = real ? 'real' : 'map';
   /* km per 100 px at the focus distance (only meaningful in real-scale modes) */
   if (!real){ bar.style.display = 'none'; return; }
@@ -10629,7 +10674,7 @@ function p18build(){
     var b = { id:id, realm:'solar', p4:true, kind:'dwarf', name:o[0], typeLine:iso ? 'Interstellar object · confirmed' : 'Comet', lblText:o[1], avoid:3, pos:{}, rad:{} };
     b.diameterKm = o[8] || 1; b.realX = o[3]*AU_KM; b.real = [0,0,0];
     var pm = p14map(p18pos(o, jd)); b.pos['true'] = pm['true']; b.pos.compressed = pm.compressed;
-    b.rad.compressed = 0.05; b.standoffK = 40; /* p20: park far enough to see it as a dot */ b.rad['true'] = Math.max((o[8] || 1)/2/1e6, 0.002);
+    b.rad.compressed = 0.01; b.standoffK = 40; /* p20: park far enough to see it as a dot */ b.rad['true'] = (o[8] || 1)/2/1e6; b.p36comet = true; /* real nucleus size; drawn as a glow (p36) */
     var per = o[2] < 1 ? fmtN(Math.pow(o[3]/(1 - o[2]), 1.5), 1) + ' years' : 'none: it passes once and leaves the solar system';
     b.rows = [['What it is', iso ? 'An object from another star system passing through ours' : 'A comet: ice and dust that grows a tail near the Sun'], ['Closest to the Sun', fmtN(o[3], 3) + ' AU'], ['Orbit shape (e)', fmtN(o[2], 4) + (o[2] >= 1 ? ' (open orbit)' : '')], ['Time to go round', per], ['Closest to the Sun on', new Date((o[7] - 2440587.5)*864e5).toISOString().slice(0, 10)], ['Size', o[8] ? 'about ' + o[8] + ' km across' : 'not measured well']];
     b.facts = [o[10], 'Its place moves on the planet clock along its real orbit (JPL elements). Drawn as a bright dot: the real object is far too small to see at this scale.'];
@@ -12067,7 +12112,7 @@ function sbvUI(){
     sbToast('Throw speed ' + (sp/1000 < 1000 ? (sp/1000).toFixed(1) + ' km/s' : (sp/1000).toExponential(2) + ' km/s') + ' \u2014 release to throw'); }, { capture:true });
   function up(e){
     if (th){ e.stopImmediatePropagation(); var v = th.v || [0,0,0], b = sbAdd(th.k, th.p0, v, { force:true }); if (b){ b.thrown = true; SBV.lock = null; SBV.auto = true; } SB.pending = null; SB.arrow.visible = false; SBV.path.visible = false; th = null; sbToast('Thrown! The camera follows it.'); SB.paused = false; $('sbPlay').textContent = '\u23f8'; return; }
-    if (down && !SB.pending && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6 && performance.now() - down[2] < 500){ var pk = sbvPick(e.clientX, e.clientY); if (pk) sbvInfo(pk); }
+    if (down && !SB.pending && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6 && performance.now() - down[2] < 500){ var pk = sbvPick(e.clientX, e.clientY); if (pk){ sbvInfo(pk); if (typeof sbvFocus === 'function') sbvFocus(pk); } else if (typeof sbvRelease === 'function') sbvRelease(); }
     down = null; }
   cv.addEventListener('pointerup', up, { capture:true });
 }
@@ -12348,13 +12393,13 @@ function p31mw(){
 }
 var p31tick0 = p31tick;
 p31tick = function(){ p31tick0(); try { p31mw(); } catch (e) { P31.mw = P31.mw || 1; console.warn('p31mw', e); }
-  if (P31.mw && P31.mw.isObject3D){ var far = MODE === 'far', ly = p31effLy(); P31.mw.visible = far; if (P31.mwSmall && !far) P31.mwSmall.visible = false; if (far){ var c = P31.mw.userData.c; P31.mw.position.set(c[0]-ship.pos[0], c[1]-ship.pos[1], c[2]-ship.pos[2]); var lg = Math.log10(Math.max(ly, 1)); P31.mw.children[0].material.opacity = 0.9*Math.max(0.15, Math.min(1, (lg - 2.5)/1.5))*0.6*p31edge(); var fs = Math.max(0, Math.min(1, (lg - 5.4)/0.7)); P31.mw.children[0].material.opacity *= (1 - fs); P31.mw.visible = P31.mw.children[0].material.opacity > 0.005; var op0 = P21.gal.children[0]; if (op0 && op0.isPoints){ op0.material.opacity = 0.55*(1 - 0.85*p31edge())*(1 - fs); op0.visible = op0.material.opacity > 0.01; } var fb0 = P21.gal.children[1]; if (fb0) fb0.visible = fs < 0.5;
+  if (P31.mw && P31.mw.isObject3D){ var far = MODE === 'far', ly = p31effLy(); P31.mw.visible = far; if (P31.mwSmall && !far) P31.mwSmall.visible = false; if (far){ var c = P31.mw.userData.c; P31.mw.position.set(c[0]-ship.pos[0], c[1]-ship.pos[1], c[2]-ship.pos[2]); var lg = Math.log10(Math.max(ly, 1)); P31.mw.children[0].material.opacity = 0.9*Math.max(0.15, Math.min(1, (lg - 2.5)/1.5))*0.6*p31edge(); var fs = P36REAL ? 0 : Math.max(0, Math.min(1, (lg - 5.4)/0.7)); P31.mw.children[0].material.opacity *= (1 - fs); P31.mw.visible = P31.mw.children[0].material.opacity > 0.005; var op0 = P21.gal.children[0]; if (op0 && op0.isPoints){ op0.material.opacity = 0.55*(1 - 0.85*p31edge())*(1 - fs); op0.visible = op0.material.opacity > 0.01; } var fb0 = P21.gal.children[1]; if (fb0) fb0.visible = fs < 0.5;
     if (P31.mwSmall){ var S2 = P31.mwSmall, c2 = S2.userData.c; S2.material.opacity = 0.85*fs; S2.visible = fs > 0.01; if (S2.visible) S2.position.set(c2[0]-ship.pos[0], c2[1]-ship.pos[1], c2[2]-ship.pos[2]); } } } };
 
 /* seen edge-on from inside the disk the drawn plane would be a bright wall: fade it out near the plane (the sky photo already shows the Milky Way band) */
 /* map distance is squeezed and galaxies are drawn big, so near another galaxy the map radius can read ~10x too small;
    when you are close to another galaxy, use that galaxy's real distance so our own Milky Way stays small behind you */
-function p31effLy(){ var ly = P21.shipLy || 0; if (MODE !== 'far'){ P31.effLy = 0; return 0; } P31.list.forEach(function(G){ var b = G.b, q = b.pos && b.pos.far; if (!q) return; dx = q[0]-ship.pos[0], dy = q[1]-ship.pos[1], dz = q[2]-ship.pos[2]; if (b.distLy > 1e5 && dx*dx+dy*dy+dz*dz < 36*G.R*G.R) ly = Math.max(ly, b.distLy); }); if (typeof P34 !== 'undefined') P34.list.forEach(function(G){ var dx = G.c[0]-ship.pos[0], dy = G.c[1]-ship.pos[1], dz = G.c[2]-ship.pos[2]; if (G.ly > 5e4 && dx*dx+dy*dy+dz*dz < 36*G.R*G.R) ly = Math.max(ly, G.ly); }); P31.effLy = ly; return ly; }
+function p31effLy(){ var ly = P21.shipLy || 0; if (MODE !== 'far'){ P31.effLy = 0; return 0; } P31.list.forEach(function(G){ var b = G.b, q = b.pos && b.pos.far; if (!q) return; var dx = q[0]-ship.pos[0], dy = q[1]-ship.pos[1], dz = q[2]-ship.pos[2]; if (b.distLy > 1e5 && dx*dx+dy*dy+dz*dz < 36*G.R*G.R) ly = Math.max(ly, b.distLy); }); if (typeof P34 !== 'undefined') P34.list.forEach(function(G){ var dx = G.c[0]-ship.pos[0], dy = G.c[1]-ship.pos[1], dz = G.c[2]-ship.pos[2]; if (G.ly > 5e4 && dx*dx+dy*dy+dz*dz < 36*G.R*G.R) ly = Math.max(ly, G.ly); }); P31.effLy = ly; return ly; }
 function p31edge(){ var g = P31.mw, c = g.userData.c, Z = new THREE.Vector3(0, 0, 1).applyQuaternion(g.quaternion), h = Math.abs((ship.pos[0]-c[0])*Z.x + (ship.pos[1]-c[1])*Z.y + (ship.pos[2]-c[2])*Z.z), H = 43700*P21.k*0.25; return Math.max(0, Math.min(1, (h - H*0.15)/H)); }
 
 /* p34: the Gaia sky photo is the Milky Way as seen from Earth; hide it once you are far outside our galaxy */
@@ -12469,7 +12514,7 @@ function p34build(row){
   var G = { name:name, pl:pl, c:[d[0]*u, d[1]*u, d[2]*u], R:R, ly:ly, op:op, sp:sp };
   var lyTxt = ly >= 1e6 ? (ly/1e6).toFixed(ly >= 1e7 ? 0 : 1) + ' million ly' : Math.round(ly/1e3) + ',000 ly';
   var typ = sp.dsph ? 'dwarf spheroidal' : sp.t === 'E' ? 'elliptical' : sp.t === 'Irr' ? 'irregular' : 'spiral';
-  G.label = p21label('<b>' + name + '</b><small>' + typ + ' galaxy &middot; ' + lyTxt + ' (est.) &middot; drawn, map size</small>', 'p34gal', function(){ return G.c; }, { show:function(){ return MODE === 'far' && !G.b && G.vis && G.ang > 0.006 && G.ang < 0.35; } });
+  G.label = p21label('<b>' + name + '</b><small>' + typ + ' galaxy &middot; ' + lyTxt + ' (est.) &middot; drawn' + (P36REAL ? ', true size (est.)' : ', map size') + '</small>', 'p34gal', function(){ return G.c; }, { show:function(){ return MODE === 'far' && !G.b && G.vis && G.ang > 0.006 && G.ang < 0.35; } });
   P34.list.push(G);
 }
 function p34tick(){
@@ -12566,7 +12611,7 @@ function p35bubble(){
 }
 /* star-map speed: never faster than ~2x the gap to the nearest object per second, and at most 60 map units/s (the map is ~245 across) */
 var p35farV0 = p23farV;
-p23farV = function(){
+if (!P36REAL) p23farV = function(){
   var v = p35farV0(), nn = nearest(), s = nn && nn.b ? nn.surf : 50;
   return Math.max(Math.min(v, 60, Math.max(s*2, 0.4)), Math.min(0.4, v));
 };
@@ -12574,14 +12619,359 @@ function p35tick(){
   P35.fc++;
   try { p35bubble(); } catch (e) {}
   if (MODE !== 'far' || trip || journey) return;
-  var nn = nearest(), b = nn && nn.b;
+  var b = null, bd = Infinity; activeList.forEach(function(x){ if (x.vol || x.kind !== 'star' || !x.pos.far) return; var dx = dist3(ship.pos, x.pos.far); if (dx < bd){ bd = dx; b = x; } }); /* nearest STAR (a star inside a cluster used to be skipped) */
   if (!b || b.vol || b.kind !== 'star' || !b.pos.far || b.id === 'sun_far' || /^sun/.test(b.id)) return;
   /* the ship is pushed back at 1.12 x the star's drawn radius; touching that while thrusting forward = fly in */
   var c = b.pos.far, d = dist3(ship.pos, c), R = brad(b), f = fwd(), to = norm3([c[0]-ship.pos[0], c[1]-ship.pos[1], c[2]-ship.pos[2]]);
-  if (d < R*1.35 && curSpeed > 0 && f[0]*to[0]+f[1]*to[1]+f[2]*to[2] > 0.3) p35enter(b);
+  if ((P36REAL ? d < 0.002 : d < R*1.35) && curSpeed > 0 && f[0]*to[0]+f[1]*to[1]+f[2]*to[2] > 0.3) p35enter(b);
 }
 var p20tick_p35 = p20tick;
 p20tick = function(){ p20tick_p35(); try { p35tick(); } catch (e) { console.warn('p35', e); } };
+
+
+/* Phase 36 (Dec 13): REAL SIZE everywhere outside the Solar System (default). 1 map unit = 1 light-year, every star, cluster and galaxy at its
+   true position and true size; the ship/camera is the floating origin (everything is placed relative to it each frame) and the depth buffer is
+   logarithmic, so planets-to-universe fits. Stars are far too small to see at real size, so they are drawn as point-light glows that keep a fixed
+   on-screen size. "Compressed map" (old squeezed log map) is still available from the Real size checkbox. */
+var P36 = { fc:0 };
+/* star-map free-flight speed at real scale: the chosen speed, but never more than 1.5x the gap to the nearest object per second (no overshoot) */
+if (P36REAL){
+  var p36farV0 = p23farV;
+  p23farV = function(){ var vly = speedC()/3.156e7, nn = nearest(), s = nn && nn.b ? nn.surf : 1e3; return Math.max(Math.min(vly, Math.max(s*1.5, 3e-4)), Math.min(vly, 3e-4), s < 2 ? s*1.0 : 0, s < 0.02 ? 2.5e-4 : 0); }; /* near a star you can always fly in within a few seconds */
+}
+function p36glows(){
+  if (MODE !== 'far') return;
+  for (var i = 0; i < bodies.length; i++){ var b = bodies[i]; if (b.realm !== 'far' || !b.p36pt || !b.group || !b.group.visible) continue;
+    var r = brad(b) || 1e-7; b.group.scale.setScalar(r);
+    var q = bpos(b), d = dist3(q, ship.pos), k = Math.max(0.012, Math.min(0.05, 0.05 - 0.01*Math.log10(Math.max(d, 1e-4) + 1)));
+    b.group.children.forEach(function(ch){ if (ch.isSprite){ if (ch.material.sizeAttenuation !== false){ ch.material.sizeAttenuation = false; ch.material.needsUpdate = true; } ch.scale.set(k/r, k/r, 1); } else if (ch.isMesh) ch.visible = d < r*400; });
+  }
+}
+function p36chip(){
+  if (MODE !== 'far') return; var ch = $('scaleChip') || document.querySelector('.chip.map, #chip'); 
+  var els = document.querySelectorAll('.map, .real'); els.forEach(function(e){ if (/MAP · not to scale \(distances squeezed\)|REAL sizes & distances/.test(e.textContent)){ e.textContent = P36REAL ? 'REAL sizes & distances · stars drawn as glows' : 'MAP · not to scale (distances squeezed)'; e.className = P36REAL ? 'real' : 'map'; } });
+}
+function p36tick(){ P36.fc++; if (!P36REAL) { if (P36.fc % 10 === 0) try { p36chip(); } catch (e) {} return; } try { p36glows(); } catch (e) {} if (P36.fc % 10 === 0) try { p36chip(); } catch (e) {} }
+var p20tick_p36 = p20tick;
+p20tick = function(){ p20tick_p36(); try { p36tick(); } catch (e) {} };
+/* Real size checkbox: in the Solar System it switches the planets' scale as before; out in space it switches the star map between REAL and Compressed (reloads) */
+(function(){
+  var cb = $('p33real'); if (!cb) return;
+  var nc = cb.cloneNode(true); cb.parentNode.replaceChild(nc, cb);
+  nc.addEventListener('change', function(){ var want = this.checked, solar = MODE === 'true' || MODE === 'compressed';
+    if (solar){ if ((MODE === 'true') !== want){ var bm = $('btnMode'); if (bm) bm.click(); } this.blur(); return; }
+    try { localStorage.setItem('seMap', want ? 'real' : 'compressed'); } catch (e) {}
+    toast(want ? 'Switching to REAL sizes and distances...' : 'Switching to the compressed map (not to scale)...');
+    setTimeout(function(){ location.href = location.pathname + '?explore&map=' + (want ? 'real' : 'compressed'); }, 400); });
+})();
+p33tick = function(){ var r = $('p33real'), p = $('p33pads'); if (!r) return;
+  var solar = MODE === 'true' || MODE === 'compressed'; r.checked = solar ? MODE === 'true' : P36REAL; r.parentNode.classList.remove('dim'); r.disabled = false;
+  p.checked = document.body.classList.contains('p11pads'); };
+/* comets: tiny real nucleus drawn as a small glow; a tail only inside ~5 AU of the Sun, pointing away from it, longer when closer (est.) */
+var P36c = { cone:null };
+function p36comets(){
+  if (MODE !== 'true' && MODE !== 'compressed') return;
+  var sun = byId.sun && bpos(byId.sun); if (!sun) return;
+  if (!P36c.cone){ P36c.cone = new THREE.ConeGeometry(0.5, 1, 12, 1, true); P36c.cone.translate(0, -0.5, 0); P36c.cone.rotateX(Math.PI); }
+  bodies.forEach(function(b){ if (!b.p36comet || !b.group || !b.group.visible) return;
+    var r = brad(b) || 1e-6;
+    if (!b.p36g){ var iso = /Interstellar/.test(b.typeLine || ''); b.p36g = new THREE.Sprite(new THREE.SpriteMaterial({ map:p31dot(), color:iso ? 0xffa0b4 : 0xbfefff, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, sizeAttenuation:false })); b.group.add(b.p36g);
+      b.p36t = new THREE.Mesh(P36c.cone, new THREE.MeshBasicMaterial({ color:0xa8d8ff, transparent:true, opacity:0.22, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide })); b.p36t.frustumCulled = false; b.group.add(b.p36t); }
+    if (b.mesh) b.mesh.visible = true;
+    var k = 0.012; b.p36g.scale.set(k/r, k/r, 1);
+    var real = b.real || [0, 0, 0], rAU = Math.sqrt(real[0]*real[0]+real[1]*real[1]+real[2]*real[2])/AU_KM;
+    if (rAU > 5 || !isFinite(rAU)){ b.p36t.visible = false; return; }
+    var q = bpos(b), away = norm3([q[0]-sun[0], q[1]-sun[1], q[2]-sun[2]]), Lkm = Math.min(3e7, 1.5e7/Math.max(rAU*rAU, 0.05))*Math.max(0, Math.min(1, (5 - rAU)/2)), Lu = Lkm/kmPerUnitAt(q);
+    b.p36t.visible = Lu > 0; b.p36t.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(away[0], away[1], away[2]));
+    b.p36t.scale.set(Lu*0.06/r, Lu/r, Lu*0.06/r);
+  });
+}
+var p20tick_p36c = p20tick;
+p20tick = function(){ p20tick_p36c(); try { p36comets(); } catch (e) {} if (!(P36REAL && MODE === 'far') && window.__dots && !window.__dots.visible) window.__dots.visible = true; if (P36REAL && MODE === 'far'){ try { var sk = window.__dots && window.__dots.children[0]; if (sk && sk.isMesh) sk.visible = (P21.shipLy || 0) < 3000; if (window.__dots) window.__dots.visible = (P21.shipLy || 0) < 3000; var g0 = P21.gal && P21.gal.children[0]; if (g0 && g0.isPoints){ g0.material.opacity *= 0.5; if ((P21.shipLy || 0) > 5000) g0.visible = false; } } catch (e) {} } };
+
+
+/* Phase 37 (Dec 13): Sandbox camera - no more auto zoom-out fighting the player. The camera only auto-frames for 2.5 s after a preset starts;
+   tap/click a body to fly to it and follow it (stays centred, orbit + zoom freely around it); tap empty space or Esc to let go.
+   If the followed body merges, the camera follows the body it merged into. */
+function sbvFocus(b){ SBV.lock = b; SBV.auto = false; SBV.lockT = performance.now(); SBV.zoomUntil = 0; SBV.autoZoomUntil = 0; var V = SB.view, minD = b.r*(SB.sizeMul || 1)*1.3; if (V.D < minD) V.D = minD; /* keep the player's zoom; only push out if the camera would be inside the body */ }
+function sbvRelease(){ if (!SBV.lock) return; SBV.lock = null; SBV.zoomUntil = 0; try { var p = $('sbPanel'); if (p && p.classList) p.classList.add('hidden'); } catch (e) {} }
+sbvCamTick = function(list){
+  var V = SB.view, now = performance.now(); if (!list.length) return;
+  if (SBV.lock && !SBV.lock.alive){ var lp = SBV.lock.p, best = null, bd = Infinity; list.forEach(function(b){ if (!b.alive || b.debris) return; var d = dist3(b.p, lp) - b.r; if (d < bd){ bd = d; best = b; } }); SBV.lock = best; if (best){ var mD = best.r*(SB.sizeMul || 1)*1.3; if (V.D < mD) V.D = mD; SBV.lockT = now - 1e4; try { sbvInfo(best); } catch (e) {} } }
+  if (SBV.lock){ var p = SBV.lock.p, glide = now - (SBV.lockT || 0) < 700; for (var i = 0; i < 3; i++) V.tgt[i] = glide ? V.tgt[i] + (p[i] - V.tgt[i])*0.25 : p[i]; /* translate with the body only: zoom and angle stay as the player set them */ return; }
+  if (!SBV.auto) return;
+  var main = list.filter(function(b){ return !b.debris && b.k !== 'gstar'; }).sort(function(x, y){ return y.m - x.m; }).slice(0, 6); if (!main.length) return;
+  var M = 0, c = [0,0,0]; main.forEach(function(b){ M += b.m; for (var i = 0; i < 3; i++) c[i] += b.p[i]*b.m; }); for (var j = 0; j < 3; j++) c[j] /= M;
+  if (main[0].m > 20*(main[1] ? main[1].m : 0)) c = main[0].p.slice();
+  for (var k = 0; k < 3; k++) V.tgt[k] += (c[k] - V.tgt[k])*0.12;
+  /* frame the scene only right after a preset starts, and never after the player zooms */
+  if (now < (SBV.autoZoomUntil || 0) && (SBV.userZoomT || 0) < (SBV.autoZoomUntil || 0) - 2500){ var R = 0; main.forEach(function(b){ R = Math.max(R, dist3(b.p, V.tgt) + b.r*SB.sizeMul); });
+    var want = Math.max(R*2.2, main[0].r*SB.sizeMul*5); if (isFinite(want) && want > 0) V.D += (want - V.D)*0.06; }
+};
+SB_PRESETS.forEach(function(p){ var f = p[2]; p[2] = function(){ SBV.autoZoomUntil = performance.now() + 2500; SBV.userZoomT = 0; return f.apply(this, arguments); }; });
+window.addEventListener('keydown', function(e){ if (e.key === 'Escape' && document.body.classList.contains('sbOn') && SBV.lock){ sbvRelease(); } });
+(function(){ var cv = SB.renderer && SB.renderer.domElement; if (!cv) return; ['touchstart', 'touchmove'].forEach(function(ev){ cv.addEventListener(ev, function(e){ if (e.touches && e.touches.length > 1) SBV.userZoomT = performance.now(); }, { capture:true, passive:true }); }); })();
+
+
+/* ---------- Phase 38: impacts you can watch (slow motion holds through the aftermath, ejecta plume, honest time label) + sandbox time controls ---------- */
+var P38 = { imp:null };
+function p38fmt(s){ return sbFmtT(s); }
+(function(){
+  var col0 = sbCollide;
+  sbCollide = function(a, b){
+    if (a.debris || b.debris) return col0.apply(this, arguments);
+    var big = a.m >= b.m ? a : b, sm = big === a ? b : a, n = norm3([sm.p[0]-big.p[0], sm.p[1]-big.p[1], sm.p[2]-big.p[2]]);
+    var cp = [big.p[0] + n[0]*big.r, big.p[1] + n[1]*big.r, big.p[2] + n[2]*big.r], vrel = [sm.v[0]-big.v[0], sm.v[1]-big.v[1], sm.v[2]-big.v[2]], vimp = Math.sqrt(vrel[0]*vrel[0] + vrel[1]*vrel[1] + vrel[2]*vrel[2]);
+    var smM = sm.m, smR = sm.r, wasBH = big.k === 'bh' || sm.k === 'bh', id0 = SB.nextId;
+    var r = col0.apply(this, arguments);
+    var hold = big.alive ? big : sm.alive ? sm : null; if (!hold) return r;
+    /* mark debris made by the base code as hot */
+    SB.bodies.forEach(function(o){ if (o.debris && o.id >= id0){ o.hotSim = SB.t; } });
+    if (!wasBH){ cp = [hold.p[0] + n[0]*hold.r*1.02, hold.p[1] + n[1]*hold.r*1.02, hold.p[2] + n[2]*hold.r*1.02]; p38plume(hold, cp, n, vrel, vimp, smM, smR); } /* after a merge the body is bigger, so launch from its new surface */
+    var vesc = Math.sqrt(2*SB.G*hold.m/Math.max(hold.r, 1)), tau = hold.r/Math.max(vesc, 1); /* seconds for ejecta to cross one radius */
+    if (wasBH) tau = Math.max(hold.r/SB.c*50, 1e-3);
+    var user = (P38.imp && P38.imp.user) || SBV.savedSpeed || SB.speed;
+    P38.imp = { t:performance.now(), user:user, slow:Math.max(tau/2, 1e-3), body:hold, cool:tau*30, simT:SB.t };
+    SBV.savedSpeed = 0; SBV.slowUntil = 0;
+    return r;
+  };
+})();
+function p38plume(big, cp, n, vrel, vimp, smM, smR){ /* ejecta: many pieces from the contact point; speeds spread so some escape, some fall back, some orbit */
+  if (SB.limitHit) return;
+  var N = Math.min(IS_PHONE ? 70 : 140, Math.max(40, SB.maxDebris())), vesc = Math.sqrt(2*SB.G*big.m/big.r);
+  var vt = norm3([vrel[0] - n[0]*(vrel[0]*n[0] + vrel[1]*n[1] + vrel[2]*n[2]), vrel[1] - n[1]*(vrel[0]*n[0] + vrel[1]*n[1] + vrel[2]*n[2]), vrel[2] - n[2]*(vrel[0]*n[0] + vrel[1]*n[1] + vrel[2]*n[2])]);
+  if (!(vt[0]*vt[0] + vt[1]*vt[1] + vt[2]*vt[2] > 0.1)) vt = norm3([n[1], -n[0], 0.3]);
+  var Mej = Math.min(smM*1.0, big.m*0.02), mEach = Mej/N; big.m = Math.max(big.m - Mej, big.m*0.5);
+  var vmax = Math.max(vesc*1.5, Math.min(vimp*0.6, vesc*3));
+  for (var i = 0; i < N; i++){
+    var u = Math.random(), sp = vesc*(0.25 + 1.25*Math.pow(u, 0.7)); if (sp > vmax) sp = vmax; /* ~20% above escape speed */
+    var cone = 0.35 + Math.random()*0.9, ph = Math.random()*6.283, w = [Math.cos(ph), Math.sin(ph)];
+    var e1 = vt, e2 = norm3([n[1]*e1[2]-n[2]*e1[1], n[2]*e1[0]-n[0]*e1[2], n[0]*e1[1]-n[1]*e1[0]]);
+    var d = norm3([n[0] + Math.tan(cone*0.6)*(w[0]*e1[0] + w[1]*e2[0]) + e1[0]*0.6, n[1] + Math.tan(cone*0.6)*(w[0]*e1[1] + w[1]*e2[1]) + e1[1]*0.6, n[2] + Math.tan(cone*0.6)*(w[0]*e1[2] + w[1]*e2[2]) + e1[2]*0.6]);
+    var p0 = [cp[0] + n[0]*big.r*0.03 + d[0]*big.r*0.02, cp[1] + n[1]*big.r*0.03 + d[1]*big.r*0.02, cp[2] + n[2]*big.r*0.03 + d[2]*big.r*0.02];
+    var o = sbAdd({ n:'ejecta', m:mEach, r:Math.min(Math.max(smR*0.08, big.r*0.004), big.r*0.01), col:0xffb070, k:'debris' }, p0, [big.v[0] + d[0]*sp, big.v[1] + d[1]*sp, big.v[2] + d[2]*sp], { debris:true, force:true, name:'Ejecta (hot)' });
+    if (o){ o.hotSim = SB.t; o.hot = performance.now(); }
+  }
+}
+function p38tick(){
+  if (!SB.on) return;
+  var I = P38.imp, note = $('p38slow');
+  if (!note && $('sbWrap')){ note = document.createElement('div'); note.id = 'p38slow'; note.innerHTML = '<span id="p38slowT"></span> <button id="p38skip">Normal speed</button>'; $('sbWrap').appendChild(note);
+    $('p38skip').onclick = function(){ if (P38.imp){ SB.speed = P38.imp.user; P38.imp = null; } else if (SBV.savedSpeed){ SB.speed = SBV.savedSpeed; SBV.savedSpeed = 0; SBV.slowUntil = 0; } var sl = $('sbSpeed'); if (sl) sl.value = Math.log10(SB.speed); }; }
+  /* keep fresh debris glowing while it is hot (cooling measured in sim time) */
+  if (I || SB.bodies.length < 600) SB.bodies.forEach(function(o){ if (o.hotSim != null){ var age = SB.t - o.hotSim, cool = (I && I.cool) || 3e4; if (age < cool) o.hot = performance.now() - 3000*age/cool; else o.hotSim = null; } });
+  if (I){
+    if (!I.body.alive){ var nb = null; SB.bodies.forEach(function(o){ if (!o.debris && (!nb || o.m > nb.m)) nb = o; }); if (nb) I.body = nb; }
+    var age = (performance.now() - I.t)/1000, HOLD = 9, RAMP = 3, sp;
+    if (SB.paused){ I.t += 16; }
+    if (age < 0.6) sp = Math.exp(Math.log(Math.max(SB.speed, 1e-6)) + (Math.log(I.slow) - Math.log(Math.max(SB.speed, 1e-6)))*Math.min(1, age/0.6));
+    else if (age < HOLD) sp = I.slow;
+    else if (age < HOLD + RAMP){ var f = (age - HOLD)/RAMP; f = f*f*(3 - 2*f); sp = Math.exp(Math.log(I.slow) + (Math.log(I.user) - Math.log(I.slow))*f); }
+    else { sp = I.user; P38.imp = null; }
+    SB.speed = sp; SBV.savedSpeed = 0; SBV.slowUntil = 0; var sl = $('sbSpeed'); if (sl) sl.value = Math.log10(SB.speed);
+  }
+  var slowNow = !!P38.imp || !!SBV.savedSpeed;
+  if (note){ note.style.display = slowNow ? '' : 'none'; if (slowNow) $('p38slowT').textContent = (P38.imp ? (((performance.now() - P38.imp.t)/1000 < 9) ? 'Impact \u2014 slow motion' : 'Back to your speed') : 'Slow motion (impact coming)') + ': 1 s = ' + p38fmt(SB.speed); }
+  p38timeUI();
+}
+/* hold the approach slow-mo while an impact is playing out */
+(function(){ var s0 = sbvSlowmo; sbvSlowmo = function(list){ try { p38tick(); } catch (e) { if (!P38.err){ P38.err = 1; console.warn(e); } } if (P38.imp) return; return s0.apply(this, arguments); }; })();
+SB_PRESETS.forEach(function(p){ var f = p[2]; p[2] = function(){ P38.imp = null; return f.apply(this, arguments); }; });
+/* ---------- time controls: presets, -/+ notches, readout (tap to type), step when paused ---------- */
+var P38N = [[1, 'real time'], [60, '1 min/s'], [3600, '1 hr/s'], [86400, '1 day/s'], [604800, '1 wk/s'], [2629800, '1 mo/s'], [31557600, '1 yr/s'], [3.15576e8, '10 yr/s'], [3.15576e9, '100 yr/s'], [3.15576e10, '1,000 yr/s'], [3.15576e11, '10k yr/s'], [3.15576e12, '100k yr/s'], [3.15576e13, '1 Myr/s'], [3.15576e14, '10 Myr/s'], [3.15576e15, '100 Myr/s']];
+function p38notch(dir){ var s = SB.speed, i; if (dir > 0){ for (i = 0; i < P38N.length; i++) if (P38N[i][0] > s*1.01) break; i = Math.min(i, P38N.length - 1); } else { for (i = P38N.length - 1; i >= 0; i--) if (P38N[i][0] < s*0.99) break; i = Math.max(i, 0); } p38set(P38N[i][0]); }
+function p38set(v){ P38.imp = null; SBV.savedSpeed = 0; SBV.slowUntil = 0; SB.speed = Math.max(1e-2, Math.min(1e16, v)); var sl = $('sbSpeed'); if (sl) sl.value = Math.log10(SB.speed); }
+function p38parse(t){ t = String(t).toLowerCase().replace(/,/g, '').trim(); var m = t.match(/^([\d.e+-]+)\s*([a-z]*)/); if (!m) return null; var v = parseFloat(m[1]), u = m[2] || 's'; if (!(v > 0)) return null;
+  var U = { s:1, sec:1, min:60, m:60, h:3600, hr:3600, hour:3600, d:86400, day:86400, w:604800, wk:604800, week:604800, mo:2629800, month:2629800, y:31557600, yr:31557600, year:31557600, kyr:3.15576e10, myr:3.15576e13, gyr:3.15576e16, x:1 };
+  var k = Object.keys(U).filter(function(q){ return u === q || u === q + 's'; })[0]; return k ? v*U[k] : null; }
+function p38timeUI(){
+  var bar = $('p38time'), tm = $('sbTime'); if (!tm) return;
+  if (!bar){ bar = document.createElement('div'); bar.id = 'p38time';
+    var opts = P38N.map(function(n, i){ return '<option value="' + i + '">' + n[1] + '</option>'; }).join('');
+    bar.innerHTML = '<button id="p38minus" title="slower">\u2212</button><button id="p38read" title="tap to type a speed, e.g. 2 day or 500 yr"></button><button id="p38plus" title="faster">+</button><select id="p38pre" title="speed presets"><option value="">presets</option>' + opts + '</select><button id="p38step" title="step forward (when paused)">step \u25b8</button>';
+    tm.parentNode.insertBefore(bar, tm);
+    $('p38minus').onclick = function(){ p38notch(-1); }; $('p38plus').onclick = function(){ p38notch(1); };
+    $('p38pre').onchange = function(){ if (this.value !== '') p38set(P38N[+this.value][0]); this.value = ''; };
+    $('p38read').onclick = function(){ var t = prompt('Speed: how much sim time per real second? (e.g. 1 hr, 2 day, 500 yr)', ''); if (t == null) return; var v = p38parse(t); if (v) p38set(v); };
+    $('p38step').onclick = function(){ SB.paused = true; var pb = $('sbPlay'); if (pb) pb.textContent = '\u25b6'; var target = SB.speed/10, done = 0, n = 0, t0 = performance.now(); if (!SB.accelInit){ sbAccel(SB.bodies); SB.accelInit = true; }
+      while (done < target && n < 4000 && performance.now() - t0 < 60 && SB.bodies.length){ var dt = Math.min(sbDt(SB.bodies), target - done); if (!(dt > 0)) break; sbStep(dt); done += dt; n++; } sbRecord && sbRecord(); };
+    var sl = $('sbSpeed'); if (sl){ sl.addEventListener('change', function(){ var v = Math.pow(10, +sl.value), best = P38N[0][0]; P38N.forEach(function(q){ if (Math.abs(Math.log10(q[0]) - Math.log10(v)) < Math.abs(Math.log10(best) - Math.log10(v))) best = q[0]; }); if (Math.abs(Math.log10(best) - Math.log10(v)) < 0.25) p38set(best); }); }
+  }
+  var tr = tm.getBoundingClientRect(); if (tr.height) bar.style.bottom = Math.round(innerHeight - tr.top + 6) + 'px';
+  var r = $('p38read'), txt = (SB.paused ? 'paused \u00b7 ' : '') + '1 s = ' + sbFmtT(SB.speed); if (r && r.textContent !== txt) r.textContent = txt;
+}
+
+
+/* ---------- Phase 39: Reset (back to the start of the current scenario) + Clear all with a confirm ---------- */
+var P39 = { snap:null, preset:-1 };
+function p39copyBody(b){ var o = {}; Object.keys(b).forEach(function(k){ var v = b[k]; if (v == null || typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') o[k] = v; else if (Array.isArray(v) && v.every(function(x){ return typeof x === 'number'; })) o[k] = v.slice(); }); return o; }
+function p39snap(){ if (!SB.bodies) return; P39.snap = { bodies:SB.bodies.filter(function(b){ return b.alive; }).map(p39copyBody), speed:SB.speed, t:SB.t, nextId:SB.nextId, future:SB.future ? 1 : 0, nova:SB.nova ? 1 : 0 }; }
+function p39reset(){
+  var lockId = SBV && SBV.lock ? SBV.lock.id : null, V = SB.view, keepD = V.D, keepT = V.tgt.slice();
+  if (P39.preset >= 0 && P39.snap && (P39.snap.future || P39.snap.nova)){ SB_PRESETS[P39.preset][2](); }
+  else if (P39.snap){ var s = P39.snap; sbClear(); s.bodies.forEach(function(o){ var b = p39copyBody(o); b.a = [0,0,0]; b.alive = true; SB.bodies.push(b); }); SB.speed = s.speed; SB.t = s.t; SB.nextId = Math.max(SB.nextId || 0, s.nextId || 0); SB.accelInit = false; sbDirty(); }
+  else if (P39.preset >= 0) SB_PRESETS[P39.preset][2]();
+  else return;
+  if (typeof P38 !== 'undefined') P38.imp = null; SBV.savedSpeed = 0; SBV.slowUntil = 0; SBV.hist = {}; SBV.fx = [];
+  var sl = $('sbSpeed'); if (sl) sl.value = Math.log10(SB.speed);
+  var r = $('sbResult'); if (r) r.style.display = 'none';
+  if (lockId != null){ var nb = SB.bodies.filter(function(b){ return b.id === lockId; })[0]; if (nb){ SBV.lock = nb; SBV.lockT = performance.now() - 1e4; V.D = keepD; for (var i = 0; i < 3; i++) V.tgt[i] = nb.p[i]; } else SBV.lock = null; }
+  SBV.autoZoomUntil = 0; try { sbToast('Reset to the start of this scenario'); } catch (e) {}
+}
+SB_PRESETS.forEach(function(p, i){ var f = p[2]; p[2] = function(){ var r = f.apply(this, arguments); P39.preset = i; p39snap(); return r; }; });
+(function(){ var a0 = sbAdd; sbAdd = function(type, pos, vel, extra){ var b = a0.apply(this, arguments); if (b && !SB._inPreset && !b.debris && !P39.inReset){ setTimeout(function(){ if (b.alive) p39snap(); }, 0); } return b; }; })();
+function p39ui(){
+  var top = $('sbTop'); if (!top || $('p39reset')) return;
+  var bt = document.createElement('button'); bt.id = 'p39reset'; bt.title = 'Reset this scenario to its start (R)'; bt.textContent = '\u27f2 Reset';
+  bt.onclick = function(){ p39reset(); }; var clr = $('sbClearBtn'); top.insertBefore(bt, clr || null);
+  if (clr){ clr.textContent = 'Clear all'; clr.onclick = function(){ if (!SB.bodies.length || confirm('Clear everything from the sandbox?')){ sbClear(); P39.snap = null; P39.preset = -1; SBV.lock = null; } }; }
+  var pl = $('sbPlay'); if (pl) pl.addEventListener('click', function(){ if (!SB.paused && SB.replay == null && SB.bodies.length && (!P39.snap || P39.dirty)){ p39snap(); P39.dirty = false; } });
+}
+window.addEventListener('keydown', function(e){ if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey && document.body.classList.contains('sbOn')){ var t = e.target && e.target.tagName; if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return; p39reset(); } });
+(function(){ var s0 = sbvSlowmo; sbvSlowmo = function(list){ try { p39ui(); } catch (e) {} return s0.apply(this, arguments); }; })();
+
+
+/* ---------- Phase 41: "Actual similar stars / planets" - closest real objects by mass from data the game has ---------- */
+var P41_STARS = [ /* published masses (est.), Suns; distance in light-years */
+  ['Sun', 1, 0], ['Proxima Centauri', 0.122, 4.24], ['Alpha Centauri A', 1.08, 4.37], ['Alpha Centauri B', 0.91, 4.37], ["Barnard's Star", 0.16, 5.96], ['Sirius A', 2.06, 8.6], ['Sirius B (white dwarf)', 1.02, 8.6],
+  ['Procyon A', 1.5, 11.5], ['Altair', 1.86, 16.7], ['Vega', 2.14, 25], ['Arcturus', 1.08, 36.7], ['Aldebaran', 1.16, 65], ['Regulus A', 3.8, 79], ['Polaris A', 5.4, 433], ['Spica A', 11.4, 250], ['Spica B', 7.2, 250],
+  ['Mimosa (Beta Crucis)', 16, 280], ['Antares', 12, 550], ['Betelgeuse', 17, 550], ['Rigel', 21, 860], ['Deneb', 19, 2600], ['Achernar', 6.7, 139], ['Canopus', 8, 310], ['Bellatrix', 7.7, 250], ['Eta Carinae A', 100, 7500], ['R136a1', 200, 163000] ];
+var P41_BH = [['Cygnus X-1', 21.2, '7,200 ly'], ['GW150914 merged black hole', 62, '1.3 billion ly'], ['Sgr A* (Milky Way centre)', 4.3e6, '26,700 ly'], ['M31* (Andromeda centre)', 1.4e8, '2.5 million ly'], ['M87*', 6.5e9, '53.5 million ly'], ['NGC 4889 black hole', 2.1e10, '308 million ly'], ['TON 618', 4.07e10, '10.8 billion ly (light-travel)']];
+var P41_SS = [['Mercury', 0.0553, 'planet'], ['Venus', 0.815, 'planet'], ['Earth', 1, 'planet'], ['Mars', 0.107, 'planet'], ['Jupiter', 317.8, 'planet'], ['Saturn', 95.2, 'planet'], ['Uranus', 14.5, 'planet'], ['Neptune', 17.1, 'planet'],
+  ['Moon', 0.0123, 'moon'], ['Io', 0.015, 'moon'], ['Europa', 0.008, 'moon'], ['Ganymede', 0.0248, 'moon'], ['Titan', 0.0225, 'moon'], ['Pluto', 0.0022, 'dwarf planet'], ['Ceres', 0.000157, 'dwarf planet']];
+function p41list(kind, mass){ /* mass in Suns for stellar kinds, Earth masses for planet kinds */
+  if (kind === 'auto' || kind === 'vms') kind = mass >= 1e4 || mass > 150 ? 'bh' : mass < 0.0124 ? 'gas' : 'star'; if (kind === 'gas' && arguments[2] === 'suns') mass = mass*332946;
+  var stellar = kind === 'star' || kind === 'bh' || kind === 'ns' || kind === 'wd', out = [];
+  if (kind === 'bh'){ P41_BH.forEach(function(s){ out.push({ n:s[0], m:s[1], u:'Suns', d:s[2], src:'published est.' }); }); }
+  if (stellar && kind !== 'bh'){ P41_STARS.forEach(function(s){ out.push({ n:s[0], m:s[1], u:'Suns', d:s[2] ? s[2] + ' ly' : 'here', src:'published est.' }); });
+    try { var seen = {}; (window.EXO_ROWS || EXO_ROWS || []).forEach(function(r){ if (r.st_mass && !seen[r.hostname]){ seen[r.hostname] = 1; out.push({ n:r.hostname, m:r.st_mass, u:'Suns', d:(r.sy_dist*3.2616).toFixed(1) + ' ly', src:'NASA Exoplanet Archive' }); } }); } catch (e) {} }
+  else if (!stellar) { P41_SS.forEach(function(s){ out.push({ n:s[0], m:s[1], u:'Earth masses', d:'Solar System', src:'NASA' }); });
+    try { (window.EXO_ROWS || EXO_ROWS || []).forEach(function(r){ if (r.pl_bmasse) out.push({ n:r.pl_name, m:r.pl_bmasse, u:'Earth masses', d:(r.sy_dist*3.2616).toFixed(1) + ' ly', src:'NASA Exoplanet Archive' }); }); } catch (e) {} }
+  var dedup = {}; out = out.filter(function(o){ if (dedup[o.n]) return false; dedup[o.n] = 1; return o.m > 0; });
+  out.forEach(function(o){ o.k = Math.abs(Math.log(o.m/mass)); }); out.sort(function(a, b){ return a.k - b.k; });
+  return out.slice(0, 5);
+}
+function p41html(kind, mass){ var unitS = kind === 'auto' || kind === 'vms'; var L = p41list(kind, mass, unitS ? 'suns' : ''); if (!L.length) return ''; var mm = unitS && mass < 0.0124 ? mass*332946 : mass, best = L[0] ? Math.abs(L[0].m/mm - 1) : 9, none = best > 0.5 ? '<div class="p41none">No known match. Built from physics (est.)</div>' : '';
+  return '<div class="p41"><b>Actual similar ' + (kind === 'star' || kind === 'bh' || kind === 'ns' || kind === 'wd' ? 'stars' : 'objects') + '</b> (by mass, from the game\u2019s data)' + none + L.map(function(o, i){ var pc = (o.m/mm - 1)*100;
+    return '<button class="p41b" data-m="' + o.m + '" data-n="' + o.n.replace(/"/g, '') + '">' + o.n + ' \u00b7 ' + (o.m < 0.01 ? o.m.toExponential(2) : o.m.toPrecision(3)) + ' ' + o.u + ' \u00b7 ' + o.d + ' \u00b7 ' + (Math.abs(pc) < 0.5 ? 'match' : (pc > 0 ? '+' : '') + (Math.abs(pc) < 100 ? pc.toFixed(0) : pc.toFixed(0)) + '%') + '</button>'; }).join('') + '<div class="sbSmall">Tap one to use its real mass. Masses: NASA, NASA Exoplanet Archive, or published estimates.</div></div>'; }
+
+
+/* ---------- Phase 40: manual building - more real objects, "make your own" from a typed mass (properties derived, est.), edit panel, helpers, duplicate/delete ---------- */
+(function(){
+  var MS = 1.989e30, ME = 5.972e24, RS = 6.957e8, RE = 6.371e6;
+  var add = {
+    sun:{ n:'Sun (copy)', m:MS, r:RS, col:0xfff4ea, k:'star' },
+    mercury:{ n:'Mercury', m:3.301e23, r:2.4397e6, col:0x9a8f86, k:'planet', rho:5427, g:3.7 },
+    venus:{ n:'Venus', m:4.867e24, r:6.0518e6, col:0xe8c890, k:'planet', rho:5243, g:8.87 },
+    saturn:{ n:'Saturn', m:5.683e26, r:5.8232e7, col:0xe3cf9a, k:'planet', rho:687, g:10.44 },
+    uranus:{ n:'Uranus', m:8.681e25, r:2.5362e7, col:0x9fe0e8, k:'planet', rho:1270, g:8.69 },
+    neptune:{ n:'Neptune', m:1.024e26, r:2.4622e7, col:0x4a70e0, k:'planet', rho:1638, g:11.15 },
+    io:{ n:'Io', m:8.932e22, r:1.8216e6, col:0xe8d060, k:'moon', rho:3528 },
+    europa:{ n:'Europa', m:4.8e22, r:1.5608e6, col:0xd8c8b0, k:'moon', rho:3013 },
+    ganymede:{ n:'Ganymede', m:1.4819e23, r:2.6341e6, col:0xa89c90, k:'moon', rho:1936 },
+    titan:{ n:'Titan', m:1.3452e23, r:2.5747e6, col:0xd8a050, k:'moon', rho:1880 },
+    pluto:{ n:'Pluto', m:1.303e22, r:1.1883e6, col:0xd8c0a8, k:'moon', rho:1854 },
+    ceres:{ n:'Ceres', m:9.38e20, r:4.697e5, col:0x8a8580, k:'ast', rho:2162 }
+  };
+  for (var k in add) if (!SB_TYPES[k]) SB_TYPES[k] = add[k];
+})();
+var P40 = { n:0 };
+function p40star(M){ /* M in Suns -> est. main-sequence properties */
+  var L = M < 0.43 ? 0.23*Math.pow(M, 2.3) : M < 2 ? Math.pow(M, 4) : M < 55 ? 1.4*Math.pow(M, 3.5) : 32000*M;
+  var R = M < 1 ? Math.pow(M, 0.8) : Math.pow(M, 0.57), T = 5772*Math.pow(L/(R*R), 0.25);
+  var cls = T >= 30000 ? 'O' : T >= 10000 ? 'B' : T >= 7500 ? 'A' : T >= 6000 ? 'F' : T >= 5200 ? 'G' : T >= 3700 ? 'K' : 'M';
+  var life = 1e10*Math.pow(M, -2.5), bub = Math.max(5, Math.min(3000, 120*Math.sqrt(L)));
+  var fate = M < 0.5 ? 'slowly becomes a helium white dwarf (takes longer than the universe\u2019s age so far)' : M < 8 ? 'swells into a red giant, then leaves a white dwarf' : M < 20 ? 'explodes as a supernova, leaving a neutron star' : 'explodes or collapses, leaving a black hole';
+  return { L:L, R:R, T:T, cls:cls, col:SB_TYPES[cls].col, life:life, bub:bub, fate:fate };
+}
+function p40planetR(Me){ /* Chen & Kipping 2017 (simplified, anchored to Jupiter) */ return Me < 2.04 ? Math.pow(Me, 0.279) : Math.min(0.808*Math.pow(Me, 0.589), 11.2*Math.pow(Me/318, -0.044)); }
+function p40fmtY(y){ return y >= 1e9 ? (y/1e9).toPrecision(3) + ' billion yr' : y >= 1e6 ? (y/1e6).toPrecision(3) + ' million yr' : Math.round(y).toLocaleString() + ' yr'; }
+function p40make(kind, mass){ /* returns { T: type object, rows: [[label, value]] , how } */
+  var G = SB.G, c = SB.c, MS = SB.MS, ME = SB.ME, T, rows = [], how;
+  var pre = null;
+  if (kind === 'auto' || kind === 'star'){ /* physics decides what this much mass becomes */
+    if (mass < 0.0124){ var o1 = p40make('gas', mass*332946); o1.rows.unshift(['What it becomes', 'a planet: below about 13 Jupiter masses nothing can fuse in its core']); o1.auto = 'planet'; return o1; }
+    if (mass < 0.076){ var Rbd = 0.1*6.957e8; T = { n:(mass*1047.6).toPrecision(3) + ' Jupiter-mass brown dwarf (est.)', m:mass*MS, r:Rbd, col:0x8a3a20, k:'star' };
+      return { T:T, rows:[['What it becomes', 'a brown dwarf: 13 to 80 Jupiter masses, too light to fuse hydrogen for long'], ['Radius', 'about Jupiter-size (0.1 Sun, est.)'], ['Surface temperature', 'about ' + Math.round(300 + 2500*(mass - 0.0124)/0.064) + ' K (est.)']], how:'Brown dwarfs are all about Jupiter-size because their matter is degenerate; temperature here is a rough guide (est.).', auto:'bd' }; }
+    if (mass > 150 && mass < 1e4 && kind !== 'vms'){ var ob = p40make('bh', mass); ob.rows.unshift(['What it becomes', 'no stable star this big is known (the limit is about 150 to 300 Suns). Built as the black hole it would collapse into (est.); use "Hypothetical giant star" to see the star instead']); ob.auto = 'bhStar'; return ob; }
+    if (mass >= 1e4){ var o2 = p40make('bh', mass); o2.rows.unshift(['What it becomes', mass >= 1e5 ? 'a supermassive black hole (like the ones in galaxy centres)' : 'an intermediate-mass black hole']); o2.auto = 'bh'; return o2; }
+    kind = 'star';
+  }
+  if (kind === 'vms'){ var sv = p40star(Math.min(mass, 1e4)); T = { n:mass.toPrecision(3) + ' Sun hypothetical star (est.)', m:mass*MS, r:sv.R*6.957e8, col:0x9bb0ff, k:'star' };
+    return { T:T, rows:[['Real?', 'hypothetical: no star this massive is known; it would blow itself apart or collapse within about a million years'], ['Radius', sv.R.toPrecision(3) + ' \u00d7 Sun (est.)'], ['Brightness', sv.L.toExponential(2) + ' \u00d7 Sun (est.)']], how:'Main-sequence rules stretched past where they are tested; treat every number as a rough est.' }; }
+  if (kind === 'bh' && mass > 1e12){ return { T:null, rows:[['Not possible', 'that is more than any black hole known (the biggest are around 10 to 60 billion Suns); try up to 1e11']], how:'' }; }
+  if (kind === 'ns' && mass > 2.3){ var on = p40make('bh', mass); on.rows.unshift(['Not a neutron star', 'above about 2.3 Suns a neutron star collapses, so this is built as a black hole']); return on; }
+  if (kind === 'wd' && mass > 1.44){ var ow = p40make('ns', Math.min(mass, 2.3)); ow.rows.unshift(['Not a white dwarf', 'above 1.44 Suns (Chandrasekhar limit) a white dwarf collapses; built as a neutron star']); return ow; }
+  if (kind === 'star'){ var s = p40star(mass); T = { n:mass.toPrecision(3) + ' Sun ' + s.cls + ' star (est.)', m:mass*MS, r:s.R*6.957e8, col:s.col, k:'star' };
+    rows = [['Radius', s.R.toPrecision(3) + ' \u00d7 Sun (est.)'], ['Brightness', (s.L < 0.01 ? s.L.toExponential(2) : s.L.toPrecision(3)) + ' \u00d7 Sun (est.)'], ['Surface temperature', Math.round(s.T).toLocaleString() + ' K (est.)'], ['Spectral class', s.cls], ['Life on the main sequence', p40fmtY(s.life) + ' (est.)'], ['Wind bubble', 'about ' + Math.round(s.bub) + ' AU (est. model)'], ['Fate', s.fate]];
+    how = 'Standard main-sequence rules: brightness L \u221d M^2.3 / M^4 / M^3.5 (by mass range), radius R \u221d M^0.8 below 1 Sun and M^0.57 above, temperature from Stefan\u2013Boltzmann (L = 4\u03c0R\u00b2\u03c3T\u2074), life \u2248 10 billion yr \u00d7 M^-2.5. Real stars vary; these are estimates.'; }
+  else if (kind === 'bh'){ var rs = 2*G*mass*MS/(c*c); T = { n:mass.toPrecision(3) + ' Sun black hole', m:mass*MS, r:rs, col:0x111111, k:'bh' }; rows = [['Event horizon radius', sbFmtL(rs)]]; how = 'Schwarzschild radius r = 2GM/c\u00b2 (exact for a non-spinning black hole).'; }
+  else if (kind === 'ns'){ T = { n:mass.toPrecision(3) + ' Sun neutron star (est.)', m:mass*MS, r:1.2e4, col:0xbfe0ff, k:'ns' }; rows = [['Radius', 'about 12 km (est.)'], ['Note', mass > 2.3 ? 'above ~2.3 Suns a neutron star should collapse to a black hole' : 'real neutron stars are about 1.1 to 2.3 Suns']]; how = 'Neutron stars are all about 11 to 13 km across (NICER measurements).'; }
+  else if (kind === 'wd'){ var R = 0.0126*Math.pow(mass, -1/3)*6.957e8; T = { n:mass.toPrecision(3) + ' Sun white dwarf (est.)', m:mass*MS, r:R, col:0xe8f0ff, k:'star' }; rows = [['Radius', sbFmtL(R) + ' (est.)'], ['Note', mass > 1.4 ? 'above 1.4 Suns (Chandrasekhar limit) it cannot exist as a white dwarf' : 'heavier white dwarfs are smaller']]; how = 'White dwarf radius R \u2248 0.0126 Sun \u00d7 M^-1/3 (simple degenerate-matter rule).'; }
+  else { /* planets, moons, asteroids: mass in Earth masses */
+    var Re = kind === 'gas' ? p40planetR(Math.max(mass, 10)) : kind === 'ice' ? p40planetR(Math.max(mass, 2.04)) : kind === 'rock' ? p40planetR(Math.min(mass, 2.04))*Math.pow(Math.max(mass/2.04, 1), 0.279) : Math.pow(mass, 0.3);
+    if (kind === 'ast'){ Re = Math.cbrt(mass*ME/(3000*4/3*Math.PI))/6.371e6; }
+    var r = Re*6.371e6, rho = mass*ME/(4/3*Math.PI*r*r*r), g = G*mass*ME/(r*r);
+    var kk = kind === 'moon' ? 'moon' : kind === 'ast' ? 'ast' : 'planet', col = kind === 'gas' ? 0xd8b98c : kind === 'ice' ? 0x7fc8e8 : kind === 'ast' ? 0x9a8f80 : 0xa89a88;
+    var lbl = { rock:'rocky planet', gas:'gas giant', ice:'ice giant', moon:'moon', ast:'asteroid' }[kind];
+    T = { n:(mass < 0.01 ? mass.toExponential(2) : mass.toPrecision(3)) + ' Earth-mass ' + lbl + ' (est.)', m:mass*ME, r:r, col:col, k:kk, rho:rho, g:g };
+    rows = [['Radius', sbFmtL(r) + ' (' + Re.toPrecision(3) + ' \u00d7 Earth, est.)'], ['Density', Math.round(rho).toLocaleString() + ' kg/m\u00b3'], ['Surface gravity', (g/9.81).toPrecision(3) + ' g']];
+    how = kind === 'ast' ? 'Size from mass with stony density 3,000 kg/m\u00b3.' : 'Mass\u2013radius rules from exoplanet surveys (Chen & Kipping 2017, simplified): rocky R \u221d M^0.28, Neptune-like R \u221d M^0.59, gas giants stay about Jupiter-size. Density and gravity then follow from mass and radius.'; }
+  return { T:T, rows:rows, how:how };
+}
+function p40rowsHtml(o){ return '<table class="p40t">' + o.rows.map(function(r){ return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</table><div class="sbSmall">How we calculated this: ' + o.how + '</div>'; }
+(function(){ var pk0 = sbvPicker; sbvPicker = function(title, keys, mode){ var r = pk0.apply(this, arguments); if (mode !== 'add') return r; var pn = $('sbPanel'); if (!pn) return r;
+  var gridEl = pn.querySelector('.sbvPick'); (gridEl || pn).insertAdjacentHTML(gridEl ? 'beforebegin' : 'beforeend', '<div class="p40make"><b>Make your own</b> \u2014 type a mass and we work out the rest (est.)<div class="p40row"><select id="p40kind"><option value="auto">Anything: physics decides (mass in Suns)</option><option value="star">Star (mass in Suns)</option><option value="vms">Hypothetical giant star (Suns)</option><option value="rock">Rocky planet (Earth masses)</option><option value="ice">Ice giant (Earth masses)</option><option value="gas">Gas giant (Earth masses)</option><option value="moon">Moon (Earth masses)</option><option value="ast">Asteroid (Earth masses)</option><option value="bh">Black hole (Suns)</option><option value="ns">Neutron star (Suns)</option><option value="wd">White dwarf (Suns)</option></select><input id="p40mass" type="number" step="any" min="0" value="10.7" inputmode="decimal"><button id="p40place">Place it</button></div><div id="p40out"></div></div>');
+  function upd(){ var m = +$('p40mass').value; if (!(m > 0)){ $('p40out').textContent = 'Type a mass above 0'; return null; } var o = p40make($('p40kind').value, m); if (!o.T){ $('p40out').innerHTML = p40rowsHtml(o); return null; } $('p40out').innerHTML = '<b>' + o.T.n + '</b>' + p40rowsHtml(o) + (typeof p41html === 'function' ? p41html($('p40kind').value, m) : ''); $('p40out').querySelectorAll('.p41b').forEach(function(bt){ bt.onclick = function(){ var dm = +bt.getAttribute('data-m'), kv = $('p40kind').value; if ((kv === 'auto' || kv === 'vms') && m < 0.0124) dm = dm/332946; $('p40mass').value = dm; P40.realName = bt.getAttribute('data-n'); upd(); }; }); return o; }
+  $('p40kind').onchange = function(){ var v = this.value; $('p40mass').value = v === 'auto' || v === 'star' ? 10.7 : v === 'vms' ? 500 : v === 'gas' ? 318 : v === 'ice' ? 15 : v === 'rock' ? 1 : v === 'moon' ? 0.0123 : v === 'ast' ? 1e-9 : v === 'bh' ? 10 : v === 'ns' ? 1.4 : 0.6; upd(); };
+  $('p40mass').oninput = upd; $('p40kind').value = 'auto'; upd();
+  $('p40place').onclick = function(){ var o = upd(); if (!o) return; var key = 'custom' + (++P40.n); SB_TYPES[key] = o.T; P40.last = o; SBV.pickK = key; SB.pending = { mode:'add', k:key }; $('sbPanel').style.display = 'none'; sbToast('Click or tap where to place it'); };
+  return r; }; })();
+/* ---------- edit panel for the selected body ---------- */
+function p40host(b){ var h = null; SB.bodies.forEach(function(o){ if (o !== b && o.alive && !o.debris && o.k !== 'gstar' && (!h || o.m > h.m)) h = o; }); return h; }
+function p40orbit(b, f){ var h = p40host(b); if (!h) return; var rv = [b.p[0]-h.p[0], b.p[1]-h.p[1], b.p[2]-h.p[2]], r = Math.hypot(rv[0], rv[1], rv[2]); if (!(r > 0)) return;
+  var d = [-rv[1], rv[0], 0], dl = Math.hypot(d[0], d[1], d[2]); if (dl < r*1e-6){ d = [0, rv[2], -rv[1]]; dl = Math.hypot(d[0], d[1], d[2]); }
+  var v = Math.sqrt(SB.G*(h.m + b.m)/r)*f; b.v = [h.v[0] + d[0]/dl*v, h.v[1] + d[1]/dl*v, h.v[2] + d[2]/dl*v]; SB.accelInit = false; p40after(b); return h; }
+function p40aim(b){ var h = p40host(b); if (!h) return; var rv = [h.p[0]-b.p[0], h.p[1]-b.p[1], h.p[2]-b.p[2]], r = Math.hypot(rv[0], rv[1], rv[2]), vr = [b.v[0]-h.v[0], b.v[1]-h.v[1], b.v[2]-h.v[2]], sp = Math.hypot(vr[0], vr[1], vr[2]);
+  if (sp < 1) sp = Math.sqrt(SB.G*(h.m + b.m)/r); b.v = [h.v[0] + rv[0]/r*sp, h.v[1] + rv[1]/r*sp, h.v[2] + rv[2]/r*sp]; p40after(b); return h; }
+function p40after(b){ sbDirty(); try { if (typeof p39snap === 'function'){ p39snap(); } } catch (e) {} try { sbvInfo(b); } catch (e) {} }
+(function(){ var inf0 = sbvInfo; sbvInfo = function(b){ inf0.apply(this, arguments); var pn = $('sbPanel'); if (!pn || !b || b.debris) return;
+  var star = b.k === 'star' && b.m > 0.07*SB.MS && b.r > 1e8, h = p40host(b), mUnit = b.m > 0.01*SB.MS ? 'Suns' : 'Earth masses', mVal = mUnit === 'Suns' ? b.m/SB.MS : b.m/SB.ME;
+  var vr = h ? Math.hypot(b.v[0]-h.v[0], b.v[1]-h.v[1], b.v[2]-h.v[2]) : Math.hypot(b.v[0], b.v[1], b.v[2]);
+  var html = '<div class="p40edit"><b>Edit</b>' +
+    '<div class="p40row"><label>Mass</label><input id="p40m" type="number" step="any" value="' + mVal.toPrecision(4) + '"><span>' + mUnit + '</span><input id="p40ms" type="range" min="-1" max="1" step="0.01" value="0" title="drag: \u00d71/10 to \u00d710"></div>' +
+    '<div class="p40row"><label>Radius</label><input id="p40r" type="number" step="any" value="' + (b.r/1000).toPrecision(4) + '"><span>km</span>' + (star || b.k === 'bh' || b.k === 'planet' || b.k === 'moon' ? '<label class="p40chk"><input id="p40auto" type="checkbox" checked> work out from mass</label>' : '') + '</div>' +
+    '<div class="p40row"><label>Speed' + (h ? ' vs ' + h.name : '') + '</label><input id="p40v" type="number" step="any" value="' + (vr/1000).toPrecision(4) + '"><span>km/s</span></div>' +
+    '<div class="p40row"><label>Spin period</label><input id="p40spin" type="number" step="any" value="' + (b.spinH || '') + '" placeholder="hours"><span>h (stored, shown)</span></div>' +
+    '<div class="p40row"><label>Temperature</label><input id="p40temp" type="number" step="any" value="' + (b.tempK || (star ? Math.round(p40star(b.m/SB.MS).T) : '')) + '" placeholder="K"><span>K (est.)</span></div>' +
+    '<div class="sbSmall" id="p40derived">Density ' + Math.round(b.m/(4/3*Math.PI*b.r*b.r*b.r)).toLocaleString() + ' kg/m\u00b3</div>' +
+    '<div class="sbGrid p40btns">' + (h ? '<button id="p40circ">Circular orbit around ' + h.name + '</button><button id="p40esc">Escape speed from ' + h.name + '</button><button id="p40aim">Aim at ' + h.name + '</button>' : '') + '<button id="p40dup">Duplicate</button><button id="p40del">Delete</button></div></div>';
+  pn.insertAdjacentHTML('beforeend', html); p40live(b, star);
+  function applyMass(Mkg){ var auto = $('p40auto') && $('p40auto').checked; b.m = Mkg;
+    if (auto){ if (b.k === 'bh') b.r = 2*SB.G*b.m/(SB.c*SB.c); else if (star){ var s = p40star(b.m/SB.MS); b.r = s.R*6.957e8; b.col = s.col; b.tempK = Math.round(s.T); } else if (b.k === 'planet' || b.k === 'moon'){ b.r = p40planetR(b.m/SB.ME)*6.371e6; } }
+    b.rho = b.m/(4/3*Math.PI*b.r*b.r*b.r); b.g = SB.G*b.m/(b.r*b.r); SB.accelInit = false; }
+  var m0 = b.m;
+  $('p40m').onchange = function(){ var v = +this.value; if (v > 0){ applyMass(v*(mUnit === 'Suns' ? SB.MS : SB.ME)); p40after(b); } };
+  $('p40ms').oninput = function(){ applyMass(m0*Math.pow(10, +this.value)); sbDirty(); $('p40m').value = (b.m/(mUnit === 'Suns' ? SB.MS : SB.ME)).toPrecision(4); $('p40r').value = (b.r/1000).toPrecision(4); p40live(b, star); };
+  $('p40ms').onchange = function(){ p40after(b); };
+  $('p40r').onchange = function(){ var v = +this.value; if (v > 0){ b.r = v*1000; if ($('p40auto')) $('p40auto').checked = false; b.rho = b.m/(4/3*Math.PI*b.r*b.r*b.r); b.g = SB.G*b.m/(b.r*b.r); p40after(b); } };
+  $('p40v').onchange = function(){ var v = +this.value*1000, hv = h ? h.v : [0,0,0], d = [b.v[0]-hv[0], b.v[1]-hv[1], b.v[2]-hv[2]], l = Math.hypot(d[0], d[1], d[2]); if (!(v >= 0)) return; if (l < 1e-9){ p40orbit(b, 1); return; } b.v = [hv[0] + d[0]/l*v, hv[1] + d[1]/l*v, hv[2] + d[2]/l*v]; p40after(b); };
+  $('p40spin').onchange = function(){ b.spinH = +this.value || null; };
+  $('p40temp').onchange = function(){ b.tempK = +this.value || null; };
+  if (h){ $('p40circ').onclick = function(){ p40orbit(b, 1); sbToast('Set to a circular orbit around ' + h.name); }; $('p40esc').onclick = function(){ p40orbit(b, Math.SQRT2*1.01); sbToast('Set to just above escape speed'); }; $('p40aim').onclick = function(){ p40aim(b); sbToast('Aimed straight at ' + h.name); }; }
+  $('p40dup').onclick = function(){ var T = { n:b.name + ' (copy)', m:b.m, r:b.r, col:b.col, k:b.k, rho:b.rho, g:b.g }, off = Math.max(b.r*6, SB.view.D*0.05), nb = sbAdd(T, [b.p[0] + off, b.p[1] + off*0.3, b.p[2]], b.v.slice(), { force:true, name:b.name + ' (copy)' }); if (nb){ nb.type = b.type; sbToast('Duplicated'); p40after(nb); } };
+  $('p40del').onclick = function(){ b.alive = false; SB.bodies = SB.bodies.filter(function(o){ return o.alive; }); if (SBV.lock === b) SBV.lock = null; SB.accelInit = false; sbDirty(); pn.style.display = 'none'; try { p39snap(); } catch (e) {} sbToast('Deleted ' + b.name); };
+}; })();
+window.addEventListener('keydown', function(e){ if ((e.key === 'Delete') && document.body.classList.contains('sbOn') && SBV.lock && !/INPUT|SELECT|TEXTAREA/.test((e.target && e.target.tagName) || '')){ var d = $('p40del'); if (d) d.click(); } });
+
+function p40live(b, star){ var el = $('p40derived'); if (!el) return; var kind = b.k === 'bh' ? 'bh' : b.k === 'ns' ? 'ns' : star ? 'star' : b.k === 'moon' ? 'moon' : b.k === 'ast' || b.k === 'comet' ? 'ast' : b.m/SB.ME > 50 ? 'gas' : b.m/SB.ME > 5 ? 'ice' : 'rock';
+  var stellar = kind === 'star' || kind === 'bh' || kind === 'ns', m = stellar ? b.m/SB.MS : b.m/SB.ME, o = p40make(kind, m);
+  if (!stellar){ var rho = b.m/(4/3*Math.PI*b.r*b.r*b.r), g = SB.G*b.m/(b.r*b.r); o.rows = [['Radius', sbFmtL(b.r)], ['Density', Math.round(rho).toLocaleString() + ' kg/m\u00b3'], ['Surface gravity', (g/9.81).toPrecision(3) + ' g']]; }
+  el.innerHTML = p40rowsHtml(o) + (typeof p41html === 'function' ? p41html(kind, m) : '');
+  el.querySelectorAll('.p41b').forEach(function(bt){ bt.onclick = function(){ var v = +bt.getAttribute('data-m'), mi = $('p40m'); if (mi){ mi.value = (stellar ? v*SB.MS : v*SB.ME)/(b.m > 0.01*SB.MS ? SB.MS : SB.ME); mi.onchange(); } }; }); }
+
+(function(){ var pv0 = sbvPrev; var NEW = { mercury:1, venus:1, saturn:1, uranus:1, neptune:1, io:1, europa:1, ganymede:1, titan:1, pluto:1, ceres:1 };
+  sbvPrev = function(k){ var T = SB_TYPES[k]; if (T && (NEW[k] || /^custom/.test(k)) && T.k !== 'star' && T.k !== 'bh'){ var c = new THREE.Color(T.col).getHexString(); return '<i class="sbvPv" style="background:radial-gradient(circle at 35% 35%, #fff, #' + c + ' 45%, #' + c + ' 65%, rgba(0,0,0,0) 70%)"></i>'; } return pv0.apply(this, arguments); }; })();
 
 /* ---------- about / credits ---------- */
 (function(){
@@ -12687,7 +13077,7 @@ function frame(now){
   var cd = shipLen*3.2;
   camera.position.set(-f2[0]*cd, -f2[1]*cd + shipLen*0.9, -f2[2]*cd);
   camera.up.set(0,1,0); camera.lookAt(f2[0]*shipLen*2, f2[1]*shipLen*2, f2[2]*shipLen*2);
-  camera.near = Math.max(shipLen*0.02, 1e-10); camera.far = (typeof P12 !== 'undefined' && P12.grp && P12.grp.visible) ? 1e9 : 1e6; /* p12far: far clouds */ camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  camera.near = Math.max(shipLen*0.02, 1e-10); camera.far = (P36REAL && MODE === 'far') ? 2e11 : (typeof P12 !== 'undefined' && P12.grp && P12.grp.visible) ? 1e9 : 1e6; /* p12far: far clouds */ camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   bodies.forEach(function(b){ if (b.billboard && b.group.visible) b.group.quaternion.copy(camera.quaternion); });
   if (window.__dots) window.__dots.position.copy(camera.position);
   var p11cover = (typeof P17 !== 'undefined' && P17.mode !== 'explore') || (typeof SKY !== 'undefined' && SKY.on) || !$('sizeOverlay').classList.contains('hidden') || !$('aboutOverlay').classList.contains('hidden'); /* P11 speed: don't redraw the hidden 3D view under full-screen panels */
