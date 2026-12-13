@@ -250,6 +250,14 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
+
+
+
+
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -583,6 +591,7 @@ body.p25jumping canvas{filter:blur(1.2px) brightness(1.25);transition:filter .3s
 #sbTop button{flex:0 0 auto}
 body.sbOn #p20brakeBtn,body.sbOn #p20brk{display:none!important}
 @media (max-width:600px){#sbvHint{bottom:auto;top:150px;font-size:11px}}
+body.menuOpen #hud{display:none!important}
 </style></head>
 <body class="hudCollapsedAuto">
 <div id="stage"></div><div id="labels"></div>
@@ -7758,8 +7767,7 @@ function p6visit(hi, plName){
   if (p6ly(h) == null){ toast(h[0] + ': distance unknown, so it cannot be placed on the map. Its planets are listed in the menu.'); return; }
   var id = p6sys(hi), tgt = id;
   if (plName){ var pid = p4id('pl_' + plName); if (byId[pid]) tgt = pid; }
-  else { var b = byId[id]; if (b.p6planets.length) tgt = b.p6planets[0].id; }
-  goTo(tgt);
+  goTo(tgt); /* no planet named: stop outside the star, facing it (enter only if you pick a planet) */
 }
 /* replace the old data-only Exoplanets menu entries with visitable systems, and add every host star */
 ENTRIES = ENTRIES.filter(function(e){ return e.cat !== 'exo'; });
@@ -10994,7 +11002,9 @@ var P20h = { windOff:false, shipA:1 };
   d.innerHTML = '<span>Streaks = interstellar wind (real speed about 26 km/s), sped up about 200 million&times; on screen</span> <button id="p20windBtn">Hide</button>'; document.body.appendChild(d);
   $('p20windBtn').addEventListener('click', function(e){ e.stopPropagation(); P20h.windOff = !P20h.windOff; this.textContent = P20h.windOff ? 'Show' : 'Hide'; }); })();
 function p20tick(){
-  var vis = typeof P12 !== 'undefined' && P12.grp && P12.grp.visible && !(typeof SKY !== 'undefined' && SKY.on);
+  /* the heliosphere, Local Interstellar Cloud/G-cloud spheres and wind streaks belong near the Sun only: hide them far away (big blue sphere + white bars near Sgr A* and M51, Dec 13) */
+  if (typeof P12 !== 'undefined' && P12.grp && MODE === 'far'){ var uu0 = Math.sqrt(ship.pos[0]*ship.pos[0]+ship.pos[1]*ship.pos[1]+ship.pos[2]*ship.pos[2]); var farAway = fFarInv(uu0) > 60; if (farAway !== !!P20h.farHid){ P20h.farHid = farAway; P12.grp.children.forEach(function(c){ if (farAway){ c.userData.p20v = c.visible; c.visible = false; } else c.visible = c.userData.p20v !== false; }); } } else if (P20h.farHid && typeof P12 !== 'undefined' && P12.grp){ P20h.farHid = false; P12.grp.children.forEach(function(c){ c.visible = c.userData.p20v !== false; }); }
+  var vis = typeof P12 !== 'undefined' && P12.grp && P12.grp.visible && !P20h.farHid && !(typeof SKY !== 'undefined' && SKY.on);
   var w = $('p20wind'); if (w) w.style.display = vis ? '' : 'none';
   if (vis && !P20h.rim){ P20h.rim = true;
     P12.grp.children.slice().forEach(function(o){ if (o.isLineSegments && o.geometry && o.geometry.type === 'WireframeGeometry') P12.grp.remove(o); });
@@ -11345,6 +11355,13 @@ function p23tick(){
         var dir = p23solToFar([r[0]/km, r[1]/km, r[2]/km]), u = fFar(ly), f = p23solToFar(fwd());
         MODE = 'far'; rebuildActive(); ship.pos = [dir[0]*u, dir[1]*u, dir[2]*u]; setHeading(norm3(f)); P23.switched = Date.now(); curSpeed = Math.min(curSpeed, p23farV()); P15.k = 1;
       }
+    } else if (MODE === 'sys' && activeSys && byId[activeSys] && !trip && !journey && P23.fc % 12 === 0){
+      /* leaving ANY star system (not just ours): past 0.05 ly from its star, show the star map around that star (TOI-1279 bug, Dec 13) */
+      var hs = byId[activeSys], km2 = Math.sqrt(ship.pos[0]*ship.pos[0]+ship.pos[1]*ship.pos[1]+ship.pos[2]*ship.pos[2])*1e6, ly3 = km2/LY_KM;
+      if (ly3 > (speedC() >= 1e11 ? 0.002 : 0.05) && hs.pos && hs.pos.far){
+        var dd = norm3(ship.pos), hp = hs.pos.far, off = ((hs.rad && hs.rad.far) || 0.9)*(hs.standoffK || 3.6)*1.3, f3 = fwd();
+        MODE = 'far'; activeSys = null; rebuildActive(); ship.pos = [hp[0]+dd[0]*off, hp[1]+dd[1]*off, hp[2]+dd[2]*off]; setHeading(norm3(f3)); P23.switched = Date.now(); curSpeed = Math.min(curSpeed, p23farV()); P15.k = 1;
+      }
     } else if (MODE === 'far' && !trip && !journey && P23.switched && Date.now() - P23.switched > 1500){
       var uu = Math.sqrt(ship.pos[0]*ship.pos[0]+ship.pos[1]*ship.pos[1]+ship.pos[2]*ship.pos[2]), ly2 = fFarInv(uu);
       if (ly2 < 0.02 && uu > 1e-9){
@@ -11363,7 +11380,7 @@ function p23tick(){
 /* free flight on the star map: move at the real chosen speed converted to the log map, capped so stars stay readable (about 0.7 s per x10 in distance at most) */
 function p23farV(){
   var uu = Math.sqrt(ship.pos[0]*ship.pos[0]+ship.pos[1]*ship.pos[1]+ship.pos[2]*ship.pos[2]), ly = fFarInv(uu), vly = speedC()/3.156e7;
-  var cap = speedC() >= 1e15 ? 1e9 : 25; return Math.min(18/Math.LN10*vly/(ly + 1e-3), cap);
+  var cap = speedC() >= 1e15 ? 1e9 : 25; /* GAME WARP floor: far from home the real speed would take millions of years, which felt like being stuck (M51 bug, Dec 13) */ return Math.max(Math.min(18/Math.LN10*vly/(ly + 1e-3), cap), 2.5);
 }
 function p23clamp(){ var uu = Math.sqrt(ship.pos[0]*ship.pos[0]+ship.pos[1]*ship.pos[1]+ship.pos[2]*ship.pos[2]), mx = fFar(4.6e10); if (uu > mx){ var k = mx/uu; ship.pos = [ship.pos[0]*k, ship.pos[1]*k, ship.pos[2]*k]; } }
 
@@ -11947,9 +11964,60 @@ function sbvSlowmo(list){ /* cinematic slow-motion just before a contact, then b
   var big = list.filter(function(b){ return !b.debris && b.k !== 'gstar' && b.k !== 'halo'; }).sort(function(x, y){ return y.m - x.m; }).slice(0, 5), movers = list.filter(function(b){ return !b.debris && b.k !== 'gstar' && b.k !== 'halo'; }).slice(0, 60), tmin = 1e300;
   big.forEach(function(g){ movers.forEach(function(o){ if (o === g) return; var dx = o.p[0]-g.p[0], dy = o.p[1]-g.p[1], dz = o.p[2]-g.p[2], d = Math.sqrt(dx*dx + dy*dy + dz*dz), vr = -((o.v[0]-g.v[0])*dx + (o.v[1]-g.v[1])*dy + (o.v[2]-g.v[2])*dz)/d; if (vr <= 0) return; var t = (d - g.r - o.r)/vr; if (t < tmin) tmin = t; }); });
   SBV.slowActive = tmin < 1e300 && tmin < SB.speed*1.2;
-  if (SBV.slowActive){ var want = Math.max(tmin/2.5, 1e-3); if (want < SB.speed){ if (!SBV.savedSpeed) SBV.savedSpeed = SB.speed; SB.speed = want; } SBV.slowUntil = now + 2500; }
+  if (SBV.slowActive){ var want = Math.max(tmin/2.5, 1e-3); if (SBV.savedSpeed) want = SB.speed; /* slow once, then hold that speed so the impact actually arrives (~2.5 s) */ if (want < SB.speed){ if (!SBV.savedSpeed) SBV.savedSpeed = SB.speed; SB.speed = want; } SBV.slowUntil = now + 2500; }
 }
 SB_PRESETS.forEach(function(p){ var f = p[2]; p[2] = function(){ SBV.savedSpeed = 0; SBV.slowUntil = 0; SBV.lock = null; SBV.auto = true; SBV.hist = {}; SBV.fx = []; SBV.userZoomT = 0; var r = f.apply(this, arguments); var sl = $('sbSpeed'); if (sl) sl.value = Math.log10(SB.speed); return r; }; });
+
+
+/* Destination lists in A-Z order, grouped by type (Robert, Dec 13 2026). Planets keep Sun order. */
+var P29 = { n:-1, p7az:true };
+function p29cmp(a, b){ return String(a).localeCompare(String(b), 'en', { numeric:true, sensitivity:'base' }); }
+function p29sortEntries(){
+  if (typeof ENTRIES === 'undefined' || ENTRIES.length === P29.n) return;
+  var ci = {}; P4_CATS.forEach(function(c, i){ ci[c[0]] = i; });
+  ENTRIES.forEach(function(e, i){ if (e._o == null) e._o = i; });
+  ENTRIES.sort(function(a, b){
+    var ca = ci[a.cat] != null ? ci[a.cat] : 99, cb = ci[b.cat] != null ? ci[b.cat] : 99;
+    if (ca !== cb) return ca - cb;
+    if (a.cat === 'planets') return a._o - b._o; /* Mercury, Venus, Earth ... (order from the Sun) */
+    return p29cmp(a.name, b.name) || (a._o - b._o);
+  });
+  P29.n = ENTRIES.length;
+}
+p29sortEntries();
+(function(){
+  var qi = $('p4q'), cs = $('p4cat');
+  if (qi) qi.addEventListener('focus', p29sortEntries, true);
+  if (cs) cs.addEventListener('change', p29sortEntries, true);
+  if (qi) qi.addEventListener('input', p29sortEntries, true);
+})();
+/* search results: best match first, then A-Z inside each type */
+(function(){
+  var rs = $('p4res'); if (!rs) return;
+})();
+/* planet-system list: A-Z by default, button to switch to nearest first */
+function p29p7order(){
+  if (typeof P7 === 'undefined' || !P7.list) return;
+  var H = CAT6.hosts;
+  if (!P7.listNear) P7.listNear = P7.list.slice();
+  P7.list = P29.p7az ? P7.listNear.slice().sort(function(a, b){ return p29cmp(H[a][0], H[b][0]); }) : P7.listNear.slice();
+  P7.search = P7.list.map(function(k){ return (H[k][0] + ' ' + (P6.byHost[k] || []).map(function(pi){ return CAT6.pl[pi][0]; }).join(' ')).toLowerCase(); });
+}
+p29p7order();
+(function(){
+  var lh = $('p7lh'); if (!lh || $('p29az')) return;
+  var bt = document.createElement('button'); bt.id = 'p29az'; bt.title = 'Change list order';
+  var lab = function(){ bt.textContent = P29.p7az ? 'A\u2013Z' : 'Nearest'; };
+  lab(); lh.insertBefore(bt, $('p7lx'));
+  bt.addEventListener('click', function(e){ e.stopPropagation(); P29.p7az = !P29.p7az; lab(); p29p7order(); if (document.body.classList.contains('listOpen')){ p7fill(); $('p7sc').scrollTop = 0; p7render(); } });
+})();
+var p29fill0 = p7fill;
+p7fill = function(){ p29fill0(); if (!P7.q && P29.p7az){ var el = $('p7lc'); if (el) el.textContent = fmtInt(P7.list.length) + ' planet systems, A\u2013Z. Tap "A\u2013Z" to list nearest first.'; } };
+/* menu never covers the info/trip box: hide the HUD while the menu is open, and close the menu after a pick */
+(function(){
+  var rs = $('p4res'); if (!rs) return;
+  rs.addEventListener('click', function(ev){ if (ev.target.closest && ev.target.closest('.p4r') && document.body.classList.contains('menuOpen')) setTimeout(function(){ p7menu(false); }, 0); });
+})();
 
 /* ---------- about / credits ---------- */
 (function(){
@@ -12006,11 +12074,12 @@ function frame(now){
     p15tripFollow();
     var u = p25jumping() ? trip.L/0.6 : screenSpeed(), ease = p25jumping() ? 14 : 3.5, s0 = trip.L*(p25jumping() ? 0.03 : 1e-3);
     var v = Math.min(u, ease*(trip.s + s0), ease*(trip.L - trip.s));
+    if (!trip.aligned){ trip.t0 = trip.t0 || performance.now(); var tg0 = bpos(trip.target), aim0 = trip.target.pseudo ? posOnPath(trip, Math.min(trip.L, trip.L*0.05)).dir : norm3([tg0[0]-ship.pos[0], tg0[1]-ship.pos[1], tg0[2]-ship.pos[2]]), f0 = fwd(), dot0 = f0[0]*aim0[0] + f0[1]*aim0[1] + f0[2]*aim0[2]; if (dot0 > 0.985 || performance.now() - trip.t0 > (p25jumping() ? 700 : 1400)) trip.aligned = true; else v = 0; }
     var ds = Math.min(v*dt, trip.L - trip.s); trip.s += ds; odoKm += trip.Dreal*ds/trip.L;
     var po = posOnPath(trip, trip.s); ship.pos = po.p;
     var tgt = bpos(trip.target), toT = norm3([tgt[0]-ship.pos[0], tgt[1]-ship.pos[1], tgt[2]-ship.pos[2]]);
-    var want = (trip.L - trip.s) < trip.L*0.15 || trip.pts.length === 2 ? (trip.pts.length === 2 ? po.dir : toT) : po.dir;
-    if (!dragging){ var cur = fwd(), tw = norm3(want); var wy = Math.atan2(tw[0], -tw[2]), wp = Math.asin(Math.max(-1,Math.min(1,tw[1]))); ship.yaw = angLerp(ship.yaw, wy, Math.min(1, dt*3)); ship.pitch += (wp - ship.pitch)*Math.min(1, dt*3); }
+    var want = trip.target.pseudo ? po.dir : toT; /* real targets: always look at it so you watch it grow */
+    if (!dragging){ var cur = fwd(), tw = norm3(want); var wy = Math.atan2(tw[0], -tw[2]), wp = Math.asin(Math.max(-1,Math.min(1,tw[1]))); ship.yaw = angLerp(ship.yaw, wy, Math.min(1, dt*(trip.aligned ? 3 : 4.5))); ship.pitch += (wp - ship.pitch)*Math.min(1, dt*(trip.aligned ? 3 : 4.5)); }
     curSpeed = ds/Math.max(dt,1e-6);
     if (trip.L - trip.s < Math.max(trip.standoff*0.02, trip.L*(p25jumping() ? 2e-3 : 1e-9))) arrive();
   } else {
