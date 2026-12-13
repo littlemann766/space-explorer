@@ -328,6 +328,8 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -727,6 +729,14 @@ body.p45more #p45play{display:none!important}
 #p46vis{max-width:150px;padding:4px 6px;background:#0d1a2e;color:#d8e6ff;border:1px solid #33426B;border-radius:8px;min-height:36px}
 #p46chip{position:absolute;left:50%;transform:translateX(-50%);top:calc(96px + env(safe-area-inset-top));z-index:8;max-width:min(560px,92vw);font-size:12px;color:#ffe2b0;background:rgba(40,20,5,.8);border:1px solid #7a5a2a;border-radius:10px;padding:4px 10px;text-align:center;pointer-events:none}
 @media (max-width:600px){body.sbOn:not(.p45more) #p46vis{display:none!important}#p46chip{font-size:11px;top:calc(88px + env(safe-area-inset-top))}}
+#p48fc{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;width:min(560px,94vw);max-height:80vh;overflow:auto;background:rgba(8,14,30,.96);border:1px solid #33426B;border-radius:14px;padding:10px 12px;color:#dfe9ff;font-size:13px}
+#p48fc .p48h{display:flex;justify-content:space-between;align-items:center;font-size:15px}
+#p48fc .p48h button{min-width:36px;min-height:36px}
+#p48fc .p48sub{color:#9fb3d9;margin:4px 0 8px}
+#p48fc .p48row{border-top:1px solid #23305a;padding:6px 0}
+#p48fc .p48d{color:#c8d6f5;margin:2px 0}
+#p48fc .p48s{color:#8ea3cc;font-size:12px}
+#p48fc .p48s button{margin-left:4px;min-height:30px}
 </style></head>
 <body class="hudCollapsedAuto"><div id="seIntro" style="position:fixed;inset:0;z-index:100;background:#000;cursor:pointer;touch-action:none">
 <canvas id="seIntroC" style="position:absolute;inset:0;width:100%;height:100%;display:block"></canvas>
@@ -13279,6 +13289,71 @@ function p46ui(){ var bar = $('p38time'); if (!bar || $('p46vis')) { p46chip(); 
   s.onchange = function(){ P46.mode = this.value; sbDirty && sbDirty(); }; var more = $('p45more'); bar.insertBefore(s, more || null); }
 function p46chip(){ var c = $('p46chip'); if (!c){ c = document.createElement('div'); c.id = 'p46chip'; document.body.appendChild(c); } var on = SB.on && P46.mode !== 'vis'; c.style.display = on ? 'block' : 'none';
   if (on){ var t = P46.L[P46.mode][0] + ' view \u00b7 illustrative false colour from each object\u2019s temperature (est.) and known corona / black hole / pulsar glow, not a real image'; if (c.textContent !== t) c.textContent = t; } }
+
+/* p47: catalogue of pulsars, magnetars, quasars and big galaxy structures. Real positions (RA/Dec, degrees) and published distances (est.).
+   Pulsars/magnetars are drawn as a small blue-white marker (not their real size); clusters as a generated cloud of points (not real galaxies). */
+SOURCES.p47_psr = { t:'Pulsar and magnetar positions, periods and distances: ATNF Pulsar Catalogue (Manchester et al. 2005) and the McGill Magnetar Catalog (Olausen & Kaspi 2014), as listed on Wikipedia, retrieved Dec 13, 2026', u:'https://www.atnf.csiro.au/research/pulsar/psrcat/' };
+SOURCES.p47_qso = { t:'Quasar positions and redshifts: NASA/IPAC Extragalactic Database (NED) and the discovery papers (Schmidt 1963; Banados et al. 2018; Wang et al. 2021), as listed on Wikipedia, retrieved Dec 13, 2026', u:'https://ned.ipac.caltech.edu/' };
+SOURCES.p47_lss = { t:'Galaxy cluster and supercluster positions, distances and sizes: NED, Tully et al. 2014 (Laniakea, Nature 513, 71), Proust et al. 2006 (Shapley), Woudt et al. 2008 (Norma / Great Attractor), as listed on Wikipedia, retrieved Dec 13, 2026', u:'https://en.wikipedia.org/wiki/Laniakea_Supercluster' };
+var P47_CAT = [
+ /* kind, name, label, sub, ra, dec, distLy, rows, fact */
+ ['psr','Crab Pulsar (PSR B0531+21)','Crab Pulsar','Pulsar in the Crab Nebula, spins 30 times a second',83.633,22.0145,6500,[['Spin','once every 33.7 milliseconds (about 30 times a second)'],['What it is','a neutron star left by the supernova seen in 1054 AD']],'It sits in the middle of the Crab Nebula and powers its glow.'],
+ ['psr','Vela Pulsar (PSR B0833-45)','Vela Pulsar','Pulsar, spins 11 times a second',128.836,-45.176,950,[['Spin','once every 89 milliseconds'],['Age','about 11,000 years (est.)']],'One of the brightest pulsars in radio and gamma rays.'],
+ ['psr','PSR B1919+21 (first pulsar found)','PSR B1919+21','The first pulsar ever found (Jocelyn Bell Burnell, 1967)',290.437,21.883,1000,[['Spin','once every 1.337 seconds'],['Found','November 1967 by Jocelyn Bell Burnell and Antony Hewish']],'Its steady pulses were jokingly nicknamed LGM-1, for "little green men".'],
+ ['psr','PSR J0437-4715','PSR J0437-4715','Nearest and brightest millisecond pulsar',69.316,-47.252,510,[['Spin','once every 5.76 milliseconds (174 times a second)'],['Companion','a white dwarf']],'Used by pulsar timing arrays to listen for gravitational waves.'],
+ ['psr','PSR J1748-2446ad (fastest known pulsar)','PSR J1748-2446ad','Fastest-spinning pulsar known, 716 times a second',267.02,-24.78,18000,[['Spin','716 times a second (1.40 milliseconds)'],['Where','in the globular cluster Terzan 5']],'Its equator moves at about a quarter of the speed of light (est.).'],
+ ['psr','Hulse-Taylor binary pulsar (PSR B1913+16)','PSR B1913+16','Binary pulsar that proved gravitational waves exist (Nobel 1993)',288.867,16.107,21000,[['Spin','once every 59 milliseconds'],['Orbit','7.75 hours around another neutron star, slowly shrinking']],'Its orbit shrinks exactly as Einstein predicted from losing energy to gravitational waves.'],
+ ['psr','Geminga','Geminga','Nearby gamma-ray pulsar',98.476,17.770,800,[['Spin','once every 237 milliseconds'],['Seen in','gamma rays and X-rays, very faint in radio']],'Its name means "it is not there" in Milanese dialect, because it was so hard to find.'],
+ ['mag','SGR 1806-20 (magnetar)','SGR 1806-20','Magnetar: 2004 giant flare, the brightest burst from outside the Solar System',272.164,-20.411,28000,[['Magnetic field','about 10^11 tesla (est.), roughly a thousand trillion times Earth\u2019s'],['Spin','once every 7.5 seconds'],['Giant flare','27 December 2004; it briefly changed Earth\u2019s upper atmosphere']],'In 0.2 seconds it gave off more energy than the Sun does in 100,000 years (est.).'],
+ ['mag','SGR 1935+2154 (magnetar)','SGR 1935+2154','Magnetar that sent a fast radio burst in 2020',293.732,21.897,30000,[['Spin','once every 3.25 seconds'],['Fast radio burst','28 April 2020, the first one tied to a known object']],'It showed that at least some fast radio bursts come from magnetars.'],
+ ['mag','XTE J1810-197 (magnetar)','XTE J1810-197','Radio-loud magnetar',272.463,-19.731,8100,[['Spin','once every 5.54 seconds'],['Found','2003, when it suddenly brightened in X-rays']],'One of the few magnetars that also gives off radio pulses.'],
+ ['qso','3C 273 (quasar)','3C 273','The first quasar identified (1963), brightest in our sky',187.278,2.052,2.44e9,[['Redshift','z = 0.158'],['Distance','about 2.4 billion light-years (light-travel time)'],['Engine','a black hole of about 900 million Suns (est.)']],'It shines about 4 trillion times brighter than the Sun (est.).'],
+ ['qso','3C 48 (quasar)','3C 48','One of the first quasars found',24.422,33.160,3.9e9,[['Redshift','z = 0.367'],['Distance','about 3.9 billion light-years (light-travel time)']],'Its strange spectrum puzzled astronomers until 3C 273 was understood.'],
+ ['qso','APM 08279+5255 (quasar)','APM 08279+5255','Very bright, gravitationally lensed quasar',127.924,52.755,1.2e10,[['Redshift','z = 3.91'],['Distance','about 12 billion light-years (light-travel time)']],'A water vapour cloud around it holds about 140 trillion times the water in Earth\u2019s oceans (est.).'],
+ ['qso','ULAS J1342+0928 (quasar)','ULAS J1342+0928','One of the most distant quasars known',205.534,9.477,1.31e10,[['Redshift','z = 7.54'],['Distance','about 13.1 billion light-years (light-travel time)'],['Engine','a black hole of about 800 million Suns (est.)']],'We see it as it was when the universe was only about 690 million years old.'],
+ ['lss','Virgo Cluster','Virgo Cluster','Nearest big galaxy cluster, about 1,300+ galaxies',187.70,12.39,5.4e7,[['Galaxies','about 1,300 to 2,000 (est.)'],['Size','about 7 million light-years across (est.)'],['Big member','M87 and its black hole M87*']],'Our Local Group is slowly falling toward it.'],
+ ['lss','Coma Cluster','Coma Cluster','Rich galaxy cluster with 1,000+ galaxies',194.95,27.98,3.21e8,[['Galaxies','over 1,000 (est.)'],['Size','about 20 million light-years across (est.)']],'Fritz Zwicky studied it in 1933 and first suggested "dark matter".'],
+ ['lss','Norma Cluster (Great Attractor region)','Norma Cluster','Galaxy cluster at the heart of the Great Attractor',243.6,-60.9,2.2e8,[['Galaxies','thousands (est.)'],['Great Attractor','a huge pull on nearby galaxies, centred near here, about 150-250 million ly away (est.); partly hidden behind the Milky Way']],'The Milky Way, Andromeda and thousands of galaxies drift toward this region at hundreds of km/s.'],
+ ['lss','Perseus Cluster','Perseus Cluster','Galaxy cluster with a "singing" black hole',49.95,41.51,2.4e8,[['Galaxies','thousands (est.)'],['Sound','pressure waves from its central black hole, a B-flat 57 octaves below middle C']],'One of the brightest galaxy clusters in X-rays.'],
+ ['lss','Shapley Supercluster','Shapley Supercluster','Biggest concentration of galaxies near us',201.98,-31.5,6.5e8,[['Size','about 300 million light-years across (est.)'],['Mass','about 10^16 Suns (est.)']],'Part of the pull on the Local Group comes from here, beyond the Great Attractor.'],
+ ['lss','Laniakea Supercluster (centre region)','Laniakea','Our home supercluster, 520 million ly across',243.6,-60.9,2.5e8,[['Size','about 520 million light-years across (Tully et al. 2014)'],['Galaxies','about 100,000 (est.)'],['Where we are','near its edge; this marker is at its centre, near the Great Attractor (est.)']],'Laniakea means "immense heaven" in Hawaiian.']
+];
+function p47ins(e){ var i = 0, n = ENTRIES.length, fi = -1; for (i = 0; i < n; i++) if (ENTRIES[i].cat === e.cat){ if (fi < 0) fi = i; if (ENTRIES[i].name.localeCompare(e.name, 'en', { numeric:true, sensitivity:'base' }) > 0) break; } else if (fi >= 0) break; ENTRIES.splice(fi < 0 ? n : i, 0, e); }
+(function(){ try {
+  P47_CAT.forEach(function(c){ var kind = c[0], cat = kind === 'psr' || kind === 'mag' ? 'stars' : 'galaxies', typ = kind === 'psr' ? 'Pulsar (spinning neutron star)' : kind === 'mag' ? 'Magnetar (neutron star with a giant magnetic field)' : kind === 'qso' ? 'Quasar (feeding giant black hole)' : 'Galaxy cluster / supercluster';
+    if (ENTRIES.some(function(e){ return e.name === c[1]; })) return;
+    p47ins({ cat:cat, name:c[1], sub:c[3] + ', ' + fmtLy(c[6]), lc:(c[1] + ' ' + c[3] + ' ' + typ).toLowerCase(), go:function(){
+      var lss = kind === 'lss', d = { id:p4id('p47_' + c[2]), kind:lss ? 'galaxy' : 'star', gen:lss ? 'cluster' : 'star', shape:'elliptical', name:c[1], lblText:c[2], typeLine:typ, ra:c[4], dec:c[5], distLy:c[6], teff:kind === 'qso' ? 9000 : 30000, sizeLy:lss ? (kind === 'lss' && /Laniakea/.test(c[1]) ? 5.2e8 : /Shapley/.test(c[1]) ? 3e8 : /Coma/.test(c[1]) ? 2e7 : 7e6) : null, ncol:[1, 0.92, 0.8], nStars:4000,
+        image:{ type: lss ? 'generated cloud (not a photo)' : 'marker only', note: lss ? 'A generated cloud of points marks the cluster; the points are not real galaxies. Size est.' : 'Not a picture: a small glow marks where it is, not its real size.' },
+        rows:[['Type', typ], ['Distance from the Sun', 'about ' + fmtLy(c[6]) + ' (est.)'], ['Sky position', 'RA ' + fmtN(c[4], 2) + '\u00b0, Dec ' + fmtN(c[5], 2) + '\u00b0']].concat(c[7]), facts:[c[8]],
+        unc:'Distances to pulsars and magnetars are uncertain by 10-50%; quasar distances are light-travel times from redshift (standard cosmology).', src:[kind === 'qso' ? 'p47_qso' : lss ? 'p47_lss' : 'p47_psr'] };
+      var id = spawnFar(d), b = byId[id]; if (b && lss && b.vol3d) b.vol3d.note = 'Generated cloud, not a photo: the points are not real galaxies. Size from published estimates (est.).'; rebuildActive(); goTo(id); } }); });
+  var cs = $('p4cat'); if (cs) P4_CATS.forEach(function(c, i){ var n = ENTRIES.filter(function(e){ return e.cat === c[0]; }).length; if (cs.options[i+1]) cs.options[i+1].textContent = c[1] + ' (' + fmtInt(n) + ')'; });
+} catch (e) { console.warn('p47', e); } })();
+
+/* p48: FORECASTS, real scientifically predicted future events only (Explore). Each has a source and a confidence. Updated by the monthly science check. */
+SOURCES.p48_fc = { t:'Future events: NASA CNEOS (Apophis), NASA Eclipse Web Site (Espenak), JPL Horizons (Halley), Bailer-Jones et al. 2018 (Gliese 710), Schroder & Smith 2008 (Sun as a red giant), van der Marel et al. 2012/2019 and Sawala et al. 2025 (Milky Way-Andromeda), retrieved Dec 13, 2026', u:'https://cneos.jpl.nasa.gov/' };
+var FORECASTS = [
+ /* when (ISO date or text), title, detail, confidence, source, jump: date ms to set planet time to (only inside 1800-2050) */
+ ['2027-08-02','Total solar eclipse (Spain, North Africa, Egypt)','Up to 6 min 23 s of totality near Luxor, the longest on land this century until 2114.','very high','NASA Eclipse Web Site', Date.UTC(2027,7,2,10,0)],
+ ['2028-07-22','Total solar eclipse (Australia, New Zealand)','Totality crosses Sydney for about 3 min 49 s.','very high','NASA Eclipse Web Site', Date.UTC(2028,6,22,2,55)],
+ ['2029-04-13','Asteroid Apophis passes very close to Earth','About 32,000 km above Earth\u2019s surface (closer than some satellites), visible to the naked eye from Europe, Africa and Asia. No impact: NASA ruled out any risk for at least 100 years (2021).','very high','NASA CNEOS', Date.UTC(2029,3,13,21,46)],
+ ['2032-11-13','Mercury crosses the Sun (transit)','Mercury moves across the Sun\u2019s face for about 4.5 hours.','very high','NASA Eclipse Web Site', Date.UTC(2032,10,13,8,0)],
+ ['2061-07-28','Halley\u2019s Comet returns (closest to the Sun)','Better placed for viewing than in 1986.','high (date within days)','JPL Horizons', null],
+ ['2117-12-11','Transit of Venus','The next time Venus crosses the Sun\u2019s face (the last was 2012).','very high','NASA Eclipse Web Site', null],
+ ['in about 1.3 million years','Star Gliese 710 passes through the Oort cloud','About 10,700 AU (0.17 ly) from the Sun (est.). It may nudge comets toward the inner Solar System.','high (distance \u00b120%)','Bailer-Jones et al. 2018 (Gaia DR2)', null],
+ ['in about 1 billion years','The Sun gets about 10% brighter','Earth\u2019s oceans are expected to start evaporating (est.).','medium','stellar evolution models', null],
+ ['in about 4.5 billion years','Milky Way and Andromeda first close pass','Andromeda is coming at about 110 km/s. Newer Gaia/Hubble work (Sawala et al. 2025) gives only about a 50% chance of a full merger within 10 billion years.','medium','van der Marel et al. 2012/2019; Sawala et al. 2025', null],
+ ['in about 5 billion years','The Sun becomes a red giant','It swells to about 1.2 AU at its biggest (around 7.6 billion years). Mercury and Venus are swallowed; Earth\u2019s fate is uncertain (est.).','high (timing \u00b110%)','Schroder & Smith 2008', null],
+ ['in about 8 billion years','The Sun becomes a white dwarf','A hot Earth-sized core of about 0.54 Suns, slowly cooling for trillions of years (est.).','high','stellar evolution models', null]
+];
+function p48panel(){ var p = $('p48fc'); if (p){ p.remove(); return; } p = document.createElement('div'); p.id = 'p48fc';
+  var h = '<div class="p48h"><b>Future events (real predictions)</b><button id="p48x">\u2715</button></div><div class="p48sub">Only events science predicts, each with its source and how sure it is. Nothing here is made up; the Sandbox is where you can play "what if".</div>';
+  FORECASTS.forEach(function(f, i){ h += '<div class="p48row"><div><b>' + f[0] + '</b> \u00b7 ' + f[1] + '</div><div class="p48d">' + f[2] + '</div><div class="p48s">How sure: ' + f[3] + ' \u00b7 Source: ' + f[4] + (f[5] ? ' \u00b7 <button data-i="' + i + '">Show planets on that date</button>' : '') + '</div></div>'; });
+  p.innerHTML = h; document.body.appendChild(p); $('p48x').onclick = function(){ p.remove(); };
+  p.querySelectorAll('button[data-i]').forEach(function(bt){ bt.onclick = function(){ var f = FORECASTS[+bt.getAttribute('data-i')]; try { P14.t = f[5]; P14.rate = 0; if (typeof p14btns === 'function') p14btns(); if (/Apophis/.test(f[1]) && byId.earth) goTo('earth'); toast && toast('Planets shown for ' + f[0] + ' (JPL approximate orbits)'); } catch (e) {} p.remove(); }; }); }
+(function(){ var tk = p20tick; p20tick = function(){ tk.apply(this, arguments); try { var row = $('p14row'); if (row && !$('p48btn')){ var b = document.createElement('button'); b.id = 'p48btn'; b.textContent = 'Future events'; b.onclick = function(e){ e.stopPropagation(); p48panel(); }; var note = row.querySelector('.p14note'); row.insertBefore(b, note || null); } } catch (e) {} }; })();
+(function(){ var t = $('top'); if (!t || $('p48top')) return; var b = document.createElement('button'); b.id = 'p48top'; b.textContent = 'Future events'; b.title = 'Real predicted future events (with sources)'; b.addEventListener('click', function(e){ e.stopPropagation(); p48panel(); }); var m = $('p17menuBtn'); t.insertBefore(b, m ? m.nextSibling : t.firstChild); })();
 
 /* ---------- about / credits ---------- */
 (function(){
