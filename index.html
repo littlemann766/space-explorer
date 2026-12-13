@@ -378,6 +378,7 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -14323,6 +14324,10 @@ function p57drawer(){ var d = $('p57drawer'); if (d){ d.style.display = d.style.
 function p57drawerFill(){ var d = $('p57drawer'); if (!d || d.style.display === 'none') return; $('p57dst').innerHTML = (SB.paused ? '<b style="color:#ffcf7a">Paused</b>' : '<b style="color:#6fe39a">Running</b>') + ' \u00b7 1 s = ' + sbFmtT(SB.speed);
   var i = document.querySelector('#p43slow input'); if (i) $('p57dslow').checked = i.checked; $('p57dacc').textContent = SB.behind && !SB.paused ? 'Accuracy limit: this device cannot keep up at this speed, so the sim is running slower than shown.' : ''; }
 setInterval(function(){ try { var m = $('p45more'); if (m && !m.p57){ m.p57 = 1; var orig = m.onclick; m.onclick = function(e){ if (window.matchMedia('(max-width:600px)').matches) return orig.call(this, e); p57drawer(); }; } p57drawerFill(); } catch (e) {} }, 700);
+
+/* ---- 10. Explore fixes: fmtN("50", 0) was stripping the zero ("5 AU"); long-period / interstellar comet orbits are long near-straight lines, keep them faint ---- */
+fmtN = function(v, d){ if (v == null) return 'not listed'; if (Math.abs(v) >= 1000) return fmtInt(v); var s = (+v).toFixed(d == null ? 2 : d); return s.indexOf('.') >= 0 ? s.replace(/\.?0+$/, '') : s; };
+(function(){ var tk = p20tick; p20tick = function(){ tk.apply(this, arguments); try { if (typeof P18 !== 'undefined' && P18.grp && !P18.p57){ P18.p57 = 1; P18.grp.children.forEach(function(l, i){ var o = P18_LIST[i >> 1]; if (o && o[2] > 0.95 && l.material){ l.userData.p55o = 0.1; l.material.opacity = Math.min(l.material.opacity, 0.1); } }); } } catch (e) {} }; })();
 
 /* ---------- about / credits ---------- */
 (function(){
