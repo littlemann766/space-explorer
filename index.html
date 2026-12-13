@@ -215,6 +215,12 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
+
+
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -513,6 +519,19 @@ body.sbOn #top,body.sbOn #p7bar,body.sbOn #touch,body.sbOn #p10pad,body.sbOn #p1
 #p20brakeBtn{display:none;position:fixed;left:12px;bottom:calc(71px + env(safe-area-inset-bottom));z-index:60;padding:12px 14px;border-radius:14px;border:2px solid rgba(255,107,107,.85);background:rgba(60,8,12,.6);color:#ffd2d2;font:800 13px system-ui,sans-serif;letter-spacing:1px;backdrop-filter:blur(8px)}
 @media (pointer:coarse){ body:not(.p17menuOn) #p20brakeBtn{display:block} }
 @media (pointer:coarse) and (orientation:landscape){#p20brakeBtn{left:auto;right:calc(132px + env(safe-area-inset-right));bottom:69px}}
+
+#p21layer{position:absolute;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+#p21svg{position:absolute;inset:0;width:100%;height:100%}
+#p21svg line{stroke:rgba(200,220,255,.55);stroke-width:1}
+.p21cap{position:absolute;left:0;top:0;max-width:230px;padding:4px 10px;border-radius:999px;background:rgba(10,16,34,.72);border:1px solid rgba(160,190,255,.45);color:#e8eeff;font:600 12px/1.25 system-ui,sans-serif;white-space:nowrap;backdrop-filter:blur(6px)}
+.p21cap small{display:block;font-weight:400;font-size:10.5px;color:#b9c6e6;white-space:normal}
+.p21cap.p21title{border:1.5px solid #ff5a5a;border-radius:12px;white-space:normal}
+.p21cap.p21note{border-radius:10px;white-space:normal;opacity:.9}
+.p21cap .est,.p21cap .unc{font-size:10px;padding:0 5px;border-radius:6px;background:rgba(255,207,122,.18);color:#ffcf7a;margin-left:4px}
+.p21cap .unc{background:rgba(255,120,120,.18);color:#ffb0b0}
+
+#p20wind{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;max-width:92vw;padding:6px 10px;border-radius:12px;background:rgba(10,16,34,.75);border:1px solid rgba(160,190,255,.4);color:#dfe8ff;font:12px system-ui,sans-serif;display:flex;gap:8px;align-items:center}
+#p20wind button{border:1px solid rgba(160,190,255,.6);background:rgba(40,60,110,.6);color:#fff;border-radius:8px;padding:3px 9px;font:600 12px system-ui}
 </style></head>
 <body class="hudCollapsedAuto">
 <div id="stage"></div><div id="labels"></div>
@@ -7859,7 +7878,7 @@ setInterval(function(){
     else if (b && b.real && !journey && !trip && b.realm === 'solar'){ d = fmtAU(Math.sqrt(b.real[0]*b.real[0] + b.real[1]*b.real[1] + b.real[2]*b.real[2])) + ' from the Sun'; }
     else { var sd = dist3(estimateReal(ship.pos), [0, 0, 0]); d = fmtAU(sd) + ' from the Sun'; }
   } catch (e) {}
-  $('p7n1').textContent = (journey || trip ? 'Traveling to ' : '') + nm + (journey || trip ? '…' : ''); $('p7n2').textContent = d;
+  $('p7n1').textContent = (journey || trip ? 'Traveling to ' : '') + nm + (journey || trip ? '…' : ''); $('p7n2').textContent = (!(journey || trip) && currentPlace && currentPlace.id === 'heliosphere') ? 'its edge is about 120 AU from the Sun (shape est.)' : d;
 }, 300);
 P7.info = function(){ return { nav:P7.nav.length, list:P7.list.length, cur:P7.cur }; };
 
@@ -10413,7 +10432,7 @@ function p18build(){
     var b = { id:id, realm:'solar', p4:true, kind:'dwarf', name:o[0], typeLine:iso ? 'Interstellar object · confirmed' : 'Comet', lblText:o[1], avoid:3, pos:{}, rad:{} };
     b.diameterKm = o[8] || 1; b.realX = o[3]*AU_KM; b.real = [0,0,0];
     var pm = p14map(p18pos(o, jd)); b.pos['true'] = pm['true']; b.pos.compressed = pm.compressed;
-    b.rad.compressed = 0.05; b.rad['true'] = Math.max((o[8] || 1)/2/1e6, 0.002);
+    b.rad.compressed = 0.05; b.standoffK = 40; /* p20: park far enough to see it as a dot */ b.rad['true'] = Math.max((o[8] || 1)/2/1e6, 0.002);
     var per = o[2] < 1 ? fmtN(Math.pow(o[3]/(1 - o[2]), 1.5), 1) + ' years' : 'none: it passes once and leaves the solar system';
     b.rows = [['What it is', iso ? 'An object from another star system passing through ours' : 'A comet: ice and dust that grows a tail near the Sun'], ['Closest to the Sun', fmtN(o[3], 3) + ' AU'], ['Orbit shape (e)', fmtN(o[2], 4) + (o[2] >= 1 ? ' (open orbit)' : '')], ['Time to go round', per], ['Closest to the Sun on', new Date((o[7] - 2440587.5)*864e5).toISOString().slice(0, 10)], ['Size', o[8] ? 'about ' + o[8] + ' km across' : 'not measured well']];
     b.facts = [o[10], 'Its place moves on the planet clock along its real orbit (JPL elements). Drawn as a bright dot: the real object is far too small to see at this scale.'];
@@ -10435,9 +10454,9 @@ function p18tick(){
   var solar = MODE === 'true' || MODE === 'compressed';
   P18.grp.visible = solar; var sp = bpos(byId.sun) || [0,0,0]; P18.grp.position.set(sp[0]-ship.pos[0], sp[1]-ship.pos[1], sp[2]-ship.pos[2]);
   P18.grp.children.forEach(function(l){ l.visible = l.userData.md === MODE; });
-  if (!(P14.rate > 60 || P14.fc % 15 === 0)) return;
+  if (!(P14.rate > 60 || P14.fc % 15 === 0 || !P18.realInit)) return; P18.realInit = true;
   var jd = p14jd();
-  P18.bodies.forEach(function(b){ var m = p14map(p18pos(b.p18, jd)); p14moveTo(b, 'true', m['true']); p14moveTo(b, 'compressed', m.compressed); });
+  P18.bodies.forEach(function(b){ var h = p18pos(b.p18, jd), m = p14map(h); p14moveTo(b, 'true', m['true']); p14moveTo(b, 'compressed', m.compressed); b.real = [h[0]*AU_KM, h[2]*AU_KM, -h[1]*AU_KM]; b.realX = Math.sqrt(h[0]*h[0]+h[1]*h[1]+h[2]*h[2])*AU_KM; }); /* p20: real heliocentric distance */
 }
 
 
@@ -10846,8 +10865,8 @@ window.__SB = SB;
 
 /* ---------- Phase 20: priority fixes (where-you-are distances, smooth orbits, brake) ---------- */
 function p20near(p){ /* nearest planet/Sun whose real position is kept up to date */
-  var nb = null, bd = 1e30, ids = P14.ids;
-  ids.forEach(function(id){ var b = byId[id]; if (!b || !b.pos[MODE] || !b.real || !b.diameterKm) return; var r = brad(b), d = dist3(p, b.pos[MODE]); if (d < r*25 && d/r < bd){ bd = d/r; nb = b; } });
+  var nb = null, bd = 1e30, ids = P14.ids.map(function(id){ return byId[id]; }).concat(typeof P18 !== 'undefined' ? P18.bodies : []);
+  ids.forEach(function(b){ if (!b || !b.pos[MODE] || !b.real || !b.diameterKm) return; var r = brad(b), d = dist3(p, b.pos[MODE]); if (d < r*25 && d/r < bd){ bd = d/r; nb = b; } });
   return nb;
 }
 function p20real(p){
@@ -10896,6 +10915,233 @@ window.addEventListener('keyup', function(e){ if ((e.code === 'Space' || e.key =
   b.addEventListener('click', function(e){ e.stopPropagation(); p20brake(); }); document.body.appendChild(b);
   var h = $('hint'); if (h) h.innerHTML = h.innerHTML.replace('<b>Space</b> stop', '<b>Space</b> emergency brake (instant stop)');
 })();
+
+/* heliosphere view: wind-streak legend + toggle, gentle clouds, ship hides when parked */
+var P20h = { windOff:false, shipA:1 };
+(function(){ var d = document.createElement('div'); d.id = 'p20wind'; d.style.display = 'none';
+  d.innerHTML = '<span>Streaks = interstellar wind (real speed about 26 km/s), sped up about 200 million&times; on screen</span> <button id="p20windBtn">Hide</button>'; document.body.appendChild(d);
+  $('p20windBtn').addEventListener('click', function(e){ e.stopPropagation(); P20h.windOff = !P20h.windOff; this.textContent = P20h.windOff ? 'Show' : 'Hide'; }); })();
+function p20tick(){
+  var vis = typeof P12 !== 'undefined' && P12.grp && P12.grp.visible && !(typeof SKY !== 'undefined' && SKY.on);
+  var w = $('p20wind'); if (w) w.style.display = vis ? '' : 'none';
+  if (vis){ P12.parts.visible = !P20h.windOff;
+    var cp = new THREE.Vector3(); camera.getWorldPosition(cp);
+    [P12.lic, P12.g].forEach(function(m){ if (!m) return; if (!m.p20){ m.p20 = true; m.material.blending = THREE.AdditiveBlending; m.material.opacity = 0.035; m.material.needsUpdate = true; }
+      var wp = new THREE.Vector3(); m.getWorldPosition(wp); var ws = new THREE.Vector3(); m.getWorldScale(ws); m.visible = wp.distanceTo(cp) > ws.x*1.08; });
+  }
+  /* ship: show while flying, fade out when parked so it never blocks the view */
+  var moving = !!(trip || journey) || curSpeed > 0 || keys['w'] || keys['s'] || keys['a'] || keys['d'] || keys['r'] || keys['f'] || keys['arrowup'] || keys['arrowdown'];
+  P20h.shipA += ((moving && !vis ? 1 : 0) - P20h.shipA)*0.12; shipRoot.visible = P20h.shipA > 0.05;
+}
+
+
+/* ---------- Phase 21: reel visuals in free Explore (no tour) + drawn black holes ---------- */
+SOURCES.p21 = { t:'Galaxy and featured-system values: Sun 8.178 kpc from Sgr A* and ~20.8 pc above the midplane (GRAVITY 2019; Bennett & Bovy 2019); Sgr A* 4.3 million Suns (GRAVITY 2019/2022); Fermi bubbles ~25,000 ly each (Su, Slatyer & Finkbeiner 2010); Alpha Cen AB orbit 79.91 yr, a 23.3 AU, e 0.518 (Pourbaix & Boffin 2016); TRAPPIST-1 periods (Agol et al. 2021); Kepler-16 (Doyle et al. 2011); Kepler-452b (Jenkins et al. 2015; disputed by Mullally et al. 2018); Voyager 1 distance from NASA/JPL mission status, about 1 light-day in Nov 2026', u:'https://science.nasa.gov/mission/voyager/where-are-voyager-1-and-voyager-2-now/' };
+var P21 = { built:false, labels:[], sys:[], bh:[], t0:performance.now(), helix:null, helixOn:false };
+var P21_T = [[-0.0548755604,-0.8734370902,-0.4838350155],[0.4941094279,-0.4448296300,0.7469822445],[-0.8676661490,-0.1980763734,0.4559837762]];
+function p21galToScene(g){ /* galactic cartesian (x to GC, y to l=90, z to NGP) -> far-scene axes */
+  var T = P21_T, x = T[0][0]*g[0]+T[1][0]*g[1]+T[2][0]*g[2], y = T[0][1]*g[0]+T[1][1]*g[1]+T[2][1]*g[2], z = T[0][2]*g[0]+T[1][2]*g[1]+T[2][2]*g[2];
+  return [x, z, -y];
+}
+function p21rel(p){ return [p[0]-ship.pos[0], p[1]-ship.pos[1], p[2]-ship.pos[2]]; }
+/* labels: capsules with leader lines; red-outlined title capsules */
+function p21label(txt, cls, getPos, opt){
+  var d = document.createElement('div'); d.className = 'p21cap ' + (cls || ''); d.innerHTML = txt; P21.layer.appendChild(d);
+  var ln = document.createElementNS('http://www.w3.org/2000/svg', 'line'); P21.svg.appendChild(ln);
+  var L = { el:d, ln:ln, pos:getPos, dx:(opt && opt.dx) || 36, dy:(opt && opt.dy) || -34, show:(opt && opt.show) || function(){ return true; } };
+  if (opt && opt.go) { d.style.pointerEvents = 'auto'; d.style.cursor = 'pointer'; d.addEventListener('click', function(e){ e.stopPropagation(); opt.go(); }); }
+  P21.labels.push(L); return L;
+}
+var P21v = new THREE.Vector3();
+function p21labels(){
+  var W = stage.clientWidth, H = stage.clientHeight, cover = (typeof P17 !== 'undefined' && P17.mode !== 'explore') || (typeof SKY !== 'undefined' && SKY.on);
+  P21.labels.forEach(function(L){
+    var p = !cover && L.show() ? L.pos() : null, ok = false;
+    if (p){ var r = p21rel(p); P21v.set(r[0], r[1], r[2]).project(camera); ok = P21v.z < 1 && P21v.z > -1 && Math.abs(P21v.x) < 1 && Math.abs(P21v.y) < 1; }
+    if (!ok){ L.el.style.display = 'none'; L.ln.style.display = 'none'; return; }
+    var sx = (P21v.x*0.5+0.5)*W, sy = (-P21v.y*0.5+0.5)*H, dx = sx + L.dx > W - 120 ? -Math.abs(L.dx) - 110 : L.dx;
+    L.el.style.display = ''; L.el.style.transform = 'translate(' + Math.round(sx + dx) + 'px,' + Math.round(sy + L.dy - 12) + 'px)';
+    L.ln.style.display = ''; L.ln.setAttribute('x1', sx); L.ln.setAttribute('y1', sy); L.ln.setAttribute('x2', sx + dx + (dx < 0 ? 100 : 0)); L.ln.setAttribute('y2', sy + L.dy);
+  });
+}
+function p21far(){ return MODE === 'far'; }
+/* ---- Milky Way particles + Fermi bubbles, drawn on a linear scale pinned to the Sun and Sgr A* ---- */
+function p21galaxy(){
+  var sg = byId.sgra; if (!sg) return;
+  var R0 = 26670, k = Math.sqrt(sg.pos.far[0]*sg.pos.far[0]+sg.pos.far[1]*sg.pos.far[1]+sg.pos.far[2]*sg.pos.far[2])/R0, zSun = 68; P21.k = k;
+  var gc = [R0, 0, -zSun];
+  var coarse = typeof p13coarse === 'function' && p13coarse(), N = coarse ? 22000 : 60000, pos = new Float32Array(N*3), col = new Float32Array(N*3), seed = 7;
+  function rnd(){ seed = (seed*16807) % 2147483647; return seed/2147483647; }
+  function gauss(){ return Math.sqrt(-2*Math.log(rnd() + 1e-9))*Math.cos(6.2832*rnd()); }
+  var pitch = 12*Math.PI/180, tanp = Math.tan(pitch), c = new THREE.Color();
+  for (var i = 0; i < N; i++){
+    var x, y, z, t = rnd();
+    if (t < 0.16){ /* bulge / bar (est.) */ var bx = gauss()*4500, by = gauss()*1700, ang = 27*Math.PI/180; x = bx*Math.cos(ang) - by*Math.sin(ang); y = bx*Math.sin(ang) + by*Math.cos(ang); z = gauss()*1200; c.setRGB(1.0, 0.85, 0.6); }
+    else { var r = -8500*Math.log(1 - rnd()*0.995) + 3000; if (r > 52000) r = 52000*rnd();
+      var arm = Math.floor(rnd()*4), th0 = Math.log(r/4000)/tanp + arm*Math.PI/2, inArm = rnd() < 0.62, th = th0 + (inArm ? gauss()*0.18 : rnd()*6.2832);
+      x = r*Math.cos(th); y = r*Math.sin(th); z = gauss()*(inArm ? 350 : 900);
+      if (inArm && rnd() < 0.35) c.setRGB(0.62, 0.75, 1.0); else c.setRGB(0.95, 0.9, 0.82); }
+    /* galactocentric -> heliocentric galactic: GC is at +x from the Sun; galaxy rotates toward l=90 */
+    var g = [gc[0] - x, -y, gc[2] + z], s = p21galToScene(g);
+    pos[i*3] = s[0]*k; pos[i*3+1] = s[1]*k; pos[i*3+2] = s[2]*k;
+    var br = 0.35 + 0.5*rnd(); col[i*3] = c.r*br; col[i*3+1] = c.g*br; col[i*3+2] = c.b*br;
+  }
+  var geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  var pts = new THREE.Points(geo, new THREE.PointsMaterial({ size:coarse ? 1.6 : 1.2, sizeAttenuation:false, vertexColors:true, transparent:true, opacity:0.55, depthWrite:false, blending:THREE.AdditiveBlending }));
+  pts.frustumCulled = false; P21.gal = new THREE.Group(); P21.gal.add(pts); scene.add(P21.gal);
+  /* Fermi bubbles: two lobes ~25,000 ly tall above and below the centre (shape est.) */
+  var fb = new THREE.Group(), mat = new THREE.LineBasicMaterial({ color:0x9fd8ff, transparent:true, opacity:0.32, depthWrite:false });
+  [1, -1].forEach(function(sgn){
+    var H2 = 25000, rr = 0.36*H2;
+    for (var m = 0; m < 14; m++){ var ph = m/14*6.2832, ptsL = [];
+      for (var j = 0; j <= 48; j++){ var a = j/48*Math.PI, zz = (1 - Math.cos(a))/2*H2, rad = rr*Math.sin(a)*(0.55 + 0.45*Math.sin(a*0.5 + 0.6));
+        var g2 = [gc[0] + rad*Math.cos(ph), rad*Math.sin(ph), gc[2] + sgn*zz], s2 = p21galToScene(g2); ptsL.push(new THREE.Vector3(s2[0]*k, s2[1]*k, s2[2]*k)); }
+      var l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(ptsL), mat); l.frustumCulled = false; fb.add(l); }
+    for (var q = 1; q < 6; q++){ var a2 = q/6*Math.PI, zz2 = (1 - Math.cos(a2))/2*H2, rad2 = rr*Math.sin(a2)*(0.55 + 0.45*Math.sin(a2*0.5 + 0.6)), ring = [];
+      for (var j2 = 0; j2 <= 64; j2++){ var ph2 = j2/64*6.2832, g3 = [gc[0] + rad2*Math.cos(ph2), rad2*Math.sin(ph2), gc[2] + sgn*zz2], s3 = p21galToScene(g3); ring.push(new THREE.Vector3(s3[0]*k, s3[1]*k, s3[2]*k)); }
+      var l2 = new THREE.Line(new THREE.BufferGeometry().setFromPoints(ring), mat); l2.frustumCulled = false; fb.add(l2); }
+  });
+  P21.gal.add(fb);
+  var top = p21galToScene([gc[0], 0, gc[2] + 25000]);
+  P21.fermiTop = [top[0]*k, top[1]*k, top[2]*k];
+  p21label('Fermi bubbles <span class="est">shape est.</span><small>gamma-ray lobes, about 25,000 ly each</small>', '', function(){ return P21.fermiTop; }, { show:p21far });
+  var arm = p21galToScene([gc[0] - 30000, 0, gc[2]]);
+  p21label('Milky Way <span class="est">drawn</span><small>particle model · arm positions est. · linear scale here</small>', 'p21title', function(){ return [arm[0]*k, arm[1]*k, arm[2]*k]; }, { show:p21far, dx:30, dy:-50 });
+}
+/* ---- featured systems (map size, shown faster; real periods) ---- */
+var P21_SYS = [
+  { host:'alphacen', title:'Alpha Centauri system', note:'A & B orbit each other every 79.9 years', bin:{ P:79.91*365.25, e:0.5179, q:0.95, cols:[0xfff1d8, 0xffd29a], names:['Alpha Cen A','Alpha Cen B'] }, pl:[], extra:'Proxima Centauri orbits the pair far out (about 8,700 AU, roughly 550,000 years) <span class="est">est.</span>' },
+  { host:'trappist1', title:'TRAPPIST-1 system', note:'7 planets, real periods 1.5 to 18.8 days', pl:[[1.51087,0.01154,'b'],[2.42182,0.01580,'c'],[4.04961,0.02227,'d'],[6.09965,0.02925,'e'],[9.20669,0.03849,'f'],[12.35294,0.04683,'g'],[18.7729,0.06189,'h']] },
+  { host:'p21_k16', spawn:{ id:'p21_k16', kind:'star', gen:'star', name:'Kepler-16 (two stars)', lblText:'Kepler-16', typeLine:'Binary star with a circumbinary planet', ra:289.0758, dec:51.7574, distLy:245, teff:4450, facts:['Kepler-16b goes round BOTH stars (circumbinary), every 228.8 days. The two stars orbit each other every 41.1 days (Doyle et al. 2011).'] }, title:'Kepler-16 system', note:'a planet that orbits two suns', bin:{ P:41.08, e:0.159, q:0.29, cols:[0xffcf9a, 0xff9a66], names:['Kepler-16 A','Kepler-16 B'] }, pl:[[228.776,0.7048,'Kepler-16b']] },
+  { host:'p21_k452', spawn:{ id:'p21_k452', kind:'star', gen:'star', name:'Kepler-452', lblText:'Kepler-452', typeLine:'Sun-like star', ra:296.0, dec:44.28, distLy:1800, teff:5757, facts:['Kepler-452b was announced in 2015 as an Earth-size planet in a 384.8-day orbit. A 2018 reanalysis (Mullally et al.) found it may not be real, so it is tagged unconfirmed.'] }, title:'Kepler-452 system', note:'one planet, 384.8-day orbit', pl:[[384.84,1.046,'Kepler-452b <span class="unc">unconfirmed &mdash; disputed 2018 reanalysis</span>']] }
+];
+function p21sysBuild(S){
+  var b = byId[S.host]; if (!b) return null;
+  var g = new THREE.Group(), maxA = 0; S.pl.forEach(function(p){ maxA = Math.max(maxA, p[1]); }); if (S.bin) maxA = Math.max(maxA, 1);
+  var R = Math.max(b.rad.far*5, 2.4), sc = R/(maxA || 1), om = new THREE.LineBasicMaterial({ color:0x8fb8ff, transparent:true, opacity:0.45, depthWrite:false });
+  S.objs = [];
+  if (S.bin){ var aB = S.pl.length ? 0.25*R : R*0.7;
+    S.bin.a = aB; [0, 1].forEach(function(i){ var m = new THREE.Mesh(SPHERE_GEO, new THREE.MeshBasicMaterial({ color:S.bin.cols[i] })); m.scale.setScalar(R*0.05*(i ? 0.8 : 1)); g.add(m); S.objs.push(m); });
+    var pts = []; for (var j = 0; j <= 200; j++){ var E = j/200*6.2832; pts.push(new THREE.Vector3(aB*(Math.cos(E) - S.bin.e), 0, aB*Math.sqrt(1 - S.bin.e*S.bin.e)*Math.sin(E))); }
+    var ol = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), om); g.add(ol);
+  }
+  S.pl.forEach(function(p){ var a = p[1]*sc*(S.bin ? 1 : 1), ring = []; for (var j = 0; j <= 128; j++){ var t = j/128*6.2832; ring.push(new THREE.Vector3(a*Math.cos(t), 0, a*Math.sin(t))); }
+    g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ring), om)); var m = new THREE.Mesh(SPHERE_GEO, new THREE.MeshBasicMaterial({ color:0x9fd0ff })); m.scale.setScalar(R*0.03); g.add(m); p.mesh = m; p.a = a; });
+  g.rotation.x = 0.35; scene.add(g); S.g = g; S.R = R; S.b = b;
+  var minP = 1e9; S.pl.forEach(function(p){ minP = Math.min(minP, p[0]); }); if (S.bin) minP = Math.min(minP, S.bin.P); S.speed = minP/5; /* fastest orbit takes 5 s */
+  p21label('<b>' + S.title + '</b><small>' + S.note + '</small>', 'p21title', function(){ var q = bpos(b); return [q[0], q[1] + R*1.1, q[2]]; }, { show:function(){ return p21far() && p21near(S); }, dy:-46 });
+  S.pl.forEach(function(p){ p21label(p[2], '', function(){ var w = new THREE.Vector3(); p.mesh.getWorldPosition(w); return [w.x + ship.pos[0], w.y + ship.pos[1], w.z + ship.pos[2]]; }, { show:function(){ return p21far() && p21near(S, 0.5); }, dx:22, dy:-22 }); });
+  if (S.bin) S.objs.forEach(function(m, i){ p21label(S.bin.names[i], '', function(){ var w = new THREE.Vector3(); m.getWorldPosition(w); return [w.x + ship.pos[0], w.y + ship.pos[1], w.z + ship.pos[2]]; }, { show:function(){ return p21far() && p21near(S, 0.5); }, dx:-20 - 90*i, dy:26 }); });
+  p21label('<small>map size &middot; shown about ' + fmtInt(Math.round(S.speed*86400/1)) + '&times; faster' + (S.extra ? '<br>' + S.extra : '') + '</small>', 'p21note', function(){ var q = bpos(b); return [q[0], q[1] - R*1.1, q[2]]; }, { show:function(){ return p21far() && p21near(S, 0.6); }, dx:20, dy:30 });
+  return g;
+}
+function p21near(S, f){ var q = bpos(S.b); return q && dist3(q, ship.pos) < S.R*(f ? 14*f : 14); }
+function p21sysTick(){
+  var tday = (performance.now() - P21.t0)/1000;
+  P21.sys.forEach(function(S){
+    if (!S.g){ if (!byId[S.host]) return; p21sysBuild(S); if (!S.g) return; }
+    var on = p21far() && p21near(S, 1.6) && !!byId[S.host]; S.g.visible = on; if (!on) return;
+    var q = bpos(S.b); S.g.position.set(q[0]-ship.pos[0], q[1]-ship.pos[1], q[2]-ship.pos[2]);
+    var d = tday*S.speed;
+    if (S.bin){ var M = 6.2832*d/S.bin.P, e = S.bin.e, E = M; for (var k = 0; k < 8; k++) E = M + e*Math.sin(E); var x = S.bin.a*(Math.cos(E) - e), z = S.bin.a*Math.sqrt(1 - e*e)*Math.sin(E), qq = S.bin.q/(1 + S.bin.q);
+      S.objs[0].position.set(-x*qq, 0, -z*qq); S.objs[1].position.set(x*(1 - qq), 0, z*(1 - qq)); }
+    S.pl.forEach(function(p){ var th = 6.2832*d/p[0]; p.mesh.position.set(p.a*Math.cos(th), 0, p.a*Math.sin(th)); });
+  });
+}
+/* ---- drawn black holes: thin disk coloured by temperature, Doppler beaming, approximate light bending ---- */
+var P21_BH_VS = 'varying vec2 vUv; void main(){ vUv = uv*2.0 - 1.0; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }';
+var P21_BH_FS = [
+'varying vec2 vUv; uniform float uInc; uniform float uT; uniform float uSpin;',
+'vec3 bb(float t){ t = clamp(t, 0.0, 1.6); vec3 c = mix(vec3(0.75,0.12,0.02), vec3(1.0,0.55,0.15), smoothstep(0.0,0.45,t)); c = mix(c, vec3(1.0,0.93,0.8), smoothstep(0.45,0.9,t)); return mix(c, vec3(0.75,0.85,1.0), smoothstep(0.9,1.5,t)); }',
+'float temp(float r){ if (r < 6.0) return 0.0; return pow(6.0/r, 0.75)*pow(max(1.0 - sqrt(6.0/r), 0.0), 0.25)*2.2; }',
+'vec4 disk(float r, float phi, float w){ if (r < 6.0 || r > 16.0) return vec4(0.0); float v = sqrt(1.0/r), los = sin(uInc)*cos(phi)*uSpin; float g = sqrt(1.0 - 1.5/r)/(1.0 - v*los); float T = temp(r)*g; float I = pow(g, 3.0)*pow(T/1.1, 1.4)*0.75; float edge = smoothstep(16.0, 9.0, r)*smoothstep(6.0, 6.6, r); float tex = 0.94 + 0.06*sin(r*1.7 + phi*2.0 - uT*v*2.0); return vec4(bb(T)*I*edge*tex*w, clamp(I*2.5, 0.0, 1.0)*edge*w); }',
+'void main(){ vec2 p = vUv*22.0; float b = length(p); if (b > 21.5) discard;',
+' float ci = cos(uInc), si = sin(uInc); vec3 col = vec3(0.0); float a = 0.0;',
+' /* primary image: invert the tilted disk, with a simple radial light-bending shift */',
+' float yd = p.y/max(ci, 0.05); float r1 = sqrt(p.x*p.x + yd*yd); float rb = r1; float ph1 = atan(yd, p.x);',
+' vec4 d1 = disk(rb, ph1, 1.0);',
+' /* secondary image: far side of the disk bent over the shadow (arc near the photon ring) */',
+' float bs = b - 5.2; vec4 d2 = vec4(0.0); if (bs > 0.0 && bs < 6.0){ float r2 = 6.0 + bs*4.5; float ph2 = atan(-p.y, p.x) + 3.14159; d2 = disk(r2, ph2, 0.55*exp(-bs*0.6)); }',
+' float shadow = smoothstep(5.0, 5.3, b); float ring = exp(-pow((b - 5.25)/0.18, 2.0))*0.9;',
+' bool front = p.y < 0.0; col = d2.rgb*shadow + vec3(1.0,0.85,0.6)*ring; a = max(d2.a*shadow, ring);',
+' if (front || b > 5.3){ col = col*(1.0 - d1.a) + d1.rgb; a = max(a, d1.a); }',
+' if (b < 5.2){ col = front ? d1.rgb : vec3(0.0); a = front ? max(d1.a, 1.0) : 1.0; }',
+' float glow = exp(-b*0.12)*0.0; gl_FragColor = vec4(col + glow, clamp(a, 0.0, 1.0)); }'
+].join('\n');
+function p21bhBuild(id, inc, frac, title, facts){
+  var b = byId[id]; if (!b) return;
+  var mat = new THREE.ShaderMaterial({ vertexShader:P21_BH_VS, fragmentShader:P21_BH_FS, uniforms:{ uInc:{ value:inc*Math.PI/180 }, uT:{ value:0 }, uSpin:{ value:1 } }, transparent:true, depthWrite:false });
+  var m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); m.frustumCulled = false; m.renderOrder = 5; scene.add(m);
+  var B = { b:b, m:m, frac:frac }; P21.bh.push(B);
+  p21label('<b>' + title + '</b><small>' + facts + '</small><small><span class="est">drawn</span> look: thin disk coloured by temperature, Doppler-bright side, light bending approximated &middot; map size</small>', 'p21title', function(){ var q = bpos(b); return [q[0], q[1] + brad(b)*frac*1.1, q[2]]; }, { show:function(){ return p21far() && m.visible; }, dy:-50 });
+}
+function p21bhTick(){
+  var t = (performance.now() - P21.t0)/1000;
+  P21.bh.forEach(function(B){
+    var b = B.b; if (!byId[b.id]){ B.m.visible = false; return; }
+    var q = bpos(b), d = q ? dist3(q, ship.pos) : 1e9, R = brad(b)*B.frac, on = p21far() && d < R*12;
+    B.m.visible = on; if (!on) return;
+    B.m.position.set(q[0]-ship.pos[0], q[1]-ship.pos[1], q[2]-ship.pos[2]); B.m.quaternion.copy(camera.quaternion); B.m.scale.setScalar(R); B.m.material.uniforms.uT.value = t;
+  });
+}
+/* ---- Voyager 1 marker in the solar system (distance from NASA status: ~1 light-day in Nov 2026) ---- */
+function p21voyPosAU(){ var yrs = (P14.t - Date.UTC(2025,0,1))/(365.25*864e5), d = 165.0 + 3.57*yrs; /* RA 17h13m, Dec +12.0 (J2000), toward Ophiuchus */
+  var ra = 258.3*P9D, de = 12.0*P9D, ep = 23.4393*P9D, x = Math.cos(de)*Math.cos(ra), y = Math.cos(de)*Math.sin(ra), z = Math.sin(de);
+  return [x*d, (Math.cos(ep)*y + Math.sin(ep)*z)*d, (-Math.sin(ep)*y + Math.cos(ep)*z)*d]; }
+function p21voy(){
+  p21label('', 'p21voy', function(){ var m = p14map(p21voyPosAU()), sp = bpos(byId.sun) || [0,0,0], q = m[MODE] || m.compressed; return [q[0]+sp[0], q[1]+sp[1], q[2]+sp[2]]; }, { show:function(){ return MODE === 'true' || MODE === 'compressed'; }, dx:24, dy:-24 });
+  P21.voyL = P21.labels[P21.labels.length-1];
+}
+function p21voyText(){
+  if (!P21.voyL || !byId.earth) return; var v = p21voyPosAU(), e = byId.earth.real, ve = [v[0]*AU_KM, v[2]*AU_KM, -v[1]*AU_KM], km = dist3(ve, e), lh = km/C_KMS/3600;
+  var txt = '<b>Voyager 1</b><small>' + fmtN(lh, 1) + ' light-hours from Earth' + (Math.abs(lh - 24) < 1.2 ? ' &mdash; about 1 light-day' : '') + '</small>';
+  if (P21.voyL.el.innerHTML !== txt) P21.voyL.el.innerHTML = txt;
+}
+/* ---- helical trails: planets in the galaxy's frame (Sun ~230 km/s toward l=90, b=0; ecliptic tilted ~60 deg to the galactic plane) ---- */
+function p21helixDir(){ var T = P21_T, g = [0, 1, 0], eq = [T[0][0]*g[0]+T[1][0]*g[1]+T[2][0]*g[2], T[0][1]*g[0]+T[1][1]*g[1]+T[2][1]*g[2], T[0][2]*g[0]+T[1][2]*g[1]+T[2][2]*g[2]], ep = 23.4393*P9D;
+  return [eq[0], Math.cos(ep)*eq[1] + Math.sin(ep)*eq[2], -Math.sin(ep)*eq[1] + Math.cos(ep)*eq[2]]; }
+function p21helixBuild(){
+  if (P21.helix){ scene.remove(P21.helix); P21.helix.traverse(function(o){ if (o.geometry) o.geometry.dispose(); }); }
+  var g = new THREE.Group(), dir = p21helixDir(), vAU = 230*86400/AU_KM, jd = p14jd(), span = 730, N = 900;
+  var list = [['sun',0xffd27a],['mercury',0xb0a090],['venus',0xffe0a0],['earth',0x6fb6ff],['mars',0xff8a5c],['jupiter',0xe0c090]];
+  list.forEach(function(L){ var pts = [];
+    for (var i = 0; i <= N; i++){ var t = -span*i/N, h = L[0] === 'sun' ? [0,0,0] : p14helio(L[0], jd + t); h = [h[0] + dir[0]*vAU*t, h[1] + dir[1]*vAU*t, h[2] + dir[2]*vAU*t]; var m = p14map(h); pts.push(new THREE.Vector3().fromArray(m[MODE] || m.compressed)); }
+    var l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color:L[1], transparent:true, opacity:0.75, depthWrite:false })); l.frustumCulled = false; g.add(l); });
+  scene.add(g); P21.helix = g; P21.helixMode = MODE; P21.helixJd = jd;
+}
+function p21helixTick(){
+  var solar = MODE === 'true' || MODE === 'compressed';
+  if (!P21.helixOn || !solar){ if (P21.helix) P21.helix.visible = false; return; }
+  if (!P21.helix || P21.helixMode !== MODE || Math.abs(p14jd() - P21.helixJd) > 2) p21helixBuild();
+  P21.helix.visible = true; var sp = bpos(byId.sun) || [0,0,0]; P21.helix.position.set(sp[0]-ship.pos[0], sp[1]-ship.pos[1], sp[2]-ship.pos[2]);
+}
+function p21ui(){
+  var row = $('p14row'); if (!row) return;
+  var b = document.createElement('button'); b.id = 'p21helixBtn'; b.textContent = 'Galactic motion trails'; row.insertBefore(b, row.querySelector('.p14note'));
+  var n = document.createElement('div'); n.className = 'p14note'; n.id = 'p21helixNote'; n.style.display = 'none';
+  n.innerHTML = 'Trails show the last 2 years as the Sun moves at about 230 km/s around the galaxy (est.), toward the constellation Cygnus. The planets trace stretched spirals. The planets\u2019 orbit plane is tilted about 60\u00b0 to the galaxy\u2019s plane, so the spirals lean. They do not form a vortex behind the Sun.';
+  row.insertBefore(n, row.querySelector('.p14note'));
+  b.addEventListener('click', function(){ P21.helixOn = !P21.helixOn; b.classList.toggle('on', P21.helixOn); n.style.display = P21.helixOn ? '' : 'none'; });
+}
+function p21build(){
+  P21.built = true;
+  P21.layer = document.createElement('div'); P21.layer.id = 'p21layer'; stage.appendChild(P21.layer);
+  P21.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); P21.svg.id = 'p21svg'; P21.layer.appendChild(P21.svg);
+  if (byId.sgra && byId.sgra.label) byId.sgra.label.querySelector('span').textContent = 'Sgr A* \u00b7 4.3 million Suns';
+  try { p21galaxy(); } catch (e) { console.warn(e); }
+  P21_SYS.forEach(function(S){ P21.sys.push(S); if (S.spawn) p4add('stars', S.spawn.name, S.spawn.typeLine + ' - featured system', function(){ p4go(S.spawn); }); });
+  p21bhBuild('sgra', 40, 0.9, 'Sagittarius A* &middot; 4.3 million Suns', 'event horizon about 24 million km across (true size; drawn here at map size) &middot; tilt est.');
+  p21bhBuild('m87', 17, 0.18, 'M87* &middot; 6.5 billion Suns', 'event horizon about 38 billion km across (true size; drawn here at map size) &middot; tilt from its jet, about 17&deg;');
+  p21voy(); p21ui();
+}
+function p21tick(){
+  if (!P21.built){ try { p21build(); } catch (e) { console.warn(e); P21.built = true; } }
+  var far = p21far();
+  if (P21.gal){ P21.gal.visible = far; if (far) P21.gal.position.set(-ship.pos[0], -ship.pos[1], -ship.pos[2]); }
+  try { p21sysTick(); } catch (e) {} try { p21bhTick(); } catch (e) {} try { p21helixTick(); } catch (e) {} try { p21voyText(); } catch (e) {}
+  if (byId.sgra && byId.sgra.group){ var bh0 = P21.bh[0]; if (bh0 && bh0.b === byId.sgra) byId.sgra.group.visible = byId.sgra.group.visible && !bh0.m.visible; }
+  p21labels();
+}
 
 /* ---------- about / credits ---------- */
 (function(){
@@ -11012,6 +11258,8 @@ function frame(now){
   try { p15cancelUi(); } catch (e15) {}
   try { p16tick(); } catch (e16) {}
   try { p18tick(); } catch (e18) {}
+  try { p21tick(); } catch (e21) {}
+  try { p20tick(); } catch (e20) {}
   requestAnimationFrame(frame);
 }
 var vTmp = new THREE.Vector3();
