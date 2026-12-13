@@ -313,6 +313,8 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -13153,6 +13155,15 @@ function p43live(b){ if (!b) return b; if (SB.replay != null){ SB.replay = null;
 /* tidal disruption: if the device is too busy to draw debris, the torn star's mass still has to go somewhere - it falls into the black hole */
 (function(){ var t0 = sbTDE; sbTDE = function(big, sm, rt){ var id0 = SB.nextId, m0 = sm.m; var r = t0.apply(this, arguments); var made = 0; SB.bodies.forEach(function(o){ if (o.id >= id0) made += o.m; });
   if (made < m0*0.999){ var add = m0 - made; big.m += add; big.gain = (big.gain || 0) + add; big.gainN = (big.gainN || 0) + 1; if (big.k === 'bh') big.r = 2*SB.G*big.m/(SB.c*SB.c); SB.accelInit = false; } return r; }; })();
+/* keep the sim moving: tiny debris near a heavy body must not shrink the time step for everyone (that froze the sandbox) */
+(function(){ var dt0 = sbDt; sbDt = function(B){ var nd = [], hasD = false; for (var i = 0; i < B.length; i++){ if (B[i].debris) hasD = true; else nd.push(B[i]); }
+  if (!hasD) return dt0(B); var d1 = nd.length > 1 ? dt0(nd) : 1e30, d2 = dt0(B); if (d2 < d1) d2 = Math.max(d2, Math.min(d1, SB.speed/60/150)); return Math.min(d1, d2); }; })();
+/* NaN guard + recovery: drop broken debris quietly; if a main body breaks, pause and offer Reset */
+(function(){ var st0 = sbStep; sbStep = function(dt){ st0(dt); var bad = false, badMain = false;
+  for (var i = 0; i < SB.bodies.length; i++){ var b = SB.bodies[i]; if (!(isFinite(b.p[0]) && isFinite(b.p[1]) && isFinite(b.p[2]) && isFinite(b.v[0]) && isFinite(b.m) && isFinite(b.r))){ bad = true; b.alive = false; if (!b.debris) badMain = true; } }
+  if (bad){ SB.bodies = SB.bodies.filter(function(b){ return b.alive; }); SB.accelInit = false; sbDirty(); }
+  if (badMain && !SB.errShown){ SB.errShown = true; SB.paused = true; try { var pb = $('sbPlay'); if (pb) pb.textContent = '\u25b6'; sbToast('Sim error: a body\u2019s numbers broke (too extreme). Tap \u27f2 Reset to start this scenario again.'); } catch (e) {} } }; })();
+(function(){ var r0 = p39reset; p39reset = function(){ SB.errShown = false; try { return r0.apply(this, arguments); } catch (e) { console.warn(e); sbClear(); if (P39.preset >= 0) SB_PRESETS[P39.preset][2](); } }; })();
 
 /* ---------- about / credits ---------- */
 (function(){
