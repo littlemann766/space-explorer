@@ -212,6 +212,9 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -503,6 +506,13 @@ button.on,button.active,button[aria-pressed="true"]{background:#2A4A8A!important
 #sbTime{position:absolute;left:calc(8px + env(safe-area-inset-left));right:calc(8px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:rgba(11,18,48,.84);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:6px}
 #sbScrub{flex:1 1 160px;min-height:32px}#sbSpeed{flex:0 1 140px}#sbSpeedL{font-size:12px;color:#c9d6f5;min-width:120px}
 body.sbOn #top,body.sbOn #p7bar,body.sbOn #touch,body.sbOn #p10pad,body.sbOn #p14time,body.sbOn #p13chip,body.sbOn #p13scale{display:none!important}
+
+
+#p20brk{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(.9);padding:10px 26px;border:2px solid #ff6b6b;border-radius:14px;background:rgba(60,8,12,.72);color:#ffd2d2;font:800 26px/1 system-ui,sans-serif;letter-spacing:4px;z-index:80;pointer-events:none;opacity:0;transition:opacity .15s,transform .15s}
+#p20brk.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#p20brakeBtn{display:none;position:fixed;left:12px;bottom:calc(71px + env(safe-area-inset-bottom));z-index:60;padding:12px 14px;border-radius:14px;border:2px solid rgba(255,107,107,.85);background:rgba(60,8,12,.6);color:#ffd2d2;font:800 13px system-ui,sans-serif;letter-spacing:1px;backdrop-filter:blur(8px)}
+@media (pointer:coarse){ body:not(.p17menuOn) #p20brakeBtn{display:block} }
+@media (pointer:coarse) and (orientation:landscape){#p20brakeBtn{left:auto;right:calc(132px + env(safe-area-inset-right));bottom:69px}}
 </style></head>
 <body class="hudCollapsedAuto">
 <div id="stage"></div><div id="labels"></div>
@@ -6269,10 +6279,7 @@ function estimateReal(p){
   if (MODE === 'far' && trip && trip.originReal && trip.L > 0){ var ff = trip.s/trip.L, oa = trip.originReal, ob = trip.target.real; return [oa[0]+(ob[0]-oa[0])*ff, oa[1]+(ob[1]-oa[1])*ff, oa[2]+(ob[2]-oa[2])*ff]; }
   if (MODE === 'far'){ var nn = nearest(); if (nn.b && nn.surf < brad(nn.b)*12) return nn.b.real.slice(); var uu = Math.sqrt(p[0]*p[0]+p[1]*p[1]+p[2]*p[2]); if (uu < 1e-9) return [0,0,0]; var rr = fFarInv(uu)*LY_KM/uu; return [p[0]*rr, p[1]*rr, p[2]*rr]; }
   if (MODE === 'sys'){ var hh = byId[activeSys].real; return [hh[0]+p[0]*1e6, hh[1]+p[1]*1e6, hh[2]+p[2]*1e6]; }
-  if (MODE === 'true') return [p[0]*1e6, p[1]*1e6, p[2]*1e6];
-  var e = byId.earth.pos.compressed, dx = p[0]-e[0], dy = p[1]-e[1], dz = p[2]-e[2];
-  if (Math.sqrt(dx*dx+dy*dy+dz*dz) < 9) return [byId.earth.real[0]+dx*moonK, dy*moonK, dz*moonK];
-  var K = Kx(Math.max(p[0],0)); return [Finv(Math.max(p[0],0)), p[1]*K, p[2]*K];
+  return p20real(p); /* p20: planets move, so use the nearest planet or the radial map distance */
 }
 function dist3(a,b){ var x=a[0]-b[0], y=a[1]-b[1], z=a[2]-b[2]; return Math.sqrt(x*x+y*y+z*z); }
 function norm3(v){ var l = Math.sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]) || 1; return [v[0]/l, v[1]/l, v[2]/l]; }
@@ -6592,17 +6599,20 @@ function orbitBy(dx, dy){
 
 /* ----- the ship: a simple placeholder built from basic shapes. Swap for a real model with window.setShipModel(object3d) ----- */
 var shipRoot = new THREE.Group(), shipHolder = new THREE.Group(); shipRoot.add(shipHolder); scene.add(shipRoot);
-function buildPlaceholderShip(){
+function buildPlaceholderShip(){ /* p20: slimmer placeholder (still a placeholder) */
   var g = new THREE.Group();
-  var hull = new THREE.MeshStandardMaterial({ color:0xd9dee8, metalness:0.35, roughness:0.45 });
-  var dark = new THREE.MeshStandardMaterial({ color:0x3b4c68, metalness:0.2, roughness:0.6 });
-  var glow = new THREE.MeshBasicMaterial({ color:0x7fd6ff });
-  var body = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.1,0.5,24), hull); body.rotation.x = Math.PI/2; body.position.z = 0.05; g.add(body);
-  var nose = new THREE.Mesh(new THREE.ConeGeometry(0.08,0.32,24), hull); nose.rotation.x = -Math.PI/2; nose.position.z = -0.36; g.add(nose);
-  var cock = new THREE.Mesh(new THREE.SphereGeometry(0.06,16,12), dark); cock.scale.set(1,0.8,1.6); cock.position.set(0,0.07,-0.12); g.add(cock);
-  var wing = new THREE.Mesh(new THREE.BoxGeometry(0.78,0.02,0.22), dark); wing.position.set(0,-0.01,0.16); g.add(wing);
-  var fin = new THREE.Mesh(new THREE.BoxGeometry(0.02,0.16,0.18), dark); fin.position.set(0,0.1,0.26); g.add(fin);
-  var eng = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.04,0.08,16), glow); eng.rotation.x = Math.PI/2; eng.position.z = 0.34; g.add(eng);
+  var hull = new THREE.MeshStandardMaterial({ color:0xe6ebf3, metalness:0.4, roughness:0.35 });
+  var trim = new THREE.MeshStandardMaterial({ color:0x8fa6c8, metalness:0.5, roughness:0.4 });
+  var glass = new THREE.MeshStandardMaterial({ color:0x6fb6ff, metalness:0.1, roughness:0.15, emissive:0x10324f });
+  var glow = new THREE.MeshBasicMaterial({ color:0x9fe4ff, transparent:true, opacity:0.85 });
+  var body = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.5, 6, 16), hull); body.rotation.x = Math.PI/2; g.add(body);
+  var nose = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.22, 16), hull); nose.rotation.x = -Math.PI/2; nose.position.z = -0.38; g.add(nose);
+  var cock = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), glass); cock.scale.set(0.9, 0.7, 1.8); cock.position.set(0, 0.05, -0.16); g.add(cock);
+  var ws = new THREE.Shape(); ws.moveTo(0, -0.12); ws.lineTo(0.34, 0.16); ws.lineTo(0.3, 0.22); ws.lineTo(0, 0.16); ws.lineTo(-0.3, 0.22); ws.lineTo(-0.34, 0.16); ws.lineTo(0, -0.12);
+  var wing = new THREE.Mesh(new THREE.ExtrudeGeometry(ws, { depth:0.015, bevelEnabled:false }), trim); wing.rotation.x = Math.PI/2; wing.position.set(0, -0.02, 0.02); g.add(wing);
+  var fs = new THREE.Shape(); fs.moveTo(0, 0); fs.lineTo(0.16, 0); fs.lineTo(0.2, 0.12); fs.lineTo(0.12, 0.12); fs.lineTo(0, 0);
+  var fin = new THREE.Mesh(new THREE.ExtrudeGeometry(fs, { depth:0.012, bevelEnabled:false }), trim); fin.rotation.y = -Math.PI/2; fin.position.set(0.006, 0.05, 0.12); g.add(fin);
+  var eng = new THREE.Mesh(new THREE.CircleGeometry(0.05, 20), glow); eng.position.z = 0.33; g.add(eng);
   return g;
 }
 /* Swap point: pass any THREE.Object3D (for example a loaded GLB scene). Its nose should point toward -Z. It is auto-scaled to length 1. */
@@ -7231,10 +7241,10 @@ function whereBlock(){
     var h = byId[activeSys], dk = Math.sqrt(ship.pos[0]*ship.pos[0]+ship.pos[1]*ship.pos[1]+ship.pos[2]*ship.pos[2])*1e6;
     return '<div class="blk"><div class="hd">Where you are</div><div>Distance from ' + h.lblText + ': <b>' + fmtKm(dk) + '</b> (' + fmtAU(dk) + ')</div><div>Starlight takes <b>' + fmtDur(dk/C_KMS) + '</b> to reach here</div><div class="dim">The Sun is ' + fmtLy(h.distLy) + ' away.</div></div>';
   }
-  var sunD = MODE === 'compressed' ? Finv(dist3(ship.pos, bpos(byId.sun))) : dist3(estimateReal(ship.pos), [0,0,0]); /* p12hud: radial map distance, works on every side of the Sun */
-  return '<div class="blk"><div class="hd">Where you are</div>' +
-    '<div>Distance from the Sun: <b>' + fmtKm(sunD) + '</b> (' + fmtAU(sunD) + ')</div>' +
-    '<div>Sunlight takes <b>' + fmtDur(sunD/C_KMS) + '</b> to reach here</div></div>';
+  var sunD = dist3(estimateReal(ship.pos), [0,0,0]); /* p12hud: radial map distance, works on every side of the Sun */
+  return '<div class="blk"><div class="hd">Where your ship is</div>' +
+    '<div>Ship distance from the Sun: <b>' + fmtKm(sunD) + '</b> (' + fmtAU(sunD) + ')</div>' +
+    '<div>Sunlight takes <b>' + fmtDur(sunD/C_KMS) + '</b> to reach here</div>' + p20nearLine() + '</div>';
 }
 function updateHUD(){
   var w = whereBlock(), j = journey || lastJourney, t = trip || lastTrip, refKm, refLabel, extra = '';
@@ -10118,7 +10128,7 @@ function p14orbits(){
   var jd0 = p14jd();
   P14.ids.forEach(function(id){
     if (!byId[id] || (id !== 'pluto' && !P9_PL[id])) return;
-    var a = id === 'pluto' ? 39.48 : P9_PL[id][0], per = 365.25*Math.pow(a, 1.5), N = id === 'pluto' || id === 'mercury' ? 360 : 240;
+    var a = id === 'pluto' ? 39.48 : P9_PL[id][0], per = 365.25*Math.pow(a, 1.5), N = 1024;
     var ptsT = [], ptsC = [];
     for (var i = 0; i <= N; i++){ var m = p14map(p14helio(id, jd0 + per*i/N)); ptsT.push(new THREE.Vector3().fromArray(m['true'])); ptsC.push(new THREE.Vector3().fromArray(m.compressed)); }
     var col = id === 'pluto' ? 0x9a8cff : 0x5f86c8;
@@ -10413,13 +10423,8 @@ function p18build(){
     b.p18 = o; P18.bodies.push(b);
     p4add('small', o[0], iso ? 'interstellar object · confirmed' : 'comet', function(){ goTo(id); });
     /* orbit line: real shape */
-    var ptsT = [], ptsC = [], N = 300;
-    for (var i = 0; i <= N; i++){
-      var h;
-      if (o[2] < 1){ var a = o[3]/(1 - o[2]), Pd = 365.25*Math.pow(a, 1.5); h = p18pos(o, o[7] + Pd*(i/N - 0.5)); }
-      else { h = p18pos(o, o[7] + (i/N - 0.5)*2*3652.5); } /* hyperbolic: 10 years either side of perihelion */
-      var m = p14map(h); ptsT.push(new THREE.Vector3().fromArray(m['true'])); ptsC.push(new THREE.Vector3().fromArray(m.compressed));
-    }
+    var ptsT = [], ptsC = [];
+    p20conicPts(o, 1400, 15).forEach(function(h){ var m = p14map(h); ptsT.push(new THREE.Vector3().fromArray(m['true'])); ptsC.push(new THREE.Vector3().fromArray(m.compressed)); }); /* p20: smooth, dense near perihelion */
     function mk(p, md){ var l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(p), new THREE.LineBasicMaterial({ color:iso ? 0xff8fa6 : 0x7fd0e8, transparent:true, opacity:0.35, depthWrite:false })); l.frustumCulled = false; l.userData.md = md; P18.grp.add(l); }
     mk(ptsT, 'true'); mk(ptsC, 'compressed');
   });
@@ -10838,6 +10843,60 @@ function sbClose(){ SB.on = false; if ($('sbWrap')) $('sbWrap').style.display = 
 (function(){ var b = $('p17sandbox'); if (!b){ p17show(P17.mode === 'menu'); b = $('p17sandbox'); } if (b){ b.disabled = false; b.innerHTML = 'Sandbox<small>Throw, collide, black holes, what-ifs and replay. Real gravity; separate from Explore.</small>'; b.addEventListener('click', function(){ p17show(false); sbOpen(); }); } })();
 window.__SB = SB;
 
+
+/* ---------- Phase 20: priority fixes (where-you-are distances, smooth orbits, brake) ---------- */
+function p20near(p){ /* nearest planet/Sun whose real position is kept up to date */
+  var nb = null, bd = 1e30, ids = P14.ids;
+  ids.forEach(function(id){ var b = byId[id]; if (!b || !b.pos[MODE] || !b.real || !b.diameterKm) return; var r = brad(b), d = dist3(p, b.pos[MODE]); if (d < r*25 && d/r < bd){ bd = d/r; nb = b; } });
+  return nb;
+}
+function p20real(p){
+  var nb = p20near(p);
+  if (nb){ var q = nb.pos[MODE], k = (nb.diameterKm/2)/brad(nb); return [nb.real[0]+(p[0]-q[0])*k, nb.real[1]+(p[1]-q[1])*k, nb.real[2]+(p[2]-q[2])*k]; }
+  var s = bpos(byId.sun) || [0,0,0], dx = p[0]-s[0], dy = p[1]-s[1], dz = p[2]-s[2], d = Math.sqrt(dx*dx+dy*dy+dz*dz);
+  if (d < 1e-12) return [0,0,0];
+  var km = MODE === 'true' ? d*1e6 : Finv(d); return [dx/d*km, dy/d*km, dz/d*km];
+}
+function p20nearLine(){
+  var nb = p20near(ship.pos); if (!nb || nb.id === 'sun') return '';
+  var r = estimateReal(ship.pos), c = dist3(r, nb.real), surf = Math.max(0, c - nb.diameterKm/2);
+  return '<div>Next to <b>' + nb.lblText + '</b>: about ' + fmtKm(surf) + ' above its surface</div>';
+}
+/* smooth conic for comets / interstellar objects: uniform in eccentric (or hyperbolic) anomaly */
+function p20conicPts(o, N, rMax){
+  var e = o[2], q = o[3], I = o[4]*P9D, O = o[5]*P9D, w = o[6]*P9D, out = [];
+  var cw = Math.cos(w), sw = Math.sin(w), cO = Math.cos(O), sO = Math.sin(O), cI = Math.cos(I), sI = Math.sin(I);
+  var Hm = 0, a = 0, a2 = 0;
+  if (e < 1) a = q/(1 - e); else { a2 = q/(e - 1); var ch = (rMax/a2 + 1)/e; Hm = Math.log(ch + Math.sqrt(ch*ch - 1)); }
+  for (var i = 0; i <= N; i++){
+    var xp, yp;
+    if (e < 1){ var E = -Math.PI + 2*Math.PI*i/N; xp = a*(Math.cos(E) - e); yp = a*Math.sqrt(1 - e*e)*Math.sin(E); }
+    else { var H = -Hm + 2*Hm*i/N; xp = a2*(e - Math.cosh(H)); yp = a2*Math.sqrt(e*e - 1)*Math.sinh(H); }
+    out.push([ (cw*cO - sw*sO*cI)*xp + (-sw*cO - cw*sO*cI)*yp, (cw*sO + sw*cO*cI)*xp + (-sw*sO + cw*cO*cI)*yp, (sw*sI)*xp + (cw*sI)*yp ]);
+  }
+  return out;
+}
+/* emergency brake */
+var P20 = { t:0 };
+function p20brake(){
+  if (typeof P17 !== 'undefined' && P17.mode === 'sandbox' && typeof SB !== 'undefined'){
+    SB.paused = true; if ($('sbPlay')) $('sbPlay').textContent = '\u25b6'; if (SB.drag) SB.drag = null;
+  } else {
+    try { cancelTrip(); } catch (e) {} curSpeed = 0;
+  }
+  try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
+  var d = $('p20brk'); if (d){ d.classList.add('on'); clearTimeout(P20.t); P20.t = setTimeout(function(){ d.classList.remove('on'); }, 900); }
+}
+function p20isField(e){ return e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName); }
+window.addEventListener('keydown', function(e){ if (e.code !== 'Space' && e.key !== ' ') return; if (p20isField(e)) return; e.preventDefault(); if (!e.repeat) p20brake(); }, true);
+window.addEventListener('keyup', function(e){ if ((e.code === 'Space' || e.key === ' ') && !p20isField(e)) e.preventDefault(); }, true);
+(function(){
+  var d = document.createElement('div'); d.id = 'p20brk'; d.textContent = 'BRAKE'; document.body.appendChild(d);
+  var b = document.createElement('button'); b.id = 'p20brakeBtn'; b.textContent = 'BRAKE'; b.title = 'Emergency brake (Space)';
+  b.addEventListener('click', function(e){ e.stopPropagation(); p20brake(); }); document.body.appendChild(b);
+  var h = $('hint'); if (h) h.innerHTML = h.innerHTML.replace('<b>Space</b> stop', '<b>Space</b> emergency brake (instant stop)');
+})();
+
 /* ---------- about / credits ---------- */
 (function(){
   var h = '<h2>About &amp; credits</h2>' +
@@ -10935,7 +10994,7 @@ function frame(now){
   if (lb){ var sp = bpos(lb); sunLight.position.set(sp[0]-ship.pos[0], sp[1]-ship.pos[1], sp[2]-ship.pos[2]); sunLight.intensity = 5; sunLight.color.set(MODE === 'sys' ? teffColor(lb.teff || 5772).lerp(new THREE.Color(1,1,1), 0.55) : 0xffffff); }
   else sunLight.intensity = 0;
   tmpQ.setFromUnitVectors(new THREE.Vector3(0,0,-1), tmpV.set(f2[0], f2[1], f2[2]));
-  shipRoot.quaternion.copy(tmpQ); shipRoot.scale.setScalar(shipLen); shipRoot.position.set(0,0,0);
+  shipRoot.quaternion.copy(tmpQ); shipRoot.scale.setScalar(shipLen*0.45); /* p20: smaller ship */ shipRoot.position.set(0,0,0);
   var cd = shipLen*3.2;
   camera.position.set(-f2[0]*cd, -f2[1]*cd + shipLen*0.9, -f2[2]*cd);
   camera.up.set(0,1,0); camera.lookAt(f2[0]*shipLen*2, f2[1]*shipLen*2, f2[2]*shipLen*2);
