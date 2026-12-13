@@ -333,6 +333,7 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -742,6 +743,8 @@ body.p45more #p45play{display:none!important}
 #p48fc .p48s button{margin-left:4px;min-height:30px}
 #p49vis{padding:4px 6px;background:#0d1a2e;color:#d8e6ff;border:1px solid #33426B;border-radius:8px;min-height:36px;max-width:170px}
 #p49chip{position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top));z-index:8;max-width:min(600px,92vw);font-size:12px;color:#ffe2b0;background:rgba(40,20,5,.8);border:1px solid #7a5a2a;border-radius:10px;padding:4px 10px;text-align:center;pointer-events:none}
+#p50chip{position:fixed;right:10px;bottom:calc(64px + env(safe-area-inset-bottom));z-index:7;max-width:min(380px,70vw);font-size:12px;color:#cfe6ff;background:rgba(8,16,34,.85);border:1px solid #33426B;border-radius:10px;padding:6px 10px;pointer-events:none}
+@media (max-width:600px){#p50chip{left:8px;right:8px;max-width:none;bottom:calc(9.5rem + env(safe-area-inset-bottom));font-size:11px}}
 </style></head>
 <body class="hudCollapsedAuto"><div id="seIntro" style="position:fixed;inset:0;z-index:100;background:#000;cursor:pointer;touch-action:none">
 <canvas id="seIntroC" style="position:absolute;inset:0;width:100%;height:100%;display:block"></canvas>
@@ -13387,6 +13390,28 @@ function p49apply(){ if (!P23 || !P23.pts) return; p49temps(); var m = P49.mode;
   Object.keys(P46.L).forEach(function(k){ var o = document.createElement('option'); o.value = k; o.textContent = k === 'vis' ? 'Light: visible' : P46.L[k][0]; s.appendChild(o); });
   s.onchange = function(){ P49.mode = this.value; try { p49apply(); } catch (e) { console.warn(e); } }; var f = $('p48top'); t.insertBefore(s, f ? f.nextSibling : null); })();
 (function(){ var tk = p20tick; p20tick = function(){ tk.apply(this, arguments); try { if (P49.mode !== 'vis' && P23 && P23.pts && P49.applied !== P49.mode){ P49.applied = P49.mode; p49apply(); } if (P49.mode === 'vis') P49.applied = null; var ch = $('p49chip'); if (ch) ch.style.display = (P49.mode !== 'vis' && !(typeof SB !== 'undefined' && SB.on)) ? 'block' : 'none'; } catch (e) {} }; })();
+
+/* p50 (Explore): galaxy flow lines near Laniakea. Simplified and illustrative, from measured motions:
+   the Local Group moves at 627 km/s toward RA 166.7, Dec -27.3 (CMB dipole, Kogut et al. 1993 / Planck 2018); nearby galaxies stream toward the
+   Great Attractor (about l=307, b=9, ~250 million ly, est.) and on toward the Shapley Supercluster (Tully et al. 2014, Cosmicflows). */
+SOURCES.p50_flow = { t:'Galaxy flows: Tully et al. 2014 (Laniakea, Nature 513, 71); Local Group motion from the CMB dipole (Kogut et al. 1993; Planck 2018); Great Attractor position (Kocevski & Ebeling 2006), simplified', u:'https://www.nature.com/articles/nature13674' };
+var P50 = { g:null };
+function p50pt(ra, dec, ly){ var d = dirFromRaDec(ra, dec), u = fFar(ly); return new THREE.Vector3(d[0]*u, d[1]*u, d[2]*u); }
+function p50build(){ var g = new THREE.Group(); g.frustumCulled = false;
+  var GA = p50pt(199.6, -53.7, 2.5e8), SH = p50pt(202.0, -31.5, 6.5e8), VI = p50pt(187.7, 12.39, 5.4e7), CO = p50pt(194.95, 27.98, 3.21e8), PE = p50pt(49.95, 41.51, 2.4e8), LG = new THREE.Vector3(0, 0, 0);
+  function curve(a, b, col, bend){ var m = a.clone().add(b).multiplyScalar(0.5), off = new THREE.Vector3().subVectors(b, a).length()*bend; m.y += off; var c = new THREE.QuadraticBezierCurve3(a, m, b), pts = c.getPoints(48);
+    var l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color:col, dashSize:fFar(4e6), gapSize:fFar(3e6), transparent:true, opacity:0.75, depthWrite:false })); l.computeLineDistances(); l.frustumCulled = false; g.add(l);
+    var dir = new THREE.Vector3().subVectors(pts[48], pts[44]).normalize(), ah = new THREE.ArrowHelper(dir, pts[46], fFar(1.2e7), col, fFar(1.2e7), fFar(6e6)); ah.frustumCulled = false; g.add(ah); }
+  curve(LG, GA, 0x7fd0ff, 0.08); curve(VI, GA, 0x7fd0ff, 0.12); curve(PE, LG.clone().lerp(GA, 0.3), 0x7fd0ff, 0.1); curve(GA, SH, 0xffc07a, 0.06); curve(CO, SH, 0xffc07a, -0.08);
+  var lgDir = p50pt(166.7, -27.3, 1).normalize(), a2 = new THREE.ArrowHelper(lgDir, LG, fFar(6e7), 0xffffff, fFar(1.5e7), fFar(7e6)); g.add(a2);
+  g.visible = false; scene.add(g); P50.g = g; }
+(function(){ var tk = p20tick; p20tick = function(){ tk.apply(this, arguments); try {
+  if (MODE !== 'far'){ if (P50.g) P50.g.visible = false; p50chip(false); return; }
+  var sl = Math.hypot(ship.pos[0], ship.pos[1], ship.pos[2]), on = sl > fFar(1.5e7) && sl < fFar(3e9);
+  if (on && !P50.g) p50build(); if (P50.g){ P50.g.visible = on; P50.g.position.set(-ship.pos[0], -ship.pos[1], -ship.pos[2]); } p50chip(on);
+} catch (e) {} }; })();
+function p50chip(on){ var c = $('p50chip'); if (!c){ if (!on) return; c = document.createElement('div'); c.id = 'p50chip'; document.body.appendChild(c); c.textContent = 'Dashed arrows: how galaxies flow (simplified, illustrative). White arrow: the Local Group moves at 627 km/s (measured). Blue: streaming toward the Great Attractor; orange: on toward the Shapley Supercluster (Tully et al. 2014).'; }
+  c.style.display = on && !(typeof SB !== 'undefined' && SB.on) ? 'block' : 'none'; }
 
 /* ---------- about / credits ---------- */
 (function(){
