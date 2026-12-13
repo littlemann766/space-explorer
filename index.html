@@ -405,6 +405,8 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -14418,7 +14420,7 @@ document.addEventListener('click', function(e){ var tr = e.target && e.target.cl
   var apply = function(){ var v = +inp.value; if (!isFinite(v)) return; var b2 = p43live(b), s2 = p56ensure(b2), h2 = p56hab(b2, s2); spec[4](b2, s2, h2, v); try { p56redo(b2, 'comp'); } catch (er) {} box.remove(); p40after(b2); try { p56refresh(true); } catch (er) {} sbToast(spec[1] + ' set to ' + v + ' ' + spec[2] + ' \u2014 habitability re-checked (est.)'); };
   $('p57hok').onclick = apply; inp.onkeydown = function(ev){ if (ev.key === 'Enter') apply(); }; $('p57hx').onclick = function(){ box.remove(); }; }, true);
 /* ---- 14. build tag so we can tell which build is running ---- */
-var P57_BUILD = 'build Dec13-1212';
+var P57_BUILD = 'build Dec13-1216';
 (function(){ function tag(){ if ($('p57build')) return; var d = document.createElement('div'); d.id = 'p57build'; d.textContent = P57_BUILD; d.style.cssText = 'position:fixed;left:4px;bottom:2px;z-index:2147483646;font-size:10px;color:#9fb2d8;opacity:.75;pointer-events:none;font-family:monospace'; document.body.appendChild(d); } if (document.body) tag(); else document.addEventListener('DOMContentLoaded', tag); setTimeout(tag, 1500); })();
 /* ---- 15. far-away header agrees with the Sun marker: show where the SHIP is, plus the distance to the object's centre ---- */
 (function(){ var fl = fmtLy; fmtLy = function(){ var s = fl.apply(this, arguments); return typeof s === 'string' ? s.replace(/(\d)\.00 (thousand|million|billion|trillion)/, '$1 $2') : s; }; })();
@@ -14499,7 +14501,7 @@ function p57cmClose(){ var m = $('p57cm'); if (m) m.remove(); }
 function p57orbitV(pos){ var h = sbHeaviest(); if (!h) return [0, 0, 0]; var dx = pos[0]-h.p[0], dy = pos[1]-h.p[1], d = Math.hypot(dx, dy); if (d < h.r*1.5) return h.v.slice(); var v = Math.sqrt(SB.G*h.m/d); return [h.v[0] - dy/d*v, h.v[1] + dx/d*v, h.v[2]]; }
 function p57cmAdd(k, pos, mode){ try { var nb;
   if (mode === 'throw'){ var h = sbHeaviest(), vinf = ($('sbVinf') ? +$('sbVinf').value : 10)*1000 || 10000; if (!h){ nb = sbAdd(k, pos, [0, 0, 0], { force:true }); } else { var a = norm3([h.p[0]-pos[0], h.p[1]-pos[1], 0]), d = Math.hypot(h.p[0]-pos[0], h.p[1]-pos[1]), vs = Math.sqrt(vinf*vinf + 2*SB.G*h.m/Math.max(d, 1)); nb = sbAdd(k, pos, [h.v[0]+a[0]*vs, h.v[1]+a[1]*vs, h.v[2]], { force:true }); if (nb) nb.thrown = true; sbToast('Thrown at ' + SB_TYPES[k].n.split(' (')[0] + ' target ' + h.name + ' (' + (vinf/1000).toFixed(0) + ' km/s start speed far away)'); } }
-  else { nb = sbAdd(k, pos, p57orbitV(pos), { force:true }); var hh = sbHeaviest(); sbToast('Added ' + SB_TYPES[k].n + (hh && hh !== nb ? ' on a circular orbit around ' + hh.name : '')); }
+  else { var hh0 = sbHeaviest(), mk = SB_TYPES[k] ? SB_TYPES[k].m : 0, vrel = p57orbitV(pos); if (hh0 && mk > 0){ var M0 = hh0.m, fr = Math.sqrt((M0 + mk)/M0), w = [(vrel[0]-hh0.v[0])*fr, (vrel[1]-hh0.v[1])*fr, (vrel[2]-hh0.v[2])*fr], qa = M0/(M0 + mk), qb = mk/(M0 + mk), hv0 = hh0.v.slice(); vrel = [hv0[0]+w[0]*qa, hv0[1]+w[1]*qa, hv0[2]+w[2]*qa]; hh0.v = [hv0[0]-w[0]*qb, hv0[1]-w[1]*qb, hv0[2]-w[2]*qb]; } nb = sbAdd(k, pos, vrel, { force:true }); var hh = sbHeaviest(); sbToast('Added ' + SB_TYPES[k].n + (hh && hh !== nb ? ' on a circular orbit around ' + hh.name : '')); }
   sbDirty(); } catch (e) { sbToast('Could not add: ' + e.message); } }
 function p57cmOpen(x, y){ p57cmClose(); var b = null; try { b = p57hit(x, y); } catch (e) {} if (b && !b.alive) b = null; var pos = sbScreenToPlane(x, y);
   var m = document.createElement('div'); m.id = 'p57cm'; m.style.cssText = 'position:fixed;z-index:2147483646;background:#141c2b;border:1px solid #3c5070;border-radius:10px;padding:4px;min-width:190px;box-shadow:0 6px 24px rgba(0,0,0,.5);font-size:14px;color:#e6eefc';
@@ -14557,6 +14559,27 @@ setInterval(function(){ try { p57slowNote(); } catch (e) {} }, 700);
   var a = Math.pow(T*256*G*G*G*M1*M2*M/(5*Math.pow(c, 5)), 0.25), v = Math.sqrt(G*M/a), A = sbAdd('smbh_sgra', [-a*M2/M, 0, 0], [0, -v*M2/M, 0], { force:true }), B = sbAdd('smbh_sgra', [a*M1/M, 0, 0], [0, v*M1/M, 0], { force:true, name:'Black hole (1 million Suns)' });
   B.m = M2; B.r = 2*G*M2/(c*c); A.v = [0, -v*M2/M, 0]; B.v = [0, v*M1/M, 0]; SB.gw = { a:A, b:B, f:0 }; SB.speed = 86400*2; SB.view.D = a*4; try { sbChirpStart(); } catch (e) {}
   sbToast('Separation ' + p57plain(a/1000, 3) + ' km (' + p57plain(a/SB.AU, 3) + ' AU). Gravitational waves shrink the orbit (Peters 1964); merger in about 3 years.'); }, 'Real masses (4.3 and 1 million Suns). Starting close enough that gravitational waves make them merge in about 3 years, so you can watch it. Orbit decay: Peters 1964 quadrupole formula; the final plunge is simplified.']); })();
+
+
+/* 22. Sun's real future: tidal drag pulls inner planets in (Schroder & Smith 2008, est.) so Mercury, Venus, then Earth are engulfed near the red-giant tip */
+(function(){ var fa = sbFutureAdvance; sbFutureAdvance = function(dts){ var F = SB.future; if (F && F.pl){ var gyr = (SB.t + dts)/3.156e16, s = Math.max(0, Math.min(1, (gyr - 7.3)/0.29)), D = 1 - 0.32*Math.pow(s, 8);
+    F.pl.forEach(function(o){ if (o.a00 == null) o.a00 = o.a0; if (o.a00 < 1.1*SB.AU) o.a0 = o.a00*D; }); } return fa.apply(this, arguments); }; })();
+(function(){ var sr = sbResult; sbResult = function(title, rows){ if (/swallowed by the red-giant Sun/.test(title || '') && rows){ rows.push(['Why', 'mass loss widens orbits, but tides raised on the huge Sun drag the planet inward (Schr\u00f6der & Smith 2008)']); if (/Earth/.test(title)) rows.push(['Note', 'est. \u2014 some models have Earth narrowly escaping']); } return sr.call(this, title, rows); }; })();
+/* 23. fast-orbit rings + big clock: when a body goes round more than about once per frame it is drawn as a ring instead of a frozen-looking dot */
+var P57R = { m:{} };
+function p57rings(){ var on = document.body.classList.contains('sbOn'); var note = $('p57rnote'), ck = $('p57clock');
+  if (!on){ if (note) note.style.display = 'none'; if (ck) ck.style.display = 'none'; Object.keys(P57R.m).forEach(function(k){ P57R.m[k].visible = false; }); return; }
+  var perFrame = (SB.paused ? 0 : SB.speed)/Math.max(20, SB.fps || 30), F = SB.future, cen = F && F.sun && F.sun.alive ? F.sun : sbHeaviest(), V = SB.view, sc = 10/V.D, seen = {}, n = 0;
+  if (cen && perFrame > 0) SB.bodies.forEach(function(b){ if (!b.alive || b.debris || b === cen) return; var r = dist3(b.p, cen.p), mu = SB.G*(cen.m + b.m), P = 2*Math.PI*Math.sqrt(r*r*r/mu);
+    if (!(P < perFrame*0.8) || r*sc > 400) return; seen[b.id] = 1; n++; var m = P57R.m[b.id];
+    if (!m){ m = new THREE.Mesh(new THREE.RingGeometry(0.985, 1.015, 128), new THREE.MeshBasicMaterial({ color:b.origCol != null ? b.origCol : (b.col || 0x88aaff), transparent:true, opacity:0.45, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending })); SB.scene.add(m); P57R.m[b.id] = m; }
+    m.visible = true; m.position.set((cen.p[0]-V.tgt[0])*sc, (cen.p[1]-V.tgt[1])*sc, (cen.p[2]-(V.tgt[2] || 0))*sc); m.scale.set(r*sc, r*sc, r*sc); });
+  Object.keys(P57R.m).forEach(function(k){ if (!seen[k]){ var m = P57R.m[k]; m.visible = false; if (!SB.bodies.some(function(b){ return b.id == k && b.alive; })){ SB.scene.remove(m); m.geometry.dispose(); delete P57R.m[k]; } } });
+  if (!note){ note = document.createElement('div'); note.id = 'p57rnote'; note.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:64px;z-index:50;pointer-events:none;font-size:12px;color:#cfe0ff;background:rgba(10,16,28,.7);padding:3px 10px;border-radius:8px'; note.textContent = 'Orbits too fast to draw at this speed \u2014 shown as rings'; document.body.appendChild(note); }
+  note.style.display = n ? '' : 'none';
+  if (!ck){ ck = document.createElement('div'); ck.id = 'p57clock'; ck.style.cssText = 'position:fixed;right:14px;top:58px;z-index:50;pointer-events:none;text-align:right;color:#fff;text-shadow:0 1px 4px #000;font-weight:700'; document.body.appendChild(ck); }
+  if (SB.speed >= 31557600 && !SB.paused){ ck.style.display = ''; ck.innerHTML = '<div style="font-size:26px">+' + sbFmtT(SB.speed) + '/s</div><div style="font-size:15px;opacity:.9">' + sbFmtT(SB.t) + ' passed' + (SB.t > 7.2e15 ? ' \u00b7 ' + p57plain(SB.t/7.26e15, 3) + ' trips around the galaxy' : '') + '</div>'; } else ck.style.display = 'none'; }
+(function(){ var sd = sbDraw; sbDraw = function(list){ var r = sd.apply(this, arguments); try { p57rings(); } catch (e) {} return r; }; })();
 
 
 /* p58: listen - real NASA/ESA public recordings & sonifications (8 s mono mp3 clips, trimmed and level-normalised) */
