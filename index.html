@@ -390,6 +390,8 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -14279,12 +14281,23 @@ function p57dtMain(nd){ var H = p57heavy(nd), dt = 1e30;
 function p57split(B){ var nd = [], deb = []; for (var i = 0; i < B.length; i++){ if (B[i].debris) deb.push(B[i]); else nd.push(B[i]); } return [nd, deb]; }
 sbDt = function(B){ var sp = p57split(B), nd = sp[0], deb = sp[1], d1 = nd.length > 1 ? p57dtMain(nd) : 1e30; if (!deb.length || !nd.length) return d1;
   var H = p57heavy(nd), tau = 1e30, G = SB.G;
-  for (var i = 0; i < deb.length; i++){ var d = deb[i], skip = false, t = 1e30;
+  for (var i = 0; i < deb.length; i++){ var d = deb[i], skip = false, t = 1e30, acc2 = 0, amx = 0;
     for (var j = 0; j < H.length; j++){ var h = H[j], dx = h.p[0]-d.p[0], dy = h.p[1]-d.p[1], dz = h.p[2]-d.p[2], r = Math.sqrt(dx*dx + dy*dy + dz*dz) + 1e-9;
-      if (h.k === 'bh' && r < 12*2*G*h.m/(SB.c*SB.c)){ skip = true; break; }
+      if (h.k === 'bh' && r < 12*2*G*h.m/(SB.c*SB.c)){ skip = true; break; } acc2 += G*h.m/(r*r); if (G*h.m/(r*r) > amx) amx = G*h.m/(r*r);
       var v = Math.hypot(d.v[0]-h.v[0], d.v[1]-h.v[1], d.v[2]-h.v[2]) + 1e-12; t = Math.min(t, Math.sqrt(r*r*r/(G*h.m)), 2.5*r/v); }
-    if (!skip && t < tau) tau = t; }
+    if (amx > 0.97*acc2) skip = true; if (!skip && t < tau) tau = t; }
   return Math.min(d1, tau < 1e30 ? 0.3*tau : 1e30); };
+
+/* exact two-body (Kepler) step, universal variables (Vallado): used for debris in a tight orbit around one dominant body, so energy is conserved and the sim never crawls */
+function p57stumpC(z){ if (z > 1e-8){ var q = Math.sqrt(z); return (1 - Math.cos(q))/z; } if (z < -1e-8){ var q2 = Math.sqrt(-z); return (Math.cosh(q2) - 1)/(-z); } return 0.5 - z/24; }
+function p57stumpS(z){ if (z > 1e-8){ var q = Math.sqrt(z); return (q - Math.sin(q))/(q*q*q); } if (z < -1e-8){ var q2 = Math.sqrt(-z); return (Math.sinh(q2) - q2)/(q2*q2*q2); } return 1/6 - z/120; }
+function p57kep(r, v, mu, dt){ var r0 = Math.hypot(r[0], r[1], r[2]), v2 = v[0]*v[0] + v[1]*v[1] + v[2]*v[2], vr0 = (r[0]*v[0] + r[1]*v[1] + r[2]*v[2])/r0, alpha = 2/r0 - v2/mu, sm = Math.sqrt(mu);
+  if (alpha > 0){ var P = 2*Math.PI/Math.sqrt(mu*alpha*alpha*alpha); if (dt > P) dt = dt % P; }
+  var chi = alpha > 0 ? sm*dt*alpha : sm*dt/r0, ok = false;
+  for (var i = 0; i < 80; i++){ var z = alpha*chi*chi, C = p57stumpC(z), S = p57stumpS(z), F = r0*vr0/sm*chi*chi*C + (1 - alpha*r0)*chi*chi*chi*S + r0*chi - sm*dt, dF = r0*vr0/sm*chi*(1 - z*S) + (1 - alpha*r0)*chi*chi*C + r0; var dc = F/dF; chi -= dc; if (!isFinite(chi)) return null; if (Math.abs(dc) < 1e-10*Math.max(1, Math.abs(chi))){ ok = true; break; } }
+  if (!ok) return null; var z2 = alpha*chi*chi, C2 = p57stumpC(z2), S2 = p57stumpS(z2), f = 1 - chi*chi/r0*C2, g = dt - chi*chi*chi/sm*S2;
+  var rn = [f*r[0] + g*v[0], f*r[1] + g*v[1], f*r[2] + g*v[2]], rr = Math.hypot(rn[0], rn[1], rn[2]), fd = sm/(rr*r0)*(z2*chi*S2 - chi), gd = 1 - chi*chi/rr*C2;
+  var vn = [fd*r[0] + gd*v[0], fd*r[1] + gd*v[1], fd*r[2] + gd*v[2]]; if (!isFinite(rn[0] + vn[0])) return null; return [rn, vn, alpha]; }
 (function(){ var st1 = sbStep; sbStep = function(dt){
   for (var z = 0; z < SB.bodies.length; z++){ var zb = SB.bodies[z]; if (!(zb.m > 0 && zb.r > 0 && isFinite(zb.m + zb.r))){ p57sanitize(); break; } }
   var sp = p57split(SB.bodies), deb = sp[1]; if (!deb.length) return st1(dt);
@@ -14296,7 +14309,15 @@ sbDt = function(B){ var sp = p57split(B), nd = sp[0], deb = sp[1], d1 = nd.lengt
   for (var q = 0; q < deb.length; q++){ var d = deb[q]; if (!d.alive || !d.p || !d.v) continue; var t = 0, n = 0, a = [0,0,0], k, hit = null;
     var acc = function(f){ a[0] = a[1] = a[2] = 0; for (k = 0; k < hv.length; k++){ var h = hv[k]; if (!hp0[k] || !hp1[k] || !h.p){ hx[k] = [1e30, 1e30, 1e30, 1e30]; continue; } var hx0 = hp0[k][0] + (hp1[k][0]-hp0[k][0])*f, hy0 = hp0[k][1] + (hp1[k][1]-hp0[k][1])*f, hz0 = hp0[k][2] + (hp1[k][2]-hp0[k][2])*f, dx = hx0 - d.p[0], dy = hy0 - d.p[1], dz = hz0 - d.p[2], eps = 0.1*d.r, r2 = dx*dx + dy*dy + dz*dz + eps*eps, r = Math.sqrt(r2), ff = G*h.m/(r2*r); a[0] += dx*ff; a[1] += dy*ff; a[2] += dz*ff; hx[k] = [dx, dy, dz, r]; } };
     acc(0);
-    while (t < dt && n < P57S.cap){ var tm = 1e30; for (k = 0; k < hv.length; k++){ var rr = hx[k][3], vv = Math.hypot(d.v[0]-hv[k].v[0], d.v[1]-hv[k].v[1], d.v[2]-hv[k].v[2]) + 1e-12; tm = Math.min(tm, P57S.K*Math.sqrt(rr*rr*rr/(G*hv[k].m)), 0.05*rr/vv); }
+    var kD = -1, aMax = 0, aSum = 0; for (k = 0; k < hv.length; k++){ var ak = G*hv[k].m/(hx[k][3]*hx[k][3]); aSum += ak; if (ak > aMax){ aMax = ak; kD = k; } }
+    if (kD >= 0 && aMax > 0.97*aSum){ var hD = hv[kD], rD = hx[kD][3], tmD = P57S.K*Math.sqrt(rD*rD*rD/(G*hD.m));
+      if (dt/tmD > 40){ var rel = [d.p[0] - hp0[kD][0], d.p[1] - hp0[kD][1], d.p[2] - hp0[kD][2]], rv = [d.v[0] - hD.v[0], d.v[1] - hD.v[1], d.v[2] - hD.v[2]], mu = G*(hD.m + d.m), kr = p57kep(rel, rv, mu, dt);
+        if (kr){ var Rc = hD.k === 'bh' ? 3*2*G*hD.m/c2 : hD.r + d.r, hx3 = [rel[1]*rv[2]-rel[2]*rv[1], rel[2]*rv[0]-rel[0]*rv[2], rel[0]*rv[1]-rel[1]*rv[0]], hh = hx3[0]*hx3[0] + hx3[1]*hx3[1] + hx3[2]*hx3[2], v2r = rv[0]*rv[0] + rv[1]*rv[1] + rv[2]*rv[2];
+          var en = v2r/2 - mu/rD, ee = Math.sqrt(Math.max(0, 1 + 2*en*hh/(mu*mu))), qq = hh/mu/(1 + ee), in0 = rel[0]*rv[0] + rel[1]*rv[1] + rel[2]*rv[2], in1 = kr[0][0]*kr[1][0] + kr[0][1]*kr[1][1] + kr[0][2]*kr[1][2];
+          var Pd = en < 0 ? 2*Math.PI*Math.sqrt(Math.pow(-mu/(2*en), 3)/mu) : 1e300;
+          if (qq < Rc && ((in0 < 0 && in1 > 0) || dt >= Pd || Math.hypot(kr[0][0], kr[0][1], kr[0][2]) < Rc)) hit = hD;
+          else { d.p = [hp1[kD][0] + kr[0][0], hp1[kD][1] + kr[0][1], hp1[kD][2] + kr[0][2]]; d.v = [hD.v[0] + kr[1][0], hD.v[1] + kr[1][1], hD.v[2] + kr[1][2]]; t = dt; } } } }
+    while (!hit && t < dt && n < P57S.cap){ var tm = 1e30; for (k = 0; k < hv.length; k++){ var rr = hx[k][3], vv = Math.hypot(d.v[0]-hv[k].v[0], d.v[1]-hv[k].v[1], d.v[2]-hv[k].v[2]) + 1e-12; tm = Math.min(tm, P57S.K*Math.sqrt(rr*rr*rr/(G*hv[k].m)), 0.05*rr/vv); }
       var s = Math.min(Math.max(tm, dt/P57S.cap), dt - t); d.v[0] += a[0]*s/2; d.v[1] += a[1]*s/2; d.v[2] += a[2]*s/2; d.p[0] += d.v[0]*s; d.p[1] += d.v[1]*s; d.p[2] += d.v[2]*s; t += s; n++; acc(t/dt);
       d.v[0] += a[0]*s/2; d.v[1] += a[1]*s/2; d.v[2] += a[2]*s/2;
       for (k = 0; k < hv.length; k++){ var hh = hv[k], dd = hx[k][3]; if (hh.k === 'bh' ? dd < 3*2*G*hh.m/c2 : dd < hh.r + d.r){ hit = hh; break; } } if (hit) break; }
@@ -14384,7 +14405,7 @@ document.addEventListener('click', function(e){ var tr = e.target && e.target.cl
   var apply = function(){ var v = +inp.value; if (!isFinite(v)) return; var b2 = p43live(b), s2 = p56ensure(b2), h2 = p56hab(b2, s2); spec[4](b2, s2, h2, v); try { p56redo(b2, 'comp'); } catch (er) {} box.remove(); p40after(b2); try { p56refresh(true); } catch (er) {} sbToast(spec[1] + ' set to ' + v + ' ' + spec[2] + ' \u2014 habitability re-checked (est.)'); };
   $('p57hok').onclick = apply; inp.onkeydown = function(ev){ if (ev.key === 'Enter') apply(); }; $('p57hx').onclick = function(){ box.remove(); }; }, true);
 /* ---- 14. build tag so we can tell which build is running ---- */
-var P57_BUILD = 'build Dec13-1139';
+var P57_BUILD = 'build Dec13-1143';
 (function(){ function tag(){ if ($('p57build')) return; var d = document.createElement('div'); d.id = 'p57build'; d.textContent = P57_BUILD; d.style.cssText = 'position:fixed;left:4px;bottom:2px;z-index:2147483646;font-size:10px;color:#9fb2d8;opacity:.75;pointer-events:none;font-family:monospace'; document.body.appendChild(d); } if (document.body) tag(); else document.addEventListener('DOMContentLoaded', tag); setTimeout(tag, 1500); })();
 
 /* ---------- about / credits ---------- */
