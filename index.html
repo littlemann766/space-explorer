@@ -277,6 +277,8 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -7168,6 +7170,7 @@ function startTrip(b){
   var T = bpos(b), r = brad(b), standoff = r * (b.standoffK || (MODE === 'true' || MODE === 'sys' ? 4.5 : 3.6));
   var toShip = norm3([ship.pos[0]-T[0], ship.pos[1]-T[1], ship.pos[2]-T[2]]);
   if (b.vol && dist3(ship.pos, T) > r*3) toShip = norm3([-T[0], -T[1], -T[2]]);
+  if (MODE !== 'far' && b.id !== 'sun' && !b.pseudo && b.kind !== 'star' && (T[0]*T[0]+T[1]*T[1]+T[2]*T[2]) > 0){ var sd = norm3([-T[0], -T[1], -T[2]]), dp = toShip[0]*sd[0]+toShip[1]*sd[1]+toShip[2]*sd[2], pp = [toShip[0]-dp*sd[0], toShip[1]-dp*sd[1], toShip[2]-dp*sd[2]], pl = Math.sqrt(pp[0]*pp[0]+pp[1]*pp[1]+pp[2]*pp[2]); if (pl < 1e-6){ pp = norm3([sd[2], 0.3, -sd[0]]); pl = 1; } toShip = norm3([sd[0] + 0.58*pp[0]/pl, sd[1] + 0.58*pp[1]/pl + 0.12, sd[2] + 0.58*pp[2]/pl]); }
   var end = [T[0]+toShip[0]*standoff, T[1]+toShip[1]*standoff, T[2]+toShip[2]*standoff];
   var o = originInfo();
   var path = planPath(ship.pos.slice(), end, b);
@@ -12176,6 +12179,17 @@ function p30declutter(){
     var hideSet = new Set(); P30.farLab.forEach(function(bb){ if (bb !== t && bb.distLy < sLy*0.02) hideSet.add(bb.label); });
     els = els.filter(function(o){ if (hideSet.has(o.e)){ o.e.style.visibility = 'hidden'; return false; } return true; });
   }
+  /* labels of things hidden behind the planet you are next to (e.g. Earth behind Saturn) are hidden */
+  if (MODE !== 'far'){ try {
+    var nn = nearest(), ob = nn && nn.b;
+    if (ob && ob.label && brad(ob) > 0){
+      if (!P30.solLab){ P30.solLab = []; for (var id2 in byId){ var b2 = byId[id2]; if (b2 && b2.realm !== 'far' && b2.label && b2.pos) P30.solLab.push(b2); } }
+      var cp = camera.position, oc = bpos(ob), ov = new THREE.Vector3(oc[0]-ship.pos[0]-cp.x, oc[1]-ship.pos[1]-cp.y, oc[2]-ship.pos[2]-cp.z), dO = ov.length();
+      var H2 = stage.clientHeight/2, W2 = stage.clientWidth/2, rpx = (brad(ob)/Math.max(dO, 1e-12))/Math.tan(camera.fov*Math.PI/360)*H2;
+      var c0 = new THREE.Vector3(oc[0]-ship.pos[0], oc[1]-ship.pos[1], oc[2]-ship.pos[2]).project(camera), hid = new Set();
+      if (rpx > 6 && c0.z < 1) P30.solLab.forEach(function(b2){ if (b2 === ob || b2 === t || !b2.pos[MODE]) return; var q = b2.pos[MODE], v = new THREE.Vector3(q[0]-ship.pos[0], q[1]-ship.pos[1], q[2]-ship.pos[2]); if (v.clone().sub(cp).length() <= dO) return; v.project(camera); var dx = (v.x - c0.x)*W2, dy = (v.y - c0.y)*H2; if (dx*dx + dy*dy < rpx*rpx*1.05) hid.add(b2.label); });
+      if (hid.size) els = els.filter(function(o){ if (hid.has(o.e)){ o.e.style.visibility = 'hidden'; return false; } return true; });
+    } } catch (e) {} }
   els.sort(function(a, b){ return a.pri - b.pri; });
   var kept = [];
   els.forEach(function(o){ var r = o.e.getBoundingClientRect(); if (r.width === 0) return;
@@ -12334,7 +12348,7 @@ p31tick = function(){ p31tick0(); try { p31mw(); } catch (e) { P31.mw = P31.mw |
 /* seen edge-on from inside the disk the drawn plane would be a bright wall: fade it out near the plane (the sky photo already shows the Milky Way band) */
 /* map distance is squeezed and galaxies are drawn big, so near another galaxy the map radius can read ~10x too small;
    when you are close to another galaxy, use that galaxy's real distance so our own Milky Way stays small behind you */
-function p31effLy(){ var ly = P21.shipLy || 0; P31.list.forEach(function(G){ var b = G.b, q = bpos(b), dx = q[0]-ship.pos[0], dy = q[1]-ship.pos[1], dz = q[2]-ship.pos[2]; if (b.distLy > 1e5 && dx*dx+dy*dy+dz*dz < 36*G.R*G.R) ly = Math.max(ly, b.distLy); }); P31.effLy = ly; return ly; }
+function p31effLy(){ var ly = P21.shipLy || 0; if (MODE !== 'far'){ P31.effLy = 0; return 0; } P31.list.forEach(function(G){ var b = G.b, q = b.pos && b.pos.far; if (!q) return; dx = q[0]-ship.pos[0], dy = q[1]-ship.pos[1], dz = q[2]-ship.pos[2]; if (b.distLy > 1e5 && dx*dx+dy*dy+dz*dz < 36*G.R*G.R) ly = Math.max(ly, b.distLy); }); P31.effLy = ly; return ly; }
 function p31edge(){ var g = P31.mw, c = g.userData.c, Z = new THREE.Vector3(0, 0, 1).applyQuaternion(g.quaternion), h = Math.abs((ship.pos[0]-c[0])*Z.x + (ship.pos[1]-c[1])*Z.y + (ship.pos[2]-c[2])*Z.z), H = 43700*P21.k*0.25; return Math.max(0, Math.min(1, (h - H*0.15)/H)); }
 
 /* p34: the Gaia sky photo is the Milky Way as seen from Earth; hide it once you are far outside our galaxy */
