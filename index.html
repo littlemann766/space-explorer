@@ -323,6 +323,9 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -719,6 +722,9 @@ body.p7browse #p20wind{bottom:calc(9rem + env(safe-area-inset-bottom))!important
 }
 body.p45more #p45play{display:none!important}
 @media (max-width:420px){#sbTop{gap:4px}#sbTop button{padding:6px 8px!important;font-size:13.5px!important;min-height:40px}}
+#p46vis{max-width:150px;padding:4px 6px;background:#0d1a2e;color:#d8e6ff;border:1px solid #33426B;border-radius:8px;min-height:36px}
+#p46chip{position:absolute;left:50%;transform:translateX(-50%);top:calc(96px + env(safe-area-inset-top));z-index:8;max-width:min(560px,92vw);font-size:12px;color:#ffe2b0;background:rgba(40,20,5,.8);border:1px solid #7a5a2a;border-radius:10px;padding:4px 10px;text-align:center;pointer-events:none}
+@media (max-width:600px){body.sbOn:not(.p45more) #p46vis{display:none!important}#p46chip{font-size:11px;top:calc(88px + env(safe-area-inset-top))}}
 </style></head>
 <body class="hudCollapsedAuto"><div id="seIntro" style="position:fixed;inset:0;z-index:100;background:#000;cursor:pointer;touch-action:none">
 <canvas id="seIntroC" style="position:absolute;inset:0;width:100%;height:100%;display:block"></canvas>
@@ -13230,6 +13236,35 @@ function p44break(big, sm, rR){ sm.alive = false; var N = Math.max(12, Math.min(
   } catch (e) {} return r; }; })();
 (function(){ var s0 = sbvSlowmo; sbvSlowmo = function(){ try { SB.bodies.forEach(function(b){ var pm = SBV.planets && SBV.planets[b.id]; if (!pm || !pm.material || b.molten || b.tempK) return; var f = b.tidalF || 0;
   if (f > 0){ pm.material.emissive = pm.material.emissive || new THREE.Color(); pm.material.emissive.setRGB(0.7*f, 0.18*f, 0.03*f); pm.userData.tid = true; } else if (pm.userData.tid){ pm.material.emissive.setRGB(0, 0, 0); pm.userData.tid = false; } }); } catch (e) {} return s0.apply(this, arguments); }; })();
+
+/* p46 (Sandbox): light vision modes. Illustrative false colour: brightness in each band comes from each object's temperature (Planck's law, est.)
+   plus the known non-thermal glow of accreting black holes and pulsars. Not survey images. */
+var P46 = { mode:'vis', L:{ vis:['Visible light', 0], ir:['Thermal infrared (10 \u00b5m)', 10e-6], micro:['Microwave (1 mm)', 1e-3], radio:['Radio (21 cm)', 0.21], uv:['Ultraviolet (200 nm)', 200e-9], xray:['X-ray (1 nm)', 1e-9], gamma:['Gamma ray (0.001 nm)', 1e-12] } };
+var P46_PAL = { ir:[[0,0,0],[0.5,0,0.1],[0.9,0.25,0],[1,0.8,0.2],[1,1,0.9]], micro:[[0,0,0],[0,0.25,0.15],[0.1,0.7,0.4],[0.7,1,0.6]], radio:[[0,0,0],[0,0.1,0.4],[0,0.5,0.9],[0.6,1,1]], uv:[[0,0,0],[0.2,0,0.4],[0.55,0.3,1],[0.9,0.85,1]], xray:[[0,0,0],[0.25,0,0.35],[0.7,0.3,0.9],[1,0.9,1]], gamma:[[0,0,0],[0.4,0,0.25],[1,0.2,0.7],[1,0.85,0.95]] };
+function p46pal(m, v){ var P = P46_PAL[m], x = Math.max(0, Math.min(0.9999, v))*(P.length - 1), i = Math.floor(x), f = x - i, a = P[i], c = P[i + 1]; return [a[0] + (c[0] - a[0])*f, a[1] + (c[1] - a[1])*f, a[2] + (c[2] - a[2])*f]; }
+function p46T(b){ if (b.tempK) return b.tempK; if (b.molten) return 1800; if (b.debris) return (b.hot !== undefined && performance.now() - b.hot < 8000) ? 1500 : 250;
+  if (b.k === 'star' || b.k === 'gstar') return 5772*Math.pow(b.m/SB.MS, 0.505); if (b.k === 'wd') return 15000; if (b.k === 'ns') return 1e6; if (b.k === 'bh' || b.k === 'halo') return 3;
+  var s = null, best = 0; SB.bodies.forEach(function(o){ if (o.alive && o.k === 'star'){ var d = dist3(o.p, b.p), w = o.m/(d*d); if (w > best){ best = w; s = o; } } });
+  var T = s ? 5772*Math.pow(s.m/SB.MS, 0.505)*Math.sqrt(s.r/(2*dist3(s.p, b.p)))*0.9 : 40; return T + (b.tidalF || 0)*1200; }
+function p46B(lam, T){ var x = 0.0143877735/(lam*T); if (x > 700) return 0; return 1/(Math.pow(lam, 5)*(Math.exp(x) - 1)); }
+function p46lum(b, lam){ var r = b.r || 1, th = p46B(lam, p46T(b))*r*r, nt = 0, m = P46.mode;
+  if (b.k === 'bh'){ var acc = SB.bodies.some(function(o){ return o !== b && o.alive && dist3(o.p, b.p) < 1e5*b.r; }); if (acc) nt = { xray:1, gamma:0.4, radio:0.7, uv:0.3, ir:0.1, micro:0.3 }[m] || 0; }
+  if (b.k === 'star' && b.m < 3*SB.MS) nt = { xray:0.45, uv:0.2 }[m] || 0; /* hot corona of Sun-like stars (est.) */
+  if (b.k === 'ns') nt = { radio:1, xray:0.8, gamma:0.7, uv:0.2 }[m] || 0;
+  return [th, nt]; }
+function p46frame(){ if (P46.mode === 'vis') return; var lam = P46.L[P46.mode][1], max = 0, L = [];
+  SB.bodies.forEach(function(b){ if (!b.alive) return; var q = p46lum(b, lam); L.push([b, q]); if (q[0] > max) max = q[0]; });
+  L.forEach(function(e){ var th = e[1][0] > 0 && max > 0 ? Math.max(0, 1 + Math.log10(e[1][0]/max)/8) : 0; e[0].p46v = Math.max(th, e[1][1]); }); }
+(function(){ var c0 = sbvCol; sbvCol = function(b){ if (P46.mode === 'vis' || !b) return c0.apply(this, arguments); var v = b.p46v || 0; if (v < 0.04) return 0x060608; var c = p46pal(P46.mode, v); return new THREE.Color(c[0], c[1], c[2]).getHex(); }; })();
+(function(){ var s0 = sbvSlowmo; sbvSlowmo = function(){ try { p46frame(); p46ui();
+  SB.bodies.forEach(function(b){ var pm = SBV.planets && SBV.planets[b.id]; if (!pm || !pm.material) return;
+    if (P46.mode === 'vis'){ if (pm.userData.p46){ pm.material.color.setRGB(1, 1, 1); if (!b.molten && !b.tempK && !b.tidalF) pm.material.emissive.setRGB(0, 0, 0); pm.userData.p46 = false; } return; }
+    var v = b.p46v || 0, c = p46pal(P46.mode, v); pm.material.color.setRGB(0.15 + c[0]*0.3, 0.15 + c[1]*0.3, 0.15 + c[2]*0.3); pm.material.emissive = pm.material.emissive || new THREE.Color(); pm.material.emissive.setRGB(c[0]*v, c[1]*v, c[2]*v); pm.userData.p46 = true; }); } catch (e) {} return s0.apply(this, arguments); }; })();
+function p46ui(){ var bar = $('p38time'); if (!bar || $('p46vis')) { p46chip(); return; } var s = document.createElement('select'); s.id = 'p46vis'; s.title = 'Light: see the scene in other kinds of light (illustrative)';
+  Object.keys(P46.L).forEach(function(k){ var o = document.createElement('option'); o.value = k; o.textContent = k === 'vis' ? 'Light: visible' : P46.L[k][0]; s.appendChild(o); });
+  s.onchange = function(){ P46.mode = this.value; sbDirty && sbDirty(); }; var more = $('p45more'); bar.insertBefore(s, more || null); }
+function p46chip(){ var c = $('p46chip'); if (!c){ c = document.createElement('div'); c.id = 'p46chip'; document.body.appendChild(c); } var on = SB.on && P46.mode !== 'vis'; c.style.display = on ? 'block' : 'none';
+  if (on){ var t = P46.L[P46.mode][0] + ' view \u00b7 illustrative false colour from each object\u2019s temperature (est.) and known corona / black hole / pulsar glow, not a real image'; if (c.textContent !== t) c.textContent = t; } }
 
 /* ---------- about / credits ---------- */
 (function(){
