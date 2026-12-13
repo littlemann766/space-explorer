@@ -244,6 +244,12 @@ td{padding:3px 0;font-size:13px}
 
 
 
+
+
+
+
+
+
 /*p7*/
 #hint,#teaser,#hudToggle{display:none!important}
 #top{display:none;position:fixed;left:8px;top:58px;right:auto;width:min(380px,94vw);max-height:calc(100vh - 140px);overflow:auto;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:8px;padding:10px;background:#0b1230f7;border:1px solid #3a4a7a;border-radius:14px;z-index:40}
@@ -562,6 +568,21 @@ body.p25jumping canvas{filter:blur(1.2px) brightness(1.25);transition:filter .3s
 #p26btn.on{background:rgba(40,110,200,.85);color:#fff}
 #p26note{position:absolute;right:12px;top:134px;max-width:340px;z-index:29;font-size:12px;line-height:1.35;padding:6px 9px;border-radius:10px;background:rgba(5,12,30,.72);color:#cfe3ff;pointer-events:none}
 @media (max-width:600px){#p26btn{top:104px;right:8px;font-size:12px}#p26note{top:140px;right:8px;max-width:62vw;font-size:11px}}
+#sbvLabs{position:absolute;inset:0;pointer-events:none;z-index:5}
+.sbvLab{position:absolute;transform:translate(8px,-50%);font:600 12px system-ui,sans-serif;color:#e8f0ff;text-shadow:0 0 4px #000,0 0 2px #000;white-space:nowrap}
+#sbTop button.on{background:rgba(60,120,200,.75)}
+#sbvHint{position:absolute;left:50%;transform:translateX(-50%);bottom:64px;max-width:min(680px,92vw);font-size:12px;color:#cfe0ff;background:rgba(5,12,30,.7);padding:6px 10px;border-radius:10px;pointer-events:none;z-index:6;text-align:center}
+#sbvSlow{position:absolute;top:58px;left:50%;transform:translateX(-50%);background:rgba(120,60,10,.8);color:#ffe2b0;padding:4px 10px;border-radius:10px;font-size:12px;z-index:7}
+.sbvPick button{display:flex;align-items:center;gap:6px;text-align:left}
+.sbvPick button.on{outline:2px solid #ffd36b}
+.sbvPv{display:inline-block;width:22px;height:22px;border-radius:50%;flex:0 0 22px}
+#sbvLegend{position:absolute;right:10px;bottom:70px;font-size:12px;color:#dfe8ff;background:rgba(5,12,30,.75);padding:6px 9px;border-radius:8px;z-index:6}
+#sbReduce{margin-left:6px;padding:1px 8px;border-radius:8px;border:1px solid #ffcf7a;background:rgba(80,50,10,.7);color:#fff;font-size:12px;pointer-events:auto}
+#sbTop{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100vw}
+#sbTop::-webkit-scrollbar{display:none}
+#sbTop button{flex:0 0 auto}
+body.sbOn #p20brakeBtn,body.sbOn #p20brk{display:none!important}
+@media (max-width:600px){#sbvHint{bottom:auto;top:150px;font-size:11px}}
 </style></head>
 <body class="hudCollapsedAuto">
 <div id="stage"></div><div id="labels"></div>
@@ -10888,7 +10909,7 @@ function sbLoop(){
       if (!SB.accelInit){ sbAccel(SB.bodies); SB.accelInit = true; }
       SB.budget = SB.budget || 9; SB.budget = SB.fps < 45 ? Math.max(1.5, SB.budget*0.9) : Math.min(10, SB.budget*1.03);
       while (done < target && steps < 4000 && performance.now() - t0 < SB.budget){ var dt = Math.min(sbDt(SB.bodies), target - done); if (!(dt > 0)) break; sbStep(dt); done += dt; steps++; if (!SB.bodies.length) break; }
-      SB.behind = done < target*0.98;
+      SB.achRate = (SB.achRate == null ? done/dtR : SB.achRate*0.9 + 0.1*done/dtR); SB.behindN = done < target*0.9 ? (SB.behindN || 0) + 1 : 0; SB.behind = SB.behindN > 45; /* truly behind for ~1 s */
       if (SB.nova) sbNova();
       SB.recN = (SB.recN || 0) + 1; if (SB.recN % (SB.recEvery || 1) === 0) sbRecord();
       $('sbScrub').value = 1000;
@@ -10898,7 +10919,7 @@ function sbLoop(){
   if (SB.gw && SB.osc){ var f = Math.min(400, SB.gw.f || 35); SB.osc.o.frequency.value = Math.max(20, f); SB.osc.g.gain.value = SB.speed <= 0.1 && SB.gw.f > 25 ? 0.08 : 0; }
   sbDraw(list || []);
   var E = sbEnergy();
-  $('sbStats').innerHTML = 'Objects: <b>' + SB.bodies.length + '</b> \u00b7 ' + Math.round(SB.fps) + ' fps' + (SB.limitHit ? ' \u00b7 <span style="color:#FFCF7A">device limit reached</span>' : '') + '<br>Sim time: <b>' + sbFmtT(SB.replay != null ? SB.replay : SB.t) + '</b>' + (SB.replay != null ? ' (replay)' : SB.behind && !SB.paused ? ' <span style="color:#FFCF7A">(device can\u2019t keep up with the set speed)</span>' : '') + '<br>' + (E != null ? 'Total energy: ' + E.toExponential(4) + ' J<br>' : '') + sbPeriod() + (SB.gw ? '<br>Gravitational-wave frequency: ' + (SB.gw.f || 0).toFixed(1) + ' Hz, separation ' + sbFmtL(SB.gw.r || 0) : '');
+  $('sbStats').innerHTML = 'Objects: <b>' + SB.bodies.length + '</b> \u00b7 ' + Math.round(SB.fps) + ' fps' + (SB.limitHit ? ' \u00b7 <span style="color:#FFCF7A">device limit reached</span>' : '') + '<br>Sim time: <b>' + sbFmtT(SB.replay != null ? SB.replay : SB.t) + '</b>' + (SB.replay != null ? ' (replay)' : SB.behind && !SB.paused ? ' <span style="color:#FFCF7A">Running at ' + (SB.achRate < 1e4 ? Math.round(SB.achRate) : SB.achRate.toExponential(1)) + '\u00d7 instead of ' + (SB.speed < 1e4 ? Math.round(SB.speed) : SB.speed.toExponential(1)) + '\u00d7 \u2014 your device is at its limit</span> <button id="sbReduce" onclick="sbReduceDetail()">Reduce detail</button>' : '') + '<br>' + (E != null ? 'Total energy: ' + E.toExponential(4) + ' J<br>' : '') + sbPeriod() + (SB.gw ? '<br>Gravitational-wave frequency: ' + (SB.gw.f || 0).toFixed(1) + ' Hz, separation ' + sbFmtL(SB.gw.r || 0) : '');
   $('sbSpeedL').textContent = 'speed ' + (SB.speed < 1 ? SB.speed.toPrecision(2) : SB.speed < 1e4 ? Math.round(SB.speed) : SB.speed.toExponential(1)) + '\u00d7 (' + sbFmtT(SB.speed) + '/s)';
 }
 function sbNova(){ /* drawn blast shell; planets get the real kick: momentum from ejecta hitting their cross-section */
@@ -11602,6 +11623,333 @@ function c8zoomAt(dl, sx){
   var arr2 = c8layout(W), a2 = arr2[j], want = sx - (inside ? off*fct : off);
   C8.pan += want - a2.x; c8refocus();
 }
+
+
+/* ---------- Phase 28a: Sandbox physics fixes: no tunnelling (swept-sphere contacts), added objects feel gravity in the Sun's-future run ---------- */
+function sbSweptHit(a0, a1, b0, b1, R){ /* relative segment vs sphere of radius R: returns fraction 0..1 of first contact, or -1 */
+  var px = a0[0]-b0[0], py = a0[1]-b0[1], pz = a0[2]-b0[2], dx = (a1[0]-b1[0]) - px, dy = (a1[1]-b1[1]) - py, dz = (a1[2]-b1[2]) - pz;
+  var A = dx*dx + dy*dy + dz*dz, B = 2*(px*dx + py*dy + pz*dz), C = px*px + py*py + pz*pz - R*R;
+  if (C <= 0) return 0; if (A < 1e-30) return -1; var D = B*B - 4*A*C; if (D < 0) return -1; var t = (-B - Math.sqrt(D))/(2*A); return t >= 0 && t <= 1 ? t : -1;
+}
+function sbSweep(B, P0){ /* check every body against the biggest few (stars, planets, black holes) along this step's path */
+  var big = B.filter(function(b){ return b.alive && !b.debris; }).sort(function(x, y){ return y.r - x.r; }).slice(0, 24), hit = false;
+  big.forEach(function(g){ if (!g.alive) return; var g0 = P0[g.id] || g.p;
+    for (var i = 0; i < B.length; i++){ var o = B[i]; if (o === g || !o.alive || !g.alive) continue; var o0 = P0[o.id]; if (!o0) continue;
+      var R = g.r + o.r, t = sbSweptHit(o0, o.p, g0, g.p, R); if (t < 0) continue;
+      if (t > 0){ /* move both to the moment of contact so the impact happens at the surface */
+        o.p = [o0[0] + (o.p[0]-o0[0])*t, o0[1] + (o.p[1]-o0[1])*t, o0[2] + (o.p[2]-o0[2])*t]; g.p = [g0[0] + (g.p[0]-g0[0])*t, g0[1] + (g.p[1]-g0[1])*t, g0[2] + (g.p[2]-g0[2])*t]; }
+      try { sbCollide(g, o); } catch (e) { console.warn(e); } hit = true; } });
+  if (hit){ SB.bodies = SB.bodies.filter(function(b){ return b.alive; }); sbDirty(); SB.accelInit = false; }
+}
+(function(){
+  var step0 = sbStep;
+  sbStep = function(dt){
+    var B = SB.bodies, P0 = {}; for (var i = 0; i < B.length; i++) P0[B[i].id] = B[i].p.slice();
+    step0(dt); try { sbSweep(SB.bodies, P0); } catch (e) {}
+  };
+  var fut0 = sbFutureAdvance;
+  sbFutureAdvance = function(dts){
+    var F = SB.future; fut0(dts); if (!F || !F.pl) return; var sun = F.sun, rail = {}; F.pl.forEach(function(o){ rail[o.b.id] = 1; }); rail[sun.id] = 1;
+    var free = SB.bodies.filter(function(b){ return !rail[b.id] && b.alive; }); if (!free.length) return;
+    var att = SB.bodies.filter(function(b){ return rail[b.id] && b.alive; });
+    free.forEach(function(o){ var left = dts, n = 0;
+      while (left > 0 && n < 3000 && o.alive){ var r = Math.max(dist3(o.p, sun.p), sun.r), dt = Math.min(left, 0.02*Math.sqrt(r*r*r/(SB.G*sun.m)));
+        var acc = [0,0,0]; att.forEach(function(g){ if (!g.alive) return; var dx = g.p[0]-o.p[0], dy = g.p[1]-o.p[1], dz = g.p[2]-o.p[2], d2 = dx*dx + dy*dy + dz*dz, d = Math.sqrt(d2), f = SB.G*g.m/(d2*d); acc[0] += f*dx; acc[1] += f*dy; acc[2] += f*dz; });
+        var p0 = o.p.slice(); o.v = [o.v[0] + acc[0]*dt, o.v[1] + acc[1]*dt, o.v[2] + acc[2]*dt]; o.p = [o.p[0] + o.v[0]*dt, o.p[1] + o.v[1]*dt, o.p[2] + o.v[2]*dt]; left -= dt; n++;
+        for (var k = 0; k < att.length; k++){ var g = att[k]; if (!g.alive) continue; if (sbSweptHit(p0, o.p, g.p, g.p, g.r + o.r) >= 0){ try { sbCollide(g, o); } catch (e) {} break; } } } });
+    SB.bodies = SB.bodies.filter(function(b){ return b.alive; });
+  };
+})();
+function sbPeriod(){ var B = SB.bodies; if (B.length < 2) return ''; var hv = sbHeaviest(), best = null, bd = 1e300;
+  B.forEach(function(b){ if (b === hv || b.debris) return; var d = dist3(b.p, hv.p); if (d < bd){ bd = d; best = b; } }); if (!best) return '';
+  var rv = [best.p[0]-hv.p[0], best.p[1]-hv.p[1], best.p[2]-hv.p[2]], vv = [best.v[0]-hv.v[0], best.v[1]-hv.v[1], best.v[2]-hv.v[2]], mu = SB.G*(hv.m + best.m), r = Math.sqrt(rv[0]*rv[0] + rv[1]*rv[1] + rv[2]*rv[2]), v2 = vv[0]*vv[0] + vv[1]*vv[1] + vv[2]*vv[2];
+  var a = 1/(2/r - v2/mu); if (!(a > 0)) return best.name + ': not held by ' + hv.name + '\u2019s gravity \u2014 it is escaping or falling in';
+  return best.name + ' orbits ' + hv.name + ' every ' + sbFmtT(2*Math.PI*Math.sqrt(a*a*a/mu)); }
+function sbReduceDetail(){ /* drop the smallest debris and use the coarse renderer */
+  var before = SB.bodies.length, deb = SB.bodies.filter(function(b){ return b.debris; }).sort(function(x, y){ return x.m - y.m; });
+  var kill = Math.ceil(deb.length*0.6); for (var i = 0; i < kill; i++) deb[i].alive = false;
+  SB.bodies = SB.bodies.filter(function(b){ return b.alive; }); sbDirty(); SB.accelInit = false; SB.lowDetail = true; SB.behindN = 0;
+  sbToast('Reduced detail: removed ' + (before - SB.bodies.length) + ' small debris pieces, simpler drawing');
+}
+(function(){ /* objects the player adds during the Sun's-future run are not put on rails */
+  var add0 = sbAdd; sbAdd = function(type, pos, vel, extra){ var b = add0(type, pos, vel, extra); if (b) b.free = !SB._inPreset; return b; };
+  SB_PRESETS.forEach(function(p){ var f = p[2]; p[2] = function(){ SB._inPreset = true; try { return f.apply(this, arguments); } finally { SB._inPreset = false; } }; });
+  var fut1 = sbFutureAdvance;
+  sbFutureAdvance = function(dts){ var F = SB.future;
+    if (F && !F.init){ var sun = F.sun; F.init = true; F.pl = SB.bodies.filter(function(b){ return b !== sun && !b.free; }).map(function(b){ return { b:b, a0:dist3(b.p, sun.p), ph:Math.atan2(b.p[1], b.p[0]) }; }); }
+    return fut1(dts); };
+})();
+
+
+/* ---------- Phase 28b: Sandbox visuals: shaded/textured bodies, glowing stars with granulation + limb darkening, black holes with disks, trails, labels, spawn and impact effects ---------- */
+var SBV = { init:false, trails:true, labels:true, origin:false, hist:{}, fx:[], tex:{}, planets:{}, bhs:{}, lastFlash:0, frame:0 };
+function sbvCanvasTex(w, h, fn){ var c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); var t = new THREE.CanvasTexture(c); return t; }
+function sbvGlowTex(){ return SBV.tex.glow || (SBV.tex.glow = sbvCanvasTex(128, 128, function(g){ var gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,255,255,0.75)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); })); }
+function sbvRingTex(){ return SBV.tex.ring || (SBV.tex.ring = sbvCanvasTex(128, 128, function(g){ var gr = g.createRadialGradient(64, 64, 40, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); })); }
+function sbvPlanetTex(type){
+  var key = { earth:'earth', mars:'mars', jupiter:'jupiter', moon:'moon', saturn:'saturn', venus:'venus', mercury:'mercury', neptune:'neptune', uranus:'uranus' }[type]; if (!key) return null;
+  if (SBV.tex['p_' + key] !== undefined) return SBV.tex['p_' + key];
+  var b = byId[key], tk = b && b.tex; if (key === 'mercury') tk = 'map_mercury';
+  var url = tk && window.TEXTURES && window.TEXTURES[tk]; SBV.tex['p_' + key] = url ? new THREE.TextureLoader().load(url) : null; return SBV.tex['p_' + key];
+}
+var SBV_STAR_VS = 'varying vec3 vN; varying vec3 vP; varying vec3 vCol;\nvoid main(){\n#ifdef USE_INSTANCING_COLOR\nvCol = instanceColor;\n#else\nvCol = vec3(1.0);\n#endif\nvec4 wp = instanceMatrix*vec4(position,1.0); vP = position; vN = normalize(normalMatrix*mat3(instanceMatrix)*normal); gl_Position = projectionMatrix*modelViewMatrix*wp; }';
+var SBV_STAR_FS = ['uniform float uT; varying vec3 vN; varying vec3 vP; varying vec3 vCol;',
+ 'float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719)))*43758.5453); }',
+ 'float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }',
+ 'void main(){ float mu = clamp(abs(vN.z), 0.0, 1.0); float ld = 1.0 - 0.6*(1.0 - mu) - 0.15*(1.0 - mu)*(1.0 - mu); /* limb darkening */',
+ ' float g = n3(vP*14.0 + uT*0.15)*0.6 + n3(vP*31.0 - uT*0.1)*0.4; /* granulation (drawn) */',
+ ' vec3 c = vCol*(0.78 + 0.45*g)*ld*1.35; gl_FragColor = vec4(c, 1.0); }'].join('\n');
+function sbvRockGeo(){
+  var g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, v = new THREE.Vector3();
+  for (var i = 0; i < p.count; i++){ v.fromBufferAttribute(p, i); var k = 0.78 + 0.22*(Math.sin(v.x*3.1 + 1.3)*Math.sin(v.y*2.7 + 0.4)*Math.sin(v.z*3.7 + 2.1) + 1)/2 + 0.06*Math.sin(v.x*9 + v.y*7); v.multiplyScalar(k); p.setXYZ(i, v.x, v.y, v.z); }
+  g.computeVertexNormals(); return g;
+}
+function sbvInit(){
+  if (SBV.init || !SB.R) return; SBV.init = true;
+  try { SB.R.toneMapping = THREE.ACESFilmicToneMapping; SB.R.toneMappingExposure = 1.15; } catch (e) {}
+  SB.inst.visible = false; SB.lo.visible = false; SB.glow.visible = false; SB.ring.visible = false;
+  var coarse = IS_PHONE || SB.lowDetail;
+  SBV.ball = new THREE.InstancedMesh(new THREE.SphereGeometry(1, coarse ? 24 : 36, coarse ? 16 : 24), new THREE.MeshStandardMaterial({ roughness:0.85, metalness:0 }), 4096); SBV.ball.count = 0; SBV.ball.frustumCulled = false; SB.scene.add(SBV.ball);
+  SBV.rock = new THREE.InstancedMesh(sbvRockGeo(), new THREE.MeshStandardMaterial({ roughness:0.95, metalness:0.05, flatShading:true }), 6000); SBV.rock.count = 0; SBV.rock.frustumCulled = false; SB.scene.add(SBV.rock);
+  SBV.starMat = new THREE.ShaderMaterial({ uniforms:{ uT:{ value:0 } }, vertexShader:SBV_STAR_VS, fragmentShader:SBV_STAR_FS });
+  SBV.star = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 40, 28), SBV.starMat, 1024); SBV.star.count = 0; SBV.star.frustumCulled = false; SBV.star.setColorAt(0, new THREE.Color(1,1,1)); SB.scene.add(SBV.star);
+  /* glow sprites as one Points cloud with per-point size */
+  SBV.gN = 3000; var gp = new Float32Array(SBV.gN*3), gc = new Float32Array(SBV.gN*3), gs = new Float32Array(SBV.gN);
+  var gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(gp, 3)); gg.setAttribute('color', new THREE.BufferAttribute(gc, 3)); gg.setAttribute('size', new THREE.BufferAttribute(gs, 1));
+  SBV.glowPts = new THREE.Points(gg, new THREE.ShaderMaterial({ uniforms:{ map:{ value:sbvGlowTex() } }, vertexShader:'attribute float size; attribute vec3 color; varying vec3 vC; void main(){ vC = color; vec4 mv = modelViewMatrix*vec4(position,1.0); gl_PointSize = size; gl_Position = projectionMatrix*mv; }', fragmentShader:'uniform sampler2D map; varying vec3 vC; void main(){ vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(vC*t.a, t.a); }', transparent:true, depthWrite:false, blending:THREE.AdditiveBlending }));
+  SBV.glowPts.frustumCulled = false; SB.scene.add(SBV.glowPts);
+  /* trails */
+  SBV.tN = 120000; var tp = new Float32Array(SBV.tN*3), tc = new Float32Array(SBV.tN*3), tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(tp, 3)); tg.setAttribute('color', new THREE.BufferAttribute(tc, 3));
+  SBV.trail = new THREE.LineSegments(tg, new THREE.LineBasicMaterial({ vertexColors:true, transparent:true, opacity:0.85, depthWrite:false, blending:THREE.AdditiveBlending })); SBV.trail.frustumCulled = false; SB.scene.add(SBV.trail);
+  /* predicted throw path */
+  SBV.pathN = 400; var pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SBV.pathN*3), 3));
+  SBV.path = new THREE.Line(pg, new THREE.LineDashedMaterial({ color:0xffd36b, dashSize:0.12, gapSize:0.08, transparent:true, opacity:0.9 })); SBV.path.frustumCulled = false; SBV.path.visible = false; SB.scene.add(SBV.path);
+  SBV.labs = document.createElement('div'); SBV.labs.id = 'sbvLabs'; $('sbWrap').appendChild(SBV.labs);
+  var top = $('sbTop');
+  [['sbvTrailBtn', 'Trails', function(){ SBV.trails = !SBV.trails; this.classList.toggle('on', SBV.trails); }], ['sbvLabelBtn', 'Labels', function(){ SBV.labels = !SBV.labels; this.classList.toggle('on', SBV.labels); }], ['sbvOriginBtn', 'Colour by origin', function(){ SBV.origin = !SBV.origin; this.classList.toggle('on', SBV.origin); var lg = $('sbvLegend'); lg.innerHTML = '<b>Colour by origin</b><br>Each fragment keeps the colour of the body it came from (blue = Earth, red = Mars, tan = gas giant, grey = rock). Glowing pieces are star plasma.'; lg.style.display = SBV.origin ? '' : 'none'; }]].forEach(function(d){ var b = document.createElement('button'); b.id = d[0]; b.textContent = d[1]; b.onclick = d[2]; if (d[0] !== 'sbvOriginBtn') b.classList.add('on'); top.appendChild(b); });
+  var lg = document.createElement('div'); lg.id = 'sbvLegend'; lg.style.display = 'none'; $('sbWrap').appendChild(lg);
+  var hint = document.createElement('div'); hint.id = 'sbvHint'; hint.innerHTML = '<b>+ Add</b>: pick an object, then click or tap where it goes. <b>Throw</b>: pick an object, then drag from where to throw it \u2014 longer drag = faster. Drag empty space to turn, wheel or pinch to zoom. Tap an object for details.'; $('sbWrap').appendChild(hint); setTimeout(function(){ hint.style.transition = 'opacity 1s'; hint.style.opacity = '0'; setTimeout(function(){ hint.style.display = 'none'; }, 1100); }, 9000); var sl = document.createElement('div'); sl.id = 'sbvSlow'; sl.textContent = 'Slowed down for the impact'; sl.style.display = 'none'; $('sbWrap').appendChild(sl);
+}
+
+
+var SBV_M = new THREE.Matrix4(), SBV_Q = new THREE.Quaternion(), SBV_S = new THREE.Vector3(), SBV_P = new THREE.Vector3(), SBV_C = new THREE.Color(), SBV_V = new THREE.Vector3();
+function sbvCol(b){ if (SBV.origin && b.origCol != null) return b.origCol; return b.col; }
+function sbDraw(list){
+  sbvInit(); sbvUI(); sbvCamTick(list); sbvSlowmo(list);
+  var W = innerWidth, H = innerHeight; SB.R.setSize(W, H, false); SB.cam.aspect = W/H; SB.cam.updateProjectionMatrix();
+  var V = SB.view;
+  /* never sit inside or against a huge body; zoom out smoothly to frame a new object */
+  if (SBV.frameTo && SBV.frameTo.alive){ var dF = dist3(SBV.frameTo.p, V.tgt), want = Math.max(dF*1.6, SBV.frameTo.r*6); if (V.D < want) V.D += (want - V.D)*0.15; else SBV.frameTo = null; } else SBV.frameTo = null;
+  list.forEach(function(b){ if (b.k === 'star' || b.k === 'planet' || b.k === 'bh'){ var dd = dist3(b.p, V.tgt), lim = b.r*SB.sizeMul*2.2; if (dd < b.r*SB.sizeMul*1.05 && V.D < lim) V.D = Math.min(lim, V.D*1.12); } });
+  var s = 10/V.D; SB.cam.position.set(10*Math.cos(V.pitch)*Math.sin(V.yaw), -10*Math.cos(V.pitch)*Math.cos(V.yaw), 10*Math.sin(V.pitch)); SB.cam.up.set(0,0,1); SB.cam.lookAt(0,0,0);
+  var tanH = Math.tan(SB.cam.fov*Math.PI/360), cam = SB.cam.position;
+  function pxAt(x, y, z){ var dx = x - cam.x, dy = y - cam.y, dz = z - cam.z; return 2*Math.sqrt(dx*dx + dy*dy + dz*dz)*tanH/H; }
+  var brightest = null; list.forEach(function(b){ if (b.k === 'star' && (!brightest || b.m > brightest.m)) brightest = b; });
+  if (brightest) SB.light.position.set((brightest.p[0]-V.tgt[0])*s, (brightest.p[1]-V.tgt[1])*s, (brightest.p[2]-V.tgt[2])*s); else SB.light.position.set(50, -50, 80);
+  SB.light.intensity = 2.4;
+  var nb = 0, nr = 0, ns = 0, ng = 0, gp = SBV.glowPts.geometry.attributes.position.array, gc = SBV.glowPts.geometry.attributes.color.array, gs = SBV.glowPts.geometry.attributes.size.array;
+  function glow(x, y, z, col, size){ if (ng >= SBV.gN) return; gp[ng*3] = x; gp[ng*3+1] = y; gp[ng*3+2] = z; SBV_C.setHex(col); gc[ng*3] = SBV_C.r; gc[ng*3+1] = SBV_C.g; gc[ng*3+2] = SBV_C.b; gs[ng] = Math.min(size, 600)*(window.devicePixelRatio > 1 ? 1.5 : 1); ng++; }
+  var seenP = {}, seenB = {}, enlarged = SB.sizeMul > 1, dpr = 1;
+  SBV.starMat.uniforms.uT.value = performance.now()/1000;
+  list.forEach(function(b){
+    var x = (b.p[0]-V.tgt[0])*s, y = (b.p[1]-V.tgt[1])*s, z = (b.p[2]-V.tgt[2])*s, px = pxAt(x, y, z), r = b.r*s*SB.sizeMul, col = sbvCol(b);
+    var minPx = b.k === 'star' ? 7 : b.k === 'bh' ? 5 : b.k === 'planet' ? 3.5 : b.k === 'moon' ? 3 : b.debris || b.k === 'gstar' ? 0 : 2.5;
+    if (r < minPx*px && minPx){ r = minPx*px; enlarged = true; }
+    var rpx = r/px;
+    if (b.k === 'gstar' || (b.debris && rpx < 2.5)){ glow(x, y, z, col, b.k === 'gstar' ? (IS_PHONE ? 7 : 8) : (b.plasma ? 9 : 6)); return; }
+    if (b.k === 'halo'){ glow(x, y, z, col, 70); glow(x, y, z, 0xb8a8ff, 160); return; }
+    SBV_P.set(x, y, z); SBV_S.set(r, r, r); SBV_M.compose(SBV_P, SBV_Q, SBV_S);
+    if (b.k === 'star' || b.k === 'wd' || (b.debris && b.plasma)){
+      if (ns < 1024){ SBV.star.setMatrixAt(ns, SBV_M); SBV.star.setColorAt(ns, SBV_C.setHex(col)); ns++; }
+      glow(x, y, z, col, Math.max(46, rpx*7)); glow(x, y, z, 0xffffff, Math.max(16, rpx*2.4)); if (rpx > 30) glow(x, y, z, col, rpx*3.2);
+    } else if (b.k === 'ns'){ if (ns < 1024){ SBV.star.setMatrixAt(ns, SBV_M); SBV.star.setColorAt(ns, SBV_C.setHex(0xcfe6ff)); ns++; } glow(x, y, z, 0x9fd0ff, 26); }
+    else if (b.k === 'bh'){ seenB[b.id] = 1; var o = SBV.bhs[b.id];
+      if (!o){ o = SBV.bhs[b.id] = new THREE.Group(); o.add(new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial({ color:0x000000 })));
+        if (typeof P21_BH_FS !== 'undefined'){ var m = new THREE.ShaderMaterial({ uniforms:{ uInc:{ value:1.15 }, uT:{ value:0 }, uSpin:{ value:0.9 } }, vertexShader:P21_BH_VS, fragmentShader:P21_BH_FS, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending }); var pl = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); pl.scale.setScalar(11); o.add(pl); o.disk = pl; }
+        SB.scene.add(o); }
+      o.position.set(x, y, z); o.scale.setScalar(r); if (o.disk){ o.disk.quaternion.copy(SB.cam.quaternion); o.disk.material.uniforms.uT.value = performance.now()/1000; }
+    } else if ((b.k === 'planet' || b.k === 'moon') && !b.debris && sbvPlanetTex(b.type) && Object.keys(SBV.planets).length < 40){ seenP[b.id] = 1; var pm = SBV.planets[b.id];
+      if (!pm){ pm = SBV.planets[b.id] = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.MeshStandardMaterial({ map:sbvPlanetTex(b.type), roughness:0.9, metalness:0 })); pm.rotation.x = Math.PI/2; SB.scene.add(pm); }
+      pm.position.set(x, y, z); pm.scale.setScalar(r); pm.rotation.y += 0.002;
+    } else if (b.k === 'ast' || b.k === 'comet' || (b.debris && !b.plasma)){
+      if (nr < 6000){ SBV_Q.setFromAxisAngle(SBV_V.set(0.3, 0.8, 0.5).normalize(), (b.id*1.7 + performance.now()/4000) % 6.283); SBV_M.compose(SBV_P, SBV_Q, SBV_S); SBV.rock.setMatrixAt(nr, SBV_M); SBV.rock.setColorAt(nr, SBV_C.setHex(col)); nr++; SBV_Q.identity(); }
+      if (b.k === 'comet'){ glow(x, y, z, 0xbfe6ff, Math.max(14, rpx*8)); }
+      if (b.debris && b.hot !== undefined && performance.now() - b.hot < 3000) glow(x, y, z, 0xff8a3a, Math.max(6, rpx*3));
+    } else { if (nb < 4096){ SBV.ball.setMatrixAt(nb, SBV_M); SBV.ball.setColorAt(nb, SBV_C.setHex(col)); nb++; } }
+  });
+  for (var id in SBV.planets) if (!seenP[id]){ SB.scene.remove(SBV.planets[id]); delete SBV.planets[id]; }
+  for (var id2 in SBV.bhs) if (!seenB[id2]){ SB.scene.remove(SBV.bhs[id2]); delete SBV.bhs[id2]; }
+  SBV.ball.count = nb; SBV.rock.count = nr; SBV.star.count = ns;
+  [SBV.ball, SBV.rock, SBV.star].forEach(function(m){ m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+  sbvFx(glow, s, V, pxAt);
+  SBV.glowPts.geometry.setDrawRange(0, ng); ['position','color','size'].forEach(function(k){ SBV.glowPts.geometry.attributes[k].needsUpdate = true; });
+  sbvTrails(list, s, V); sbvLabels(list, s, V);
+  SB.flashM.visible = false;
+  SB.R.render(SB.scene, SB.cam);
+  $('sbChip').textContent = (enlarged ? 'small objects drawn bigger so you can see them' : 'true sizes') + ' \u00b7 view ' + sbFmtL(V.D);
+}
+
+
+function sbvFx(glow, s, V, pxAt){
+  var now = performance.now();
+  if (SB.flash && SB.flash.t !== SBV.lastFlash){ SBV.lastFlash = SB.flash.t; var big = null, bd = 1e300; SB.bodies.forEach(function(b){ var d = dist3(b.p, SB.flash.p) - b.r; if (d < bd){ bd = d; big = b; } });
+    SBV.fx.push({ k:'flash', p:SB.flash.p.slice(), r:SB.flash.r, t:now }); SBV.fx.push({ k:'ring', p:SB.flash.p.slice(), r:SB.flash.r, t:now });
+    var sp = []; for (var i = 0; i < 70; i++){ var u = Math.random()*2 - 1, ph = Math.random()*6.283, q = Math.sqrt(1 - u*u); sp.push([q*Math.cos(ph), q*Math.sin(ph), u, 0.5 + Math.random()]); } SBV.fx.push({ k:'spray', p:SB.flash.p.slice(), r:SB.flash.r, t:now, d:sp });
+    if (big && big.k !== 'bh') SBV.fx.push({ k:'melt', b:big, off:[SB.flash.p[0]-big.p[0], SB.flash.p[1]-big.p[1], SB.flash.p[2]-big.p[2]], t:now }); }
+  SBV.fx = SBV.fx.filter(function(f){ var age = (now - f.t)/1000, life = f.k === 'melt' ? 6 : f.k === 'spawn' ? 1.0 : f.k === 'spray' ? 1.6 : 1.4; if (age > life) return false;
+    var p = f.k === 'melt' ? [f.b.p[0] + f.off[0], f.b.p[1] + f.off[1], f.b.p[2] + f.off[2]] : (f.b ? f.b.p : f.p), x = (p[0]-V.tgt[0])*s, y = (p[1]-V.tgt[1])*s, z = (p[2]-V.tgt[2])*s, px = pxAt(x, y, z), rp = Math.max((f.r || (f.b && f.b.r) || 0)*s*SB.sizeMul/px, 4);
+    if (f.k === 'flash') glow(x, y, z, 0xfff1c0, (rp*8 + 60)*(1 - age/life));
+    if (f.k === 'ring'){ for (var i = 0; i < 40; i++){ var a = i/40*6.283, R = (rp + 10 + age*160)*px, cx = SB.cam.right || null; var ex = SBV_V.set(Math.cos(a), Math.sin(a), 0).applyQuaternion(SB.cam.quaternion); glow(x + ex.x*R, y + ex.y*R, z + ex.z*R, 0xffb060, 10*(1 - age/life)); } }
+    if (f.k === 'spray') f.d.forEach(function(d){ var R = (rp + age*220*d[3])*px; glow(x + d[0]*R, y + d[1]*R, z + d[2]*R, 0xffa050, 7*(1 - age/life)); });
+    if (f.k === 'melt'){ if (!f.b.alive) return false; glow(x, y, z, 0xff6a20, Math.max(10, rp*0.5)*(1 - age/life*0.8)); }
+    if (f.k === 'spawn'){ if (!f.b.alive) return false; var R2 = (rp + 6 + age*50)*px; for (var j = 0; j < 32; j++){ var a2 = j/32*6.283; var e2 = SBV_V.set(Math.cos(a2), Math.sin(a2), 0).applyQuaternion(SB.cam.quaternion); glow(x + e2.x*R2, y + e2.y*R2, z + e2.z*R2, 0x7fd8ff, 9*(1 - age/life)); } glow(x, y, z, 0x9fe4ff, (rp*3 + 30)*(1 - age/life)); }
+    return true; });
+}
+function sbvTrails(list, s, V){
+  var a = SBV.trail.geometry.attributes.position.array, c = SBV.trail.geometry.attributes.color.array, n = 0, max = SBV.tN;
+  SBV.frame++;
+  var rec = !SB.paused && SB.replay == null && SBV.frame % 2 === 0, alive = {};
+  list.forEach(function(b){ if (b.k === 'gstar' && list.length > 600) return; alive[b.id] = 1; var h = SBV.hist[b.id] || (SBV.hist[b.id] = []); if (rec){ h.push(b.p.slice()); var cap = b.thrown ? 120 : b.debris ? 24 : 60; if (h.length > cap) h.shift(); } });
+  for (var id in SBV.hist) if (!alive[id]) delete SBV.hist[id];
+  if (SBV.trails){
+    list.forEach(function(b){ var h = SBV.hist[b.id]; if (!h || h.length < 2) return; var col = SBV_C.setHex(b.thrown ? 0xffd36b : sbvCol(b)), k = b.thrown ? 1 : b.debris ? 0.35 : 0.6;
+      for (var i = 1; i < h.length && n < max - 2; i++){ var f0 = (i - 1)/h.length*k, f1 = i/h.length*k, p0 = h[i-1], p1 = h[i];
+        a[n*3] = (p0[0]-V.tgt[0])*s; a[n*3+1] = (p0[1]-V.tgt[1])*s; a[n*3+2] = (p0[2]-V.tgt[2])*s; c[n*3] = col.r*f0; c[n*3+1] = col.g*f0; c[n*3+2] = col.b*f0; n++;
+        a[n*3] = (p1[0]-V.tgt[0])*s; a[n*3+1] = (p1[1]-V.tgt[1])*s; a[n*3+2] = (p1[2]-V.tgt[2])*s; c[n*3] = col.r*f1; c[n*3+1] = col.g*f1; c[n*3+2] = col.b*f1; n++; } });
+  }
+  SBV.trail.geometry.setDrawRange(0, n); SBV.trail.geometry.attributes.position.needsUpdate = true; SBV.trail.geometry.attributes.color.needsUpdate = true;
+}
+function sbvLabels(list, s, V){
+  var host = SBV.labs; if (!SBV.labels){ host.innerHTML = ''; return; }
+  var cand = list.filter(function(b){ return !b.debris && b.k !== 'gstar'; }).sort(function(x, y){ return y.m - x.m; }).slice(0, 16), h = '', W = innerWidth, H = innerHeight;
+  cand.forEach(function(b){ SBV_V.set((b.p[0]-V.tgt[0])*s, (b.p[1]-V.tgt[1])*s, (b.p[2]-V.tgt[2])*s).project(SB.cam); if (SBV_V.z > 1 || Math.abs(SBV_V.x) > 1.05 || Math.abs(SBV_V.y) > 1.05) return;
+    h += '<div class="sbvLab" style="left:' + ((SBV_V.x + 1)/2*W).toFixed(0) + 'px;top:' + ((1 - SBV_V.y)/2*H).toFixed(0) + 'px">' + b.name + '</div>'; });
+  if (host._h !== h){ host.innerHTML = h; host._h = h; }
+}
+
+
+SB_TYPES.smbh_sgra = { n:'Sgr A* black hole (4.3 million Suns)', m:4.3e6*1.989e30, r:2*6.674e-11*4.3e6*1.989e30/8.988e16, col:0x111111, k:'bh' };
+SB_TYPES.smbh_m87 = { n:'M87* black hole (6.5 billion Suns)', m:6.5e9*1.989e30, r:2*6.674e-11*6.5e9*1.989e30/8.988e16, col:0x111111, k:'bh' };
+SB_TYPES.galaxy_m31 = { n:'Andromeda galaxy (1.5 trillion Suns incl. dark matter)', m:1.5e12*1.989e30, r:3e19, col:0xffe6c0, k:'halo', gal:{ M:1.5e12, Rd:5.3, name:'Andromeda' } };
+SB_TYPES.galaxy_mw = { n:'Milky Way galaxy (1.5 trillion Suns incl. dark matter, est.)', m:1.5e12*1.989e30, r:3e19, col:0xfff0d8, k:'halo', gal:{ M:1.5e12, Rd:2.6, name:'Milky Way' } };
+SBV.auto = true; SBV.lock = null;
+function sbvGalaxy(core, gal){ /* disk of real-mass star particles orbiting the core + halo (Keplerian about the total, est.) */
+  var N = Math.round((IS_PHONE ? 220 : 450)*(SB.lowDetail ? 0.5 : 1)), KPC = 3.086e19, Md = core.m*0.08/0.92, tilt = 0.45, ct = Math.cos(tilt), st = Math.sin(tilt);
+  core.name = gal.name + ' core + dark-matter halo'; core.galaxy = gal.name;
+  for (var i = 0; i < N; i++){ var R = Math.min(30, 1.5 - gal.Rd*Math.log(1 - Math.random()*0.97))*KPC, th = Math.random()*6.283, h = (Math.random() - 0.5)*0.3*KPC;
+    var lx = R*Math.cos(th), ly = R*Math.sin(th), v = Math.sqrt(SB.G*(core.m + Md*Math.min(1, R/(4*gal.Rd*KPC)))/R), vx = -v*Math.sin(th), vy = v*Math.cos(th);
+    var p = [core.p[0] + lx, core.p[1] + ly*ct - h*st, core.p[2] + ly*st + h*ct], vv = [core.v[0] + vx, core.v[1] + vy*ct, core.v[2] + vy*st];
+    var b = sbAdd({ n:gal.name + ' star', m:Md/N, r:7e8, col:R < 4*KPC ? 0xffe2a8 : (Math.random() < 0.5 ? 0xa8c8ff : 0xfff4e8), k:'gstar' }, p, vv, { force:true, debris:true, name:gal.name + ' star' }); if (b) b.galaxy = gal.name; }
+  SB.speed = Math.max(SB.speed, 3e14); var sl = $('sbSpeed'); if (sl) sl.value = Math.log10(SB.speed);
+}
+(function(){
+  var add1 = sbAdd;
+  sbAdd = function(type, pos, vel, extra){
+    var b = add1(type, pos, vel, extra); if (!b) return b; var T = typeof type === 'string' ? SB_TYPES[type] : null;
+    if (T && T.gal && !SBV._inGal){ SBV._inGal = true; try { sbvGalaxy(b, T.gal); } finally { SBV._inGal = false; } }
+    if (!b.debris && b.k !== 'gstar' && !SB._inPreset){ SBV.fx.push({ k:'spawn', b:b, t:performance.now() }); SBV.frameTo = b; }
+    if (!b.comp) b.comp = {}; if (!b.debris) b.comp[b.name] = 1;
+    return b; };
+  var col1 = sbCollide;
+  sbCollide = function(a, b){
+    var id0 = SB.nextId, big = a.m >= b.m ? a : b, sm = big === a ? b : a, mA = a.m, mB = b.m, cA = a.comp || {}, cB = b.comp || {}, smName = sm.origin || sm.name, smCol = sm.origCol != null ? sm.origCol : sm.col, smStar = sm.k === 'star' || sm.plasma;
+    col1(a, b);
+    var keep = a.alive ? a : b; if (keep.alive && !(a.debris || b.debris)){ var c = {}, M = mA + mB; for (var k in cA) c[k] = (c[k] || 0) + cA[k]*mA/M; for (var k2 in cB) c[k2] = (c[k2] || 0) + cB[k2]*mB/M; keep.comp = c; }
+    var now = performance.now(), oName = sm.k === 'planet' || sm.k === 'moon' || sm.k === 'star' ? smName : (big.origin || big.name), oCol = oName === smName ? smCol : big.col, oStar = oName === smName ? smStar : big.k === 'star';
+    SB.bodies.forEach(function(d){ if (d.id >= id0 && d.debris){ d.origin = oName; d.origCol = oCol; d.col = oCol; d.plasma = oStar; d.hot = now; d.name = 'Fragment of ' + oName; } });
+  };
+  var tde1 = sbTDE;
+  sbTDE = function(big, sm, rt){ var id0 = SB.nextId; tde1(big, sm, rt); SB.flash = { p:sm.p.slice(), t:performance.now(), r:sm.r*3 };
+    SB.bodies.forEach(function(d){ if (d.id >= id0 && d.debris){ d.origin = sm.name; d.origCol = sm.col; d.col = sm.col; d.plasma = sm.k === 'star'; d.name = 'Fragment of ' + sm.name; } }); };
+  SB_PRESETS.push(['bh', 'M87* flung through Andromeda', function(){ sbClear(); var g = sbAdd('galaxy_m31', [0,0,0], [0,0,0], { force:true }); var b = sbAdd('smbh_m87', [-1.6e21, 2.5e20, 0], [1.5e6, 0, 0], { force:true }); b.thrown = true; SB.view.D = 2.4e21; SB.view.tgt = [0,0,0]; SB.speed = 4e14; },
+    'Real masses: Andromeda about 1.5 trillion Suns including dark matter, M87* 6.5 billion Suns, thrown at 1,500 km/s. Star particles are a sample (each stands for many stars). Simple model (est.).']);
+})();
+
+
+/* camera that stays with the models: auto-track the main bodies, tap to lock on one, Free camera to release */
+function sbvCamTick(list){
+  var V = SB.view, now = performance.now(); if (!list.length) return;
+  if (SBV.lock && !SBV.lock.alive){ var hv = sbHeaviest(); SBV.lock = null; }
+  if (SBV.lock){ var p = SBV.lock.p; for (var i = 0; i < 3; i++) V.tgt[i] += (p[i] - V.tgt[i])*0.25; return; }
+  if (!SBV.auto) return;
+  var main = list.filter(function(b){ return !b.debris && b.k !== 'gstar'; }).sort(function(x, y){ return y.m - x.m; }).slice(0, 6); if (!main.length) return;
+  var thrown = list.filter(function(b){ return b.thrown && b.alive; })[0];
+  var M = 0, c = [0,0,0]; main.forEach(function(b){ M += b.m; for (var i = 0; i < 3; i++) c[i] += b.p[i]*b.m; }); for (var j = 0; j < 3; j++) c[j] /= M;
+  if (main[0].m > 20*(main[1] ? main[1].m : 0)) c = main[0].p.slice();
+  for (var k = 0; k < 3; k++) V.tgt[k] += (c[k] - V.tgt[k])*0.12;
+  if (now - (SBV.userZoomT || 0) > 4000){ var R = 0; (thrown ? main.concat([thrown]) : main).forEach(function(b){ R = Math.max(R, dist3(b.p, V.tgt) + b.r*SB.sizeMul); });
+    var want = Math.max(R*2.2, main[0].r*SB.sizeMul*5); if (isFinite(want) && want > 0) V.D += (want - V.D)*0.04; }
+}
+function sbvPick(cx, cy){ var V = SB.view, s = 10/V.D, best = null, bd = 16, W = innerWidth, H = innerHeight;
+  SB.bodies.forEach(function(b){ if (b.k === 'gstar' && SB.bodies.length > 300) return; SBV_V.set((b.p[0]-V.tgt[0])*s, (b.p[1]-V.tgt[1])*s, (b.p[2]-V.tgt[2])*s).project(SB.cam); if (SBV_V.z > 1) return; var x = (SBV_V.x + 1)/2*W, y = (1 - SBV_V.y)/2*H, d = Math.hypot(x - cx, y - cy); if (d < bd){ bd = d; best = b; } });
+  return best; }
+function sbvInfo(b){
+  var hv = sbHeaviest(), rel = '', comp = '';
+  if (hv && hv !== b){ var rv = [b.p[0]-hv.p[0], b.p[1]-hv.p[1], b.p[2]-hv.p[2]], vv = [b.v[0]-hv.v[0], b.v[1]-hv.v[1], b.v[2]-hv.v[2]], r = Math.hypot(rv[0], rv[1], rv[2]), v = Math.hypot(vv[0], vv[1], vv[2]), esc = Math.sqrt(2*SB.G*(hv.m + b.m)/r);
+    rel = '<br>Speed relative to ' + hv.name + ': <b>' + (v/1000).toFixed(2) + ' km/s</b> (escape speed here ' + (esc/1000).toFixed(2) + ' km/s) \u2014 <b>' + (v < esc ? 'held by its gravity (bound)' : 'escaping') + '</b><br>Distance: ' + sbFmtL(r); }
+  if (b.comp){ var ks = Object.keys(b.comp).filter(function(k){ return b.comp[k] > 0.005; }); if (ks.length > 1) comp = '<br>Made of: ' + ks.map(function(k){ return k + ' ' + Math.round(b.comp[k]*100) + '%'; }).join(', '); }
+  var mt = b.m/SB.MS > 0.01 ? (b.m/SB.MS).toPrecision(3) + ' Suns' : b.m/SB.ME > 1e-4 ? (b.m/SB.ME).toPrecision(3) + ' Earth masses' : b.m.toExponential(2) + ' kg';
+  sbPanel('<b>' + b.name + '</b>' + (b.origin ? '<br>Fragment of <b>' + b.origin + '</b>' : '') + '<br>Mass: ' + mt + '<br>Size: ' + sbFmtL(2*b.r) + ' across' + rel + comp +
+    '<div class="sbGrid"><button id="sbvLockBtn">' + (SBV.lock === b ? 'Unlock camera' : 'Follow with camera') + '</button></div>');
+  $('sbvLockBtn').onclick = function(){ SBV.lock = SBV.lock === b ? null : b; SBV.auto = !SBV.lock; this.textContent = SBV.lock === b ? 'Unlock camera' : 'Follow with camera'; var fb = $('sbvFreeBtn'); if (fb) fb.classList.toggle('on', !SBV.auto && !SBV.lock); };
+}
+
+
+var SBV_PREV = { star:'radial-gradient(circle at 40% 40%, #fff, #ffd27a 45%, #ff9a3c 70%, rgba(255,140,40,0) 72%)', bh:'radial-gradient(circle, #000 35%, #ffb060 42%, #ff6a20 55%, rgba(0,0,0,0) 62%)', planet:'radial-gradient(circle at 35% 35%, #9fd0ff, #2f6fb8 60%, #0b1e3a 70%, rgba(0,0,0,0) 72%)', ast:'radial-gradient(circle at 35% 35%, #c9bba8, #6d6254 65%, rgba(0,0,0,0) 70%)', halo:'radial-gradient(ellipse, #fff4d8, #c8b6ff 30%, rgba(80,90,200,0.25) 60%, rgba(0,0,0,0) 70%)' };
+function sbvPrev(k){ var T = SB_TYPES[k], kk = T.k === 'ns' || T.k === 'wd' ? 'star' : T.k === 'moon' ? 'planet' : T.k === 'comet' || T.k === 'ast' ? 'ast' : T.k; var bg = SBV_PREV[kk] || SBV_PREV.ast;
+  if (T.k === 'star'){ var c = new THREE.Color(T.col).getHexString(); bg = 'radial-gradient(circle at 40% 40%, #fff, #' + c + ' 50%, rgba(0,0,0,0) 70%)'; }
+  if (k === 'mars') bg = 'radial-gradient(circle at 35% 35%, #f0a070, #b4441a 60%, rgba(0,0,0,0) 70%)'; if (k === 'jupiter') bg = 'repeating-linear-gradient(0deg, #d8b98c 0 4px, #b98a5a 4px 7px)'; if (k === 'moon') bg = 'radial-gradient(circle at 35% 35%, #eee, #888 65%, rgba(0,0,0,0) 70%)';
+  return '<i class="sbvPv" style="background:' + bg + '"></i>'; }
+function sbvPicker(title, keys, mode){
+  var h = '<b>' + title + '</b><div class="sbGrid sbvPick">'; keys.forEach(function(k){ if (SB_TYPES[k]) h += '<button data-k="' + k + '">' + sbvPrev(k) + SB_TYPES[k].n + '</button>'; }); h += '</div>';
+  h += mode === 'throw' ? '<div class="sbSmall">Then drag from where to throw it: the arrow and dashed line show its path under real gravity. Longer drag = faster. Release to throw.</div><div class="sbGrid"><button id="sbvAuto">Or: throw it straight at the heaviest object</button></div><label class="sbSmall">Speed far away (km/s) for that: <input id="sbVinf" type="range" min="0" max="70" value="20"></label>' : '<div class="sbSmall">Then click or tap where it goes (drag while placing to aim its orbit).</div>';
+  sbPanel(h);
+  $('sbPanel').querySelectorAll('button[data-k]').forEach(function(bt){ bt.onclick = function(){ $('sbPanel').querySelectorAll('button[data-k]').forEach(function(x){ x.classList.remove('on'); }); bt.classList.add('on'); SBV.pickK = bt.getAttribute('data-k');
+    if (mode === 'add'){ SB.pending = { mode:'add', k:SBV.pickK }; $('sbPanel').style.display = 'none'; sbToast('Click or tap where to place ' + SB_TYPES[SBV.pickK].n); }
+    else { SB.pending = { mode:'throw', k:SBV.pickK }; $('sbPanel').style.display = 'none'; sbToast('Drag from where to throw it, release to launch'); } }; });
+  var au = $('sbvAuto'); if (au) au.onclick = function(){ if (!SBV.pickK){ sbToast('Pick what to throw first'); return; } SB.pending = null; sbThrow(SBV.pickK, +$('sbVinf').value*1000); var b = SB.bodies[SB.bodies.length - 1]; if (b) b.thrown = true; $('sbPanel').style.display = 'none'; };
+}
+function sbvPath(p0, v0){ /* predicted path under the heaviest few bodies (test particle) */
+  var att = SB.bodies.filter(function(b){ return !b.debris && b.k !== 'gstar'; }).sort(function(x, y){ return y.m - x.m; }).slice(0, 12), p = p0.slice(), v = v0.slice(), N = SBV.pathN, out = [];
+  var sp = Math.hypot(v[0], v[1], v[2]) || 1, dt = SB.view.D*2.5/sp/N;
+  for (var i = 0; i < N; i++){ out.push(p.slice()); var a = [0,0,0], hit = false; att.forEach(function(g){ var dx = g.p[0]-p[0], dy = g.p[1]-p[1], dz = g.p[2]-p[2], d2 = dx*dx + dy*dy + dz*dz, d = Math.sqrt(d2); if (d < g.r) hit = true; var f = SB.G*g.m/(d2*d); a[0] += f*dx; a[1] += f*dy; a[2] += f*dz; });
+    if (hit) break; for (var k = 0; k < 3; k++){ v[k] += a[k]*dt; p[k] += v[k]*dt; } }
+  return out; }
+function sbvShowPath(pts){ var s = 10/SB.view.D, V = SB.view, arr = SBV.path.geometry.attributes.position.array; for (var i = 0; i < SBV.pathN; i++){ var q = pts[Math.min(i, pts.length - 1)]; arr[i*3] = (q[0]-V.tgt[0])*s; arr[i*3+1] = (q[1]-V.tgt[1])*s; arr[i*3+2] = (q[2]-V.tgt[2])*s; }
+  SBV.path.geometry.attributes.position.needsUpdate = true; SBV.path.computeLineDistances(); SBV.path.visible = true; }
+function sbvUI(){
+  if (SBV.ui) return; SBV.ui = true;
+  $('sbAddBtn').onclick = function(){ sbvPicker('Add an object', Object.keys(SB_TYPES), 'add'); };
+  $('sbThrowBtn').onclick = function(){ sbvPicker('Throw something', ['ast60','ast1k_fe','ast10k','ast100k','comet','moon','mars','earth','jupiter','M','G','O','wd','ns','bh10','smbh_sgra','smbh_m87','galaxy_m31'], 'throw'); };
+  var fb = document.createElement('button'); fb.id = 'sbvFreeBtn'; fb.textContent = 'Free camera'; fb.onclick = function(){ SBV.auto = !SBV.auto; SBV.lock = null; fb.classList.toggle('on', !SBV.auto); sbToast(SBV.auto ? 'Camera follows the action' : 'Free camera: drag to turn, wheel or pinch to zoom'); }; $('sbTop').appendChild(fb);
+  var cv = $('sbCanvas'), th = null, down = null;
+  cv.addEventListener('wheel', function(){ SBV.userZoomT = performance.now(); }, { capture:true });
+  cv.addEventListener('pointerdown', function(e){ down = [e.clientX, e.clientY, performance.now()];
+    if (SB.pending && SB.pending.mode === 'throw'){ th = { p0:sbScreenToPlane(e.clientX, e.clientY), s0:[e.clientX, e.clientY], k:SB.pending.k }; e.stopImmediatePropagation(); try { cv.setPointerCapture(e.pointerId); } catch (x) {} } }, { capture:true });
+  cv.addEventListener('pointermove', function(e){ if (!th) return; e.stopImmediatePropagation();
+    var w = sbScreenToPlane(e.clientX, e.clientY), d = [w[0]-th.p0[0], w[1]-th.p0[1], 0], L = Math.hypot(e.clientX - th.s0[0], e.clientY - th.s0[1]); if (L < 6) return;
+    var hv = sbHeaviest(), vref = hv ? Math.sqrt(SB.G*hv.m/Math.max(dist3(th.p0, hv.p), hv.r)) : 20000, sp = vref*L/110, dir = norm3(d);
+    th.v = [(hv ? hv.v[0] : 0) + dir[0]*sp, (hv ? hv.v[1] : 0) + dir[1]*sp, (hv ? hv.v[2] : 0)]; th.sp = sp; sbShowArrow(th.p0, dir); sbvShowPath(sbvPath(th.p0, th.v));
+    sbToast('Throw speed ' + (sp/1000 < 1000 ? (sp/1000).toFixed(1) + ' km/s' : (sp/1000).toExponential(2) + ' km/s') + ' \u2014 release to throw'); }, { capture:true });
+  function up(e){
+    if (th){ e.stopImmediatePropagation(); var v = th.v || [0,0,0], b = sbAdd(th.k, th.p0, v, { force:true }); if (b){ b.thrown = true; SBV.lock = null; SBV.auto = true; } SB.pending = null; SB.arrow.visible = false; SBV.path.visible = false; th = null; sbToast('Thrown! The camera follows it.'); SB.paused = false; $('sbPlay').textContent = '\u23f8'; return; }
+    if (down && !SB.pending && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6 && performance.now() - down[2] < 500){ var pk = sbvPick(e.clientX, e.clientY); if (pk) sbvInfo(pk); }
+    down = null; }
+  cv.addEventListener('pointerup', up, { capture:true });
+}
+
+
+function sbvSlowmo(list){ /* cinematic slow-motion just before a contact, then back to the player's speed */
+  var now = performance.now(), note = $('sbvSlow');
+  if (SBV.slowUntil && now > SBV.slowUntil && !SBV.slowActive){ if (SBV.savedSpeed){ SB.speed = SBV.savedSpeed; $('sbSpeed').value = Math.log10(SB.speed); } SBV.savedSpeed = 0; SBV.slowUntil = 0; }
+  if (note) note.style.display = SBV.savedSpeed ? '' : 'none';
+  if (SB.paused || SB.replay != null) return;
+  var big = list.filter(function(b){ return !b.debris && b.k !== 'gstar' && b.k !== 'halo'; }).sort(function(x, y){ return y.m - x.m; }).slice(0, 5), movers = list.filter(function(b){ return !b.debris && b.k !== 'gstar' && b.k !== 'halo'; }).slice(0, 60), tmin = 1e300;
+  big.forEach(function(g){ movers.forEach(function(o){ if (o === g) return; var dx = o.p[0]-g.p[0], dy = o.p[1]-g.p[1], dz = o.p[2]-g.p[2], d = Math.sqrt(dx*dx + dy*dy + dz*dz), vr = -((o.v[0]-g.v[0])*dx + (o.v[1]-g.v[1])*dy + (o.v[2]-g.v[2])*dz)/d; if (vr <= 0) return; var t = (d - g.r - o.r)/vr; if (t < tmin) tmin = t; }); });
+  SBV.slowActive = tmin < 1e300 && tmin < SB.speed*1.2;
+  if (SBV.slowActive){ var want = Math.max(tmin/2.5, 1e-3); if (want < SB.speed){ if (!SBV.savedSpeed) SBV.savedSpeed = SB.speed; SB.speed = want; } SBV.slowUntil = now + 2500; }
+}
+SB_PRESETS.forEach(function(p){ var f = p[2]; p[2] = function(){ SBV.savedSpeed = 0; SBV.slowUntil = 0; SBV.lock = null; SBV.auto = true; SBV.hist = {}; SBV.fx = []; SBV.userZoomT = 0; var r = f.apply(this, arguments); var sl = $('sbSpeed'); if (sl) sl.value = Math.log10(SB.speed); return r; }; });
 
 /* ---------- about / credits ---------- */
 (function(){
