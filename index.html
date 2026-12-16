@@ -11429,7 +11429,7 @@ function sbWire(){
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', function(e){ e.preventDefault(); SB.view.D *= Math.exp(e.deltaY*0.0015); }, { passive:false });
 }
-function sbPanel(h){ var d = $('sbPanel'); d.innerHTML = '<button class="sbX">\u2715</button>' + h; d.style.display = ''; d.querySelector('.sbX').onclick = function(){ d.style.display = 'none'; }; }
+function sbPanel(h){ var d = $('sbPanel'); d.classList.remove('hidden'); d.innerHTML = '<button class="sbX">\u2715</button>' + h; d.style.display = ''; d.querySelector('.sbX').onclick = function(){ d.style.display = 'none'; }; }
 function sbHeaviest(){ var h = null; SB.bodies.forEach(function(b){ if (b.vanishAt != null) return; if (!h || b.m > h.m) h = b; }); return h; }
 function sbThrow(k, vinf){
   var hv = sbHeaviest(); if (!hv){ hv = sbAdd('earth', [0,0,0], [0,0,0], { force:true }); SB.view.D = 6e7; }
