@@ -1,0 +1,63 @@
+{
+ "note": "Weather layer credits. Only commercial-OK licences (CC0/public domain/own work). No NC/ND.",
+ "files": [
+  {
+   "file": "weather.js / weather.global.js / make_global.mjs / test.html / shot.mjs",
+   "licence": "MIT / own work (procedural code)",
+   "credit": "Beth (Grok Bot), Dec 2026"
+  },
+  {
+   "file": "../textures/earth_clouds_2k.jpg, earth_clouds_1k.jpg",
+   "source_url": "https://github.com/matteason/daily-cloud-maps (release 2022-07-27)",
+   "licence": "CC0 1.0 (compilation); NASA data are public domain",
+   "credit": "We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS). Cloud map compilation: Matt Eason (CC0)."
+  },
+  {
+   "file": "published numbers in STYLE.md",
+   "licence": "facts (not copyrightable); papers cited for attribution only",
+   "credit": "See STYLE.md; entries marked with a dagger are unchecked."
+  },
+  {
+   "file": "../earth/borders.bin",
+   "source_url": "https://www.naturalearthdata.com/",
+   "licence": "Public domain",
+   "credit": "Made with Natural Earth."
+  },
+  {
+   "file": "../textures/earth_night_2k.jpg",
+   "source_url": "https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144898/BlackMarble_2016_01deg.jpg",
+   "licence": "Public domain (US Government work)",
+   "credit": "NASA Earth Observatory images by Joshua Stevens, using Suomi NPP VIIRS data from Miguel Roman, NASA GSFC"
+  },
+  {
+   "file": "liveclouds.js / liveclouds.global.js",
+   "source_url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi",
+   "licence": "Code MIT/own work. Imagery: NASA GIBS open data (public domain)",
+   "credit": "We acknowledge the use of imagery provided by services from NASA GIBS, part of NASA ESDIS. Layers: GOES-East/GOES-West ABI Band 13 (NOAA/NASA GOES-R), Himawari AHI Band 13 (JMA, via NASA GIBS), VIIRS NOAA-20 corrected reflectance."
+  },
+  {
+   "file": "api.weather.gov (optional, refineUS)",
+   "source_url": "https://www.weather.gov/documentation/services-web-api",
+   "licence": "US Government work, public domain",
+   "credit": "NOAA National Weather Service"
+  },
+  {
+   "file": "Sun/Moon formulas",
+   "source_url": "Meeus, Astronomical Algorithms, 2nd ed., Willmann-Bell 1998",
+   "licence": "Published formulas (facts); coefficients typed from memory - verify",
+   "credit": "J. Meeus"
+  },
+  {
+   "file": "liveclouds.js Meteosat cloud mask (msg_fes:clm, msg_iodc:clm)",
+   "source_url": "https://view.eumetsat.int/geoserver/wms",
+   "licence": "EUMETSAT Core product, CC-BY-4.0 (free and unrestricted); attribution required",
+   "credit": "Contains modified EUMETSAT Meteosat cloud mask product, 2026"
+  },
+  {
+   "file": "liveclouds.js embedded clear-sky climatology",
+   "source_url": "https://gibs.earthdata.nasa.gov (MODIS_Terra_L3_Land_Surface_Temp_Monthly_Night, GHRSST_L4_MUR_Sea_Surface_Temperature)",
+   "licence": "NASA GIBS open data, public domain",
+   "credit": "We acknowledge the use of imagery provided by services from NASA GIBS, part of NASA ESDIS. Monthly means 2016-2020, downsampled to 4 degrees."
+  }
+ ]
+}

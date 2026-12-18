@@ -1,0 +1,41 @@
+{
+ "module": "ground (BethGround) v1.0.0",
+ "code": "MIT / own work (Beth)",
+ "sources": [
+  {
+   "what": "Star catalogue (stars_v7.bin)",
+   "source": "HYG Database v4.1, David Nash / astronexus (github.com/astronexus/HYG-Database)",
+   "licence": "CC BY-SA 4.0",
+   "credit": "HYG Database by David Nash (astronexus), CC BY-SA 4.0"
+  },
+  {
+   "what": "Monthly Blue Marble (months/)",
+   "source": "NASA Earth Observatory, Blue Marble Next Generation w/ Topography and Bathymetry 2004 (Stöckli et al.)",
+   "licence": "Public domain (NASA)",
+   "credit": "NASA Earth Observatory / Reto Stöckli"
+  },
+  {
+   "what": "Streamed imagery",
+   "source": "NASA GIBS / Worldview: BlueMarble_NextGeneration, BlueMarble_ShadedRelief_Bathymetry, Landsat_WELD (USGS/NASA), VIIRS NOAA-20 Corrected Reflectance",
+   "licence": "NASA open data, no restrictions; attribution requested",
+   "credit": "Imagery: NASA EOSDIS GIBS; Landsat WELD (USGS/NASA)"
+  },
+  {
+   "what": "Elevation tiles + offline elev_10m.png",
+   "source": "Terrain Tiles on AWS Open Data (Mapzen/Tilezen; SRTM, USGS 3DEP/NED, ETOPO1, GMTED2010, Canada CDEM, EU-DEM, LINZ, ArcticDEM, etc.)",
+   "licence": "Mixed open licences; attribution required (see github.com/tilezen/joerd/blob/master/docs/attribution.md)",
+   "credit": "Elevation: Terrain Tiles (Mapzen/Tilezen) on AWS Open Data - SRTM, USGS 3DEP, ETOPO1, GMTED2010 and others; contains EU-DEM (Copernicus), ArcticDEM (PGC, NSF)"
+  },
+  {
+   "what": "Night lights (reused textures/earth_night_2k.jpg)",
+   "source": "NASA Black Marble 2016",
+   "licence": "Public domain (NASA)"
+  },
+  {
+   "what": "Archived clouds (reused textures/earth_clouds_2k.jpg)",
+   "source": "NASA (2022-07-27 snapshot)",
+   "licence": "Public domain (NASA)"
+  }
+ ],
+ "attributionText": "Imagery: NASA GIBS, Blue Marble NG, Landsat WELD (USGS/NASA). Elevation: Terrain Tiles on AWS (SRTM, USGS 3DEP, ETOPO1, GMTED2010, EU-DEM, ArcticDEM and others). Stars: HYG v4.1 (CC BY-SA 4.0). Night lights: NASA Black Marble."
+}
