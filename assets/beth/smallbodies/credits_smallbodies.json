@@ -1,5 +1,5 @@
 {
- "note": "Small-bodies module: all code is own work; all data are public-domain US Government (JPL) facts or facts from published papers (facts are not copyrightable). No NC/ND material. The five nucleus shape models (c67p, halley, tempel1, hartley2, wild2) are the existing files in ../models and are credited in ../credits_bodies.json (do not repeat the credit differently).",
+ "note": "Small-bodies module: all code is own work. Nucleus/body GLBs in nuclei/ and models/ are decimated copies of the existing files in ../models (credited in ../credits_bodies.json). Procedural shapes are own work and marked est.",
  "code": [
   {
    "file": "smallbodies.js / smallbodies.global.js",
@@ -31,5 +31,149 @@
   }
  ],
  "hand_set_values": "Comet size class, activation distance, nucleus diameters where SBDB has none, 'Oumuamua aspect ratio, Borisov / 3I sizes and the Oort shell are estimates (est.) listed in STYLE.md and comet_meta.mjs. No text, art or image was copied.",
- "audio": "none"
+ "audio": "none",
+ "models": [
+  {
+   "file": "nuclei/c67p.glb",
+   "body": "67P",
+   "source": "../models/c67p.glb (ESA/Rosetta/MPS OSIRIS, PDS-archived)",
+   "licence": "CC BY-SA 3.0 IGO (ESA), attribution required",
+   "triangles": 3800
+  },
+  {
+   "file": "nuclei/halley.glb",
+   "body": "1P/Halley",
+   "source": "../models/halley.glb (PDS SBN Stooke Small Body Shape Models V2.0)",
+   "licence": "public domain (NASA PDS)",
+   "triangles": 2592
+  },
+  {
+   "file": "nuclei/tempel1.glb",
+   "body": "9P/Tempel 1",
+   "source": "../models/tempel1.glb (PDS SBN)",
+   "licence": "public domain (NASA PDS)",
+   "triangles": 3800
+  },
+  {
+   "file": "nuclei/hartley2.glb",
+   "body": "103P/Hartley 2",
+   "source": "../models/hartley2.glb (PDS SBN)",
+   "licence": "public domain (NASA PDS)",
+   "triangles": 3800
+  },
+  {
+   "file": "nuclei/wild2.glb",
+   "body": "81P/Wild 2",
+   "source": "../models/wild2.glb (PDS SBN Stardust)",
+   "licence": "public domain (NASA PDS)",
+   "triangles": 3500
+  },
+  {
+   "files": "models/{bennu,eros,itokawa,vesta,ceres,mathilde,gaspra,ida,phobos,deimos}.glb",
+   "source": "../models/ (PDS SBN)",
+   "licence": "public domain (NASA PDS); Itokawa is JAXA mission data, credit JAXA"
+  },
+  {
+   "file": "models/ryugu.glb",
+   "source": "../models/ryugu.glb (JAXA DARTS)",
+   "licence": "JAXA data policy: free use with credit"
+  },
+  {
+   "files": "models/{lutetia,steins}.glb",
+   "source": "../models/ (ESA Rosetta OSIRIS, PDS-archived)",
+   "licence": "credit ESA/MPS for OSIRIS Team"
+  },
+  {
+   "what": "Procedural lumpy nuclei/bodies for all other comets, 3I/ATLAS, asteroids and dwarf planets",
+   "licence": "own work",
+   "note": "est.; sized to SBDB diameter where known"
+  },
+  {
+   "what": "Oumuamua procedural elongated shape, axes about 6:1:1",
+   "licence": "own work",
+   "note": "est. - shape inferred from light curve"
+  },
+  {
+   "what": "Not obtained: Borrelly (PDS 403; DS1 data is a partial DEM), Arrokoth, Didymos/Dimorphos, Dactyl, Annefrank",
+   "note": "procedural est. used"
+  }
+ ],
+ "processing": "Each GLB decimated with gltf-transform simplify, then meshopt-compressed and quantized (KHR_mesh_quantization).",
+ "model_albedo": {
+  "note": "v1.2.2: real shape models tinted by geometric albedo pv (display-compressed). est. = uncertain.",
+  "values": {
+   "bennu": [
+    0.044,
+    "OSIRIS-REx / SBDB"
+   ],
+   "ryugu": [
+    0.045,
+    "Hayabusa2 (Sugita et al. 2019)"
+   ],
+   "mathilde": [
+    0.047,
+    "NEAR / SBDB"
+   ],
+   "67p": [
+    0.06,
+    "Rosetta OSIRIS (Fornasier et al. 2015)"
+   ],
+   "halley": [
+    0.04,
+    "Giotto (Keller et al. 1986)"
+   ],
+   "tempel1": [
+    0.04,
+    "Deep Impact (Li et al. 2007), est."
+   ],
+   "hartley2": [
+    0.03,
+    "EPOXI, est."
+   ],
+   "wild2": [
+    0.03,
+    "Stardust, est."
+   ],
+   "phobos": [
+    0.071,
+    "SBDB / PDS"
+   ],
+   "deimos": [
+    0.068,
+    "SBDB / PDS"
+   ],
+   "ceres": [
+    0.09,
+    "SBDB"
+   ],
+   "vesta": [
+    0.42,
+    "SBDB / Dawn"
+   ],
+   "eros": [
+    0.25,
+    "NEAR / SBDB"
+   ],
+   "itokawa": [
+    0.29,
+    "Hayabusa, est."
+   ],
+   "gaspra": [
+    0.22,
+    "Galileo / SBDB"
+   ],
+   "ida": [
+    0.21,
+    "Galileo / SBDB, est."
+   ],
+   "steins": [
+    0.4,
+    "Rosetta (Keller et al. 2010), est."
+   ],
+   "lutetia": [
+    0.19,
+    "Rosetta / SBDB"
+   ]
+  }
+ }
 }

@@ -1,7 +1,7 @@
 (function(global){
 /*
  * smallbodies.js - comets, interstellar objects, asteroid belt, Jupiter Trojans, Hildas and the Kuiper belt for the offline Three.js space explorer.
- * Version 1.1.0  (Beth, Dec 2026).  Licence: MIT / own work.  Data: JPL SBDB (public domain, US Government) + JPL approximate planetary elements, see credits_smallbodies.json.
+ * Version 1.2.2  (Beth, Dec 2026).  Licence: MIT / own work.  Data: JPL SBDB (public domain, US Government) + JPL approximate planetary elements, see credits_smallbodies.json.
  *
  * Exports: buildSmallBodies, decodeData, setGlobalMode, getGlobalMode, setGlobalSpeed, setGlobalPaused, tick, setJD, getJD, autoQuality, keplerState,
  *          planetPositionAU, jdToISO, VERSION.   Global build: window.BethSmall (make_global.mjs).   Data: window.BETH_SMALL_DATA (smallbodies.data.js).
@@ -19,7 +19,7 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 function mulberry32(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const VERSION = '1.1.0';
+const VERSION = '1.2.2';
 const AU_KM = 149597870.7, R_SUN_KM = 695700, K_GAUSS = 0.01720209895, MU = K_GAUSS * K_GAUSS, DEG = Math.PI / 180, TAU = Math.PI * 2;
 const F_R0 = Math.sqrt(R_SUN_KM / AU_KM), UNITS_PER_AU = AU_KM / 1e6;
 const nowJD = () => (typeof Date !== 'undefined' ? Date.now() : 1.7658e12) / 86400000 + 2440587.5;
@@ -109,6 +109,46 @@ function decodeData(d) {
   d._dec = { meta, groups }; return d._dec;
 }
 
+const SHAPE_MODELS = {
+  ceres: { file: 'models/ceres.glb', scaleKm: 939.4, credits: 'NASA/JPL-Caltech/UCLA/MPS/DLR/IDA (Dawn), PDS SBN; public domain' },
+  vesta: { file: 'models/vesta.glb', scaleKm: 522.8, credits: 'NASA/JPL-Caltech/UCLA/MPS/DLR/IDA (Dawn), PDS SBN; public domain' },
+  bennu: { file: 'models/bennu.glb', scaleKm: 0.49, credits: 'NASA/Goddard/University of Arizona (OSIRIS-REx), PDS SBN; public domain' },
+  ryugu: { file: 'models/ryugu.glb', scaleKm: 0.9, credits: 'JAXA, University of Tokyo and collaborators (Hayabusa2); free use with credit' },
+  eros: { file: 'models/eros.glb', scaleKm: 16.8, credits: 'Gaskell Eros Shape Model, NASA PDS SBN (NEAR); public domain' },
+  itokawa: { file: 'models/itokawa.glb', scaleKm: 0.33, credits: 'Gaskell Itokawa Shape Model, NASA PDS SBN; Hayabusa/JAXA, credit JAXA' },
+  lutetia: { file: 'models/lutetia.glb', scaleKm: 98, credits: 'ESA 2010 MPS for OSIRIS Team (Rosetta); credit ESA/MPS' },
+  gaspra: { file: 'models/gaspra.glb', scaleKm: 12.2, credits: 'Thomas, Small Body Optical Shape Models V2.1, NASA PDS SBN; public domain' },
+  ida: { file: 'models/ida.glb', scaleKm: 31.4, credits: 'Thomas, Small Body Optical Shape Models V2.1, NASA PDS SBN; public domain' },
+  mathilde: { file: 'models/mathilde.glb', scaleKm: 52.8, credits: 'Thomas, Small Body Optical Shape Models V2.1, NASA PDS SBN; public domain' },
+  steins: { file: 'models/steins.glb', scaleKm: 5.3, credits: 'ESA 2008 MPS for OSIRIS Team (Rosetta); credit ESA/MPS' },
+  phobos: { file: 'models/phobos.glb', scaleKm: 22.2, credits: 'Gaskell Phobos Shape Model, NASA PDS SBN; public domain' },
+  deimos: { file: 'models/deimos.glb', scaleKm: 12.4, credits: 'Thomas, Small Body Optical Shape Models V2.1, NASA PDS SBN; public domain' },
+  '67p': { file: 'nuclei/c67p.glb', scaleKm: 3.4, credits: 'ESA/Rosetta/MPS for OSIRIS Team; CC BY-SA 3.0 IGO' },
+  halley: { file: 'nuclei/halley.glb', scaleKm: 11, credits: 'Stooke Small Body Shape Models V2.0, NASA PDS SBN; public domain' },
+  tempel1: { file: 'nuclei/tempel1.glb', scaleKm: 6, credits: 'NASA/JPL/UMD, Thomas et al. 2013, PDS SBN; public domain' },
+  hartley2: { file: 'nuclei/hartley2.glb', scaleKm: 1.6, credits: 'NASA/JPL/UMD, Thomas et al. 2013, PDS SBN; public domain' },
+  wild2: { file: 'nuclei/wild2.glb', scaleKm: 4, credits: 'NASA/JPL Stardust NAVCAM shape model, PDS SBN; public domain' }
+};
+const SHAPE_ALIAS = { '1p': 'halley', '9p': 'tempel1', '103p': 'hartley2', '81p': 'wild2', 'churyumovgerasimenko': '67p', '21lutetia': 'lutetia', '253mathilde': 'mathilde', '243ida': 'ida', '951gaspra': 'gaspra', '2867steins': 'steins', '101955bennu': 'bennu', '162173ryugu': 'ryugu', '433eros': 'eros', '25143itokawa': 'itokawa', '4vesta': 'vesta', '1ceres': 'ceres' };
+/** BethSmall.shapeModelFor(name) -> { file, scaleKm, credits } or null. Load file relative to assets-beth/smallbodies/ with GLTFLoader + MeshoptDecoder. */
+function shapeModelFor(name) {
+  if (name == null) return null; let k = String(name).toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+  if (SHAPE_ALIAS[k]) k = SHAPE_ALIAS[k];
+  const m = SHAPE_MODELS[k]; return m ? { file: m.file, scaleKm: m.scaleKm, credits: m.credits } : null;
+}
+
+/* v1.2.2: geometric albedos (pv) of the real shape models. Sources: JPL SBDB / published values; est. where uncertain. */
+const MODEL_ALBEDO = {
+  bennu: { pv: 0.044, src: 'OSIRIS-REx / SBDB' }, ryugu: { pv: 0.045, src: 'Hayabusa2 (Sugita et al. 2019)' }, mathilde: { pv: 0.047, src: 'NEAR / SBDB' },
+  '67p': { pv: 0.06, src: 'Rosetta OSIRIS (Fornasier et al. 2015)' }, halley: { pv: 0.04, src: 'Giotto (Keller et al. 1986)' },
+  tempel1: { pv: 0.04, src: 'Deep Impact (Li et al. 2007), est.' }, hartley2: { pv: 0.03, src: 'EPOXI, est.' }, wild2: { pv: 0.03, src: 'Stardust, est.' },
+  phobos: { pv: 0.071, src: 'SBDB / PDS' }, deimos: { pv: 0.068, src: 'SBDB / PDS' },
+  ceres: { pv: 0.09, src: 'SBDB' }, vesta: { pv: 0.42, src: 'SBDB / Dawn' }, eros: { pv: 0.25, src: 'NEAR / SBDB' }, itokawa: { pv: 0.29, src: 'Hayabusa, est.' },
+  gaspra: { pv: 0.22, src: 'Galileo / SBDB' }, ida: { pv: 0.21, src: 'Galileo / SBDB, est.' }, steins: { pv: 0.40, src: 'Rosetta (Keller et al. 2010), est.' }, lutetia: { pv: 0.19, src: 'Rosetta / SBDB' }
+};
+/** Display grey for a geometric albedo: compressed so dark bodies (~0.04) still read as shapes, bright ones stay brighter. */
+function albedoDisplay(pv) { const v = Math.pow(Math.max(pv, 0.01) / 0.42, 0.7); return 0.08 + 0.82 * Math.min(1, v); }
+
 /* ---------- shaders (all log-depth safe; output is display-referred premultiplied alpha) ---------- */
 const GL_F = 'float Fc(float r){ float km = r * 149597870.7; return km < 695700.0 ? 10.0 * km / 695700.0 : 10.0 + 60.0 * (sqrt(r) - 0.0682253); }';
 const VS_BELT = [
@@ -141,7 +181,7 @@ const VS_BELT = [
   ' sz = uSzBase + max(uHref - H, 0.0) * uSzSlope;', '#endif',
   ' gl_PointSize = clamp(sz * uSize, 1.0, 18.0) * uPR;',
   '#ifdef HL', ' vCol = vec4(col, uFade);', '#else',
-  ' vCol = vec4(col, uFade * (0.5 + 0.5 * (1.0 - smoothstep(uHref - 4.0, uHref, H))));', '#endif',
+  ' vCol = vec4(col, uFade * (0.5 + 0.5 * (1.0 - smoothstep(uHref - 4.0, uHref, H))));', '#ifndef HL', ' { float dAU = length(mv.xyz) / max(uUpa, 1e-6); vCol.a /= 1.0 + pow(max(dAU - 6.0, 0.0) / 9.0, 1.6); }', '#endif', '#endif',
   '#include <logdepthbuf_vertex>', '}'
 ].join('\n');
 const FS_BELT = [
@@ -189,17 +229,17 @@ const FS_HEAD = [
 ].join('\n');
 /* nucleus: lit, dark, true size with an on-screen minimum (boost reported by userData.enlarged) */
 const VS_NUC = [
-  '#include <common>', '#include <logdepthbuf_pars_vertex>', 'uniform vec3 uAx; uniform float uRad; uniform float uBoost; varying vec3 vN;',
-  'void main(){ vec3 p = position * uAx * (uRad * uBoost); vN = normalize(normalMatrix * normalize(normal / uAx)); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);', '#include <logdepthbuf_vertex>', '}'
+  '#include <common>', '#include <logdepthbuf_pars_vertex>', 'uniform vec3 uAx; uniform float uRad; uniform float uBoost; varying vec3 vN; varying vec3 vP;',
+  'void main(){ vec3 p = position * uAx * (uRad * uBoost); vN = normalize(normalMatrix * normalize(normal / uAx)); vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);', '#include <logdepthbuf_vertex>', '}'
 ].join('\n');
 /* shape-model nucleus (GLB): same lighting, real vertex normals (computed when the file has none) */
 const VS_MODEL = [
-  '#include <common>', '#include <logdepthbuf_pars_vertex>', 'varying vec3 vN;',
-  'void main(){ vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);', '#include <logdepthbuf_vertex>', '}'
+  '#include <common>', '#include <logdepthbuf_pars_vertex>', 'varying vec3 vN; varying vec3 vP;',
+  'void main(){ vN = normalize(normalMatrix * normal); vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);', '#include <logdepthbuf_vertex>', '}'
 ].join('\n');
 const FS_NUC = [
-  '#include <logdepthbuf_pars_fragment>', 'uniform vec3 uSunV; uniform vec3 uAlb; varying vec3 vN;',
-  'void main(){', '#include <logdepthbuf_fragment>', ' float l = max(dot(normalize(vN), uSunV), 0.0); float rim = pow(1.0 - clamp(normalize(vN).z, 0.0, 1.0), 2.0); vec3 col = uAlb * (0.16 + 1.15 * l) + vec3(0.10, 0.07, 0.06) * rim; gl_FragColor = vec4(col, 1.0);', '}'
+  '#include <logdepthbuf_pars_fragment>', 'uniform vec3 uSunV; uniform vec3 uAlb; uniform float uBump; varying vec3 vN; varying vec3 vP;',
+  'float h31(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }', 'float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float a = mix(mix(h31(i), h31(i + vec3(1, 0, 0)), f.x), mix(h31(i + vec3(0, 1, 0)), h31(i + vec3(1, 1, 0)), f.x), f.y); float b = mix(mix(h31(i + vec3(0, 0, 1)), h31(i + vec3(1, 0, 1)), f.x), mix(h31(i + vec3(0, 1, 1)), h31(i + vec3(1, 1, 1)), f.x), f.y); return mix(a, b, f.z); }', 'void main(){', '#include <logdepthbuf_fragment>', ' vec3 N = normalize(vN);', ' float e = 0.035; vec3 q = normalize(vP) * 6.0; float h0 = n3(q) + 0.5 * n3(q * 2.7 + 3.1);', ' vec3 g = vec3(n3(q + vec3(e, 0, 0)) - n3(q - vec3(e, 0, 0)), n3(q + vec3(0, e, 0)) - n3(q - vec3(0, e, 0)), n3(q + vec3(0, 0, e)) - n3(q - vec3(0, 0, e))); g -= N * dot(g, N);', ' N = normalize(N - g * uBump * 3.2);', ' float craters = 1.0 - 0.34 * uBump * smoothstep(0.60, 0.80, n3(q * 1.6 + 7.0)) + 0.10 * uBump * (h0 - 0.75);', ' float l = max(dot(N, uSunV), 0.0); float rim = pow(1.0 - clamp(N.z, 0.0, 1.0), 2.0); vec3 col = uAlb * (0.16 + 1.15 * l) * craters + vec3(0.10, 0.07, 0.06) * rim; gl_FragColor = vec4(col, 1.0);', '}'
 ].join('\n');
 /* dust tail: soft sprites, positions computed on the CPU (syndyne / synchrone model) */
 const VS_DUST = [
@@ -212,6 +252,27 @@ const FS_DUST = [
   '#include <logdepthbuf_pars_fragment>', 'uniform vec3 uCol; varying float vA;',
   'void main(){', '#include <logdepthbuf_fragment>', ' float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; float a = exp(-d * d * 3.4) * (1.0 - smoothstep(0.8, 1.0, d)) * vA;',
   ' gl_FragColor = vec4(uCol * a, a * 0.85);', '}'
+].join('\n');
+/* dust tail: smooth camera-facing fan along a curved centre line (synchrone-style lag behind the orbit) */
+const VS_DFAN = [
+  '#include <common>', '#include <logdepthbuf_pars_vertex>', 'attribute vec3 aTan; attribute vec2 aUV; uniform vec3 uCam; uniform float uW0; uniform float uW1; varying vec2 vT;',
+  'void main(){ float u = aUV.x; vec4 c = modelViewMatrix * vec4(position, 1.0); vec3 tv = normalize((modelViewMatrix * vec4(aTan, 0.0)).xyz); vec3 toCam = normalize((modelViewMatrix * vec4(uCam, 1.0)).xyz - c.xyz);',
+  ' vec3 sd = cross(tv, toCam); float sl = length(sd); sd = sl > 1e-4 ? sd / sl : vec3(1.0, 0.0, 0.0);',
+  ' float w = uW0 + (uW1 - uW0) * pow(u, 0.8); c.xyz += sd * (w * aUV.y); vT = aUV;',
+  ' if (c.z > -1e-30) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); } else { gl_Position = projectionMatrix * c; }', '#include <logdepthbuf_vertex>', '}'
+].join('\n');
+const FS_DFAN = [
+  '#include <logdepthbuf_pars_fragment>', 'uniform float uInt; uniform float uSeed; uniform vec3 uCol; varying vec2 vT;',
+  'float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
+  'float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }',
+  'void main(){', '#include <logdepthbuf_fragment>',
+  ' float u = vT.x, v = vT.y;',
+  ' float edge = 1.0 - smoothstep(0.45, 1.0, abs(v)); float prof = (0.75 * exp(-v * v * 2.6) + 0.35 * exp(-v * v * 14.0)) * edge;',
+  ' float stri = 0.88 + 0.12 * vn(vec2(v * 5.0 + uSeed, u * 1.2)) + 0.06 * vn(vec2(v * 11.0 - uSeed, u * 2.0));',
+  ' float along = pow(max(1.0 - u, 0.0), 1.5) * smoothstep(0.0, 0.03, u) ;',
+  ' float a = uInt * prof * along * stri; a = a / (1.0 + 0.5 * a);',
+  ' vec3 col = mix(vec3(1.0, 0.97, 0.88), uCol, smoothstep(0.0, 0.35, u));',
+  ' a = clamp(a, 0.0, 1.0); gl_FragColor = vec4(col * a, a * 0.85);', '}'
 ].join('\n');
 /* ion tail: camera-facing ribbon along the exact anti-sunward axis */
 const VS_ION = [
@@ -227,10 +288,10 @@ const FS_ION = [
   'float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }',
   'void main(){', '#include <logdepthbuf_fragment>',
   ' float t = vT.x, v = vT.y;',
-  ' float prof = exp(-v * v * 2.8) + 0.55 * exp(-v * v * 36.0);',
+  ' float edge = 1.0 - smoothstep(0.55, 1.0, abs(v)); float prof = (exp(-v * v * 5.0) + 0.45 * exp(-v * v * 40.0)) * edge;',
   ' float ray = 0.45 + 1.4 * vn(vec2(v * 6.0 + uSeed, t * 0.55 - uTime * 0.10)) * vn(vec2(v * 15.0 - uSeed, t * 1.3 - uTime * 0.30));',
-  ' float along = pow(max(1.0 - t, 0.0), 1.3) * smoothstep(0.0, 0.05, t);',
-  ' float a = uInt * prof * along * ray; vec3 col = mix(uCol, vec3(0.80, 0.90, 1.0), exp(-t * 7.0));',
+  ' float along = pow(max(1.0 - t, 0.0), 1.6) * smoothstep(0.0, 0.06, t);',
+  ' float a = uInt * prof * along * ray; a = a / (1.0 + 0.6 * a); vec3 col = mix(uCol, vec3(0.80, 0.90, 1.0), exp(-t * 7.0));',
   ' a = clamp(a, 0.0, 1.0); gl_FragColor = vec4(col * a, a * 0.9);', '}'
 ].join('\n');
 const VS_PROBE = 'void main(){ gl_PointSize = 1.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }';
@@ -276,6 +337,7 @@ function buildSmallBodies(THREE, o) {
   const gs = { comets: null, interstellar: null, asteroids: null, kuiper: null, oort: 'off' }, fade = { comets: 0, interstellar: 0, asteroids: 0, kuiper: 0, oort: 0 };
   const U = (v) => ({ value: v }); const shared = { uRes: U(new THREE.Vector2(1280, 720)), uPR: U(PR) }; let fixedRes = null, opacity = 1;
   const cam = { local: new THREE.Vector3(), has: false, dSunAU: 1, mat: null, k: 600 }; const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), t3 = [0, 0, 0];
+  const additive = (m) => { m.blendDst = THREE.OneFactor; m.blendDstAlpha = THREE.OneFactor; return m; };
   const blend = (m) => { m.transparent = true; m.depthWrite = false; m.blending = THREE.CustomBlending; m.blendEquation = THREE.AddEquation; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.OneFactor; m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor; m.premultipliedAlpha = true; return m; };
 
   /* ===== belts: one Points per group, positions solved in the vertex shader (Kepler), so drift costs nothing on the CPU ===== */
@@ -340,7 +402,9 @@ function buildSmallBodies(THREE, o) {
     return setState(c.oscS[k], jd, out);
   }
   /** 0..~4: relative gas+dust production. Water-ice sublimation drives activity inside ~3-4 AU, scaling ~ r^-2 (energy balance); CO/CO2-rich comets keep going to rOn. */
-  function activity(c, r) { if (c.s <= 0) return 0; const gate = 1 - smooth(c.rOn * 0.55, c.rOn, r); if (gate <= 0) return 0; let w = 1 / (r * r); if (w > 1) w = Math.min(4, 1 + 0.55 * Math.log(w)); return gate * w; }
+  function activity(c, r) { if (c.s <= 0) return 0; const distant = c.rOn >= 6; const gate = distant ? 1 - smooth(c.rOn * 0.6, c.rOn, r) : 1 - smooth(2.5, 3.5, r); if (gate <= 0) return 0;
+    // production ~ r^-3 (between the r^-2 of sunlight and the steeper r^-4 often fitted to Af-rho / H10 light curves; est.), soft-capped inside 0.7 AU
+    let w = Math.pow(r, -3); if (r < 0.7) w = Math.pow(0.7, -3) * Math.pow(0.7 / r, 1.2); return gate * Math.min(w, 6); }
   const dots = (() => { const n = comets.length, pos = new Float32Array(3 * n), sz = new Float32Array(n), col = new Float32Array(4 * n); const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aSize', new THREE.BufferAttribute(sz, 1)); geo.setAttribute('aCol', new THREE.BufferAttribute(col, 4));
     const mat = blend(new THREE.ShaderMaterial({ vertexShader: VS_DOT, fragmentShader: FS_BELT, uniforms: { uPR: shared.uPR, uFade: U(1) } })); const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.name = 'small-comet-dots'; pts.renderOrder = 3; root.add(pts);
@@ -356,22 +420,23 @@ function buildSmallBodies(THREE, o) {
     const grp = new THREE.Group(); grp.visible = false; grp.name = 'small-slot-' + sI; root.add(grp);
     const headMat = blend(new THREE.ShaderMaterial({ vertexShader: VS_HEAD, fragmentShader: FS_HEAD, uniforms: { uRes: shared.uRes, uComaR: U(0.01), uMinPx: U(7), uAct: U(0), uCore: U(1), uComaCol: U(new THREE.Vector3(0.62, 0.95, 0.80)), uCoreCol: U(new THREE.Vector3(1.0, 0.98, 0.92)), uTime: U(0), uSeed: U(0), uVis: U(1) } }));
     const head = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), headMat); head.frustumCulled = false; head.renderOrder = 6; grp.add(head);
-    const nucMat = new THREE.ShaderMaterial({ vertexShader: VS_NUC, fragmentShader: FS_NUC, uniforms: { uAx: U(new THREE.Vector3(1, 1, 1)), uRad: U(1e-6), uBoost: U(1), uSunV: U(new THREE.Vector3(0, 0, 1)), uAlb: U(new THREE.Vector3(0.20, 0.17, 0.15)) } });
+    const nucMat = new THREE.ShaderMaterial({ vertexShader: VS_NUC, fragmentShader: FS_NUC, uniforms: { uBump: U(1.0), uAx: U(new THREE.Vector3(1, 1, 1)), uRad: U(1e-6), uBoost: U(1), uSunV: U(new THREE.Vector3(0, 0, 1)), uAlb: U(new THREE.Vector3(0.20, 0.17, 0.15)) } });
     const holder = new THREE.Group(); grp.add(holder); const nuc = new THREE.Mesh(nucGeo(1), nucMat); nuc.frustumCulled = false; nuc.renderOrder = 4; holder.add(nuc);
-    const dg = new THREE.BufferGeometry(), dpos = new Float32Array(3 * NP), dal = new Float32Array(NP), dsz = new Float32Array(NP);
-    dg.setAttribute('position', new THREE.BufferAttribute(dpos, 3)); dg.setAttribute('aAlpha', new THREE.BufferAttribute(dal, 1)); dg.setAttribute('aSize', new THREE.BufferAttribute(dsz, 1));
-    const dustMat = blend(new THREE.ShaderMaterial({ vertexShader: VS_DUST, fragmentShader: FS_DUST, uniforms: { uRes: shared.uRes, uPR: shared.uPR, uCol: U(new THREE.Vector3(1.0, 0.90, 0.66)) } }));
-    const dust = new THREE.Points(dg, dustMat); dust.frustumCulled = false; dust.renderOrder = 5; grp.add(dust);
+    const FNU = QP.ionSeg, FNV = 8, dg = new THREE.BufferGeometry(), fN = (FNU + 1) * (FNV + 1), dpos = new Float32Array(3 * fN), dtan = new Float32Array(3 * fN), duv = new Float32Array(2 * fN), fIdx = [];
+    for (let i = 0; i <= FNU; i++) for (let j = 0; j <= FNV; j++) { const k = i * (FNV + 1) + j; duv[2 * k] = i / FNU; duv[2 * k + 1] = (j / FNV) * 2 - 1; if (i < FNU && j < FNV) { const a = k, b = k + 1, c2 = k + FNV + 1, d = c2 + 1; fIdx.push(a, c2, b, b, c2, d); } }
+    dg.setAttribute('position', new THREE.BufferAttribute(dpos, 3)); dg.setAttribute('aTan', new THREE.BufferAttribute(dtan, 3)); dg.setAttribute('aUV', new THREE.BufferAttribute(duv, 2)); dg.setIndex(fIdx);
+    const dustMat = additive(blend(new THREE.ShaderMaterial({ vertexShader: VS_DFAN, fragmentShader: FS_DFAN, side: THREE.DoubleSide, uniforms: { uCam: U(new THREE.Vector3()), uW0: U(0), uW1: U(0), uInt: U(0), uSeed: U(0), uCol: U(new THREE.Vector3(1.0, 0.93, 0.76)) } })));
+    const dust = new THREE.Mesh(dg, dustMat); dust.frustumCulled = false; dust.renderOrder = 5; grp.add(dust);
     const segs = QP.ionSeg, ig = new THREE.BufferGeometry(), iT = new Float32Array((segs + 1) * 4), iIdx = []; for (let k = 0; k <= segs; k++) { const t = k / segs; iT[4 * k] = t; iT[4 * k + 1] = -1; iT[4 * k + 2] = t; iT[4 * k + 3] = 1; if (k < segs) { const b = 2 * k; iIdx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); } }
     const iTT = new Float32Array((segs + 1) * 4); for (let k = 0; k <= segs; k++) { iTT[4 * k] = k / segs; iTT[4 * k + 1] = -1; iTT[4 * k + 2] = k / segs; iTT[4 * k + 3] = 1; }
     ig.setAttribute('position', new THREE.BufferAttribute(new Float32Array((segs + 1) * 6), 3)); ig.setAttribute('aT', new THREE.BufferAttribute(iTT, 2)); ig.setIndex(iIdx);
-    const ionMat = blend(new THREE.ShaderMaterial({ vertexShader: VS_ION, fragmentShader: FS_ION, side: THREE.DoubleSide, uniforms: { uAxis: U(new THREE.Vector3(1, 0, 0)), uLen: U(0), uW0: U(0), uW1: U(0), uInt: U(0), uTime: U(0), uSeed: U(0), uCol: U(new THREE.Vector3(0.36, 0.60, 1.0)) } }));
+    const ionMat = additive(blend(new THREE.ShaderMaterial({ vertexShader: VS_ION, fragmentShader: FS_ION, side: THREE.DoubleSide, uniforms: { uAxis: U(new THREE.Vector3(1, 0, 0)), uLen: U(0), uW0: U(0), uW1: U(0), uInt: U(0), uTime: U(0), uSeed: U(0), uCol: U(new THREE.Vector3(0.36, 0.60, 1.0)) } })));
     const ion = new THREE.Mesh(ig, ionMat); ion.frustumCulled = false; ion.renderOrder = 5; grp.add(ion);
     /* per-particle constants for the dust model (deterministic) */
     const pr = mulberry32(4242 + sI), beta = new Float32Array(NP), phi = new Float32Array(NP), tmax = new Float32Array(NP), ej = new Float32Array(3 * NP);
     const sd0 = pr(), sd1 = pr();
     for (let k = 0; k < NP; k++) { const anti = k >= NDUST; const r2a = (0.5 + k * 0.7548776662466927 + sd0) % 1, r2b = (0.5 + k * 0.5698402909980532 + sd1) % 1; const u = anti ? pr() : r2a; beta[k] = anti ? 0.0006 * Math.pow(10, u) : Math.min(0.95, 0.025 * Math.pow(38, u)); tmax[k] = anti ? 380 : 36 * Math.pow(Math.max(beta[k], 0.025), -0.20) * 1.0; phi[k] = anti ? pr() : r2b; const a1 = pr() * TAU, c1 = pr() * 2 - 1, s1 = Math.sqrt(1 - c1 * c1), vv = 1.45e-4 * (0.25 + pr()); ej[3 * k] = vv * s1 * Math.cos(a1); ej[3 * k + 1] = vv * s1 * Math.sin(a1); ej[3 * k + 2] = vv * c1; }
-    const slot = { grp, head, headMat, nuc, nucMat, holder, dust, dustMat, dg, dpos, dal, dsz, ion, ionMat, ig, comet: null, ionAU: 0, lastMs: 0, beta, phi, tmax, ej, boost: 1, lastJD: null };
+    const slot = { FNU, FNV, grp, head, headMat, nuc, nucMat, holder, dust, dustMat, dg, dpos, dtan, ion, ionMat, ig, comet: null, ionAU: 0, lastMs: 0, beta, phi, tmax, ej, boost: 1, lastJD: null };
     nuc.onBeforeRender = function (renderer, scene, camera) { // boost the nucleus so it never drops below a few pixels; report it
       const c = slot.comet; if (!c) return; tmpV.setFromMatrixPosition(nuc.matrixWorld).applyMatrix4(camera.matrixWorldInverse); const dist = Math.max(-tmpV.z, 1e-30), ppu = 0.5 * (fixedRes ? fixedRes.y : shared.uRes.value.y) * camera.projectionMatrix.elements[5] / dist;
       const Rn = nucMat.uniforms.uRad.value * Math.max(nucMat.uniforms.uAx.value.x, nucMat.uniforms.uAx.value.y, nucMat.uniforms.uAx.value.z); const px = ppu * Rn; let bo, core;
@@ -391,39 +456,40 @@ function buildSmallBodies(THREE, o) {
   function takeSlot(s, c) {
     s.comet = c; c.slot = slots.indexOf(s); s.grp.visible = true; s.lastJD = null; s.lastMs = 0; s.ionAU = -1;
     const rr = c.rng; const ax = c.shape ? new THREE.Vector3(c.shape.axes[0], c.shape.axes[1], c.shape.axes[2]) : new THREE.Vector3(1, 0.78 + 0.2 * rr(), 0.62 + 0.25 * rr());
-    s.nuc.geometry = nucGeo(c.idx + 1); s.nucMat.uniforms.uAx.value.copy(ax); const Rn = (c.shape ? c.shape.lengthKm / 2 : c.D / 2) / unitKm; s.nucMat.uniforms.uRad.value = Rn; s.nucMat.uniforms.uAlb.value.set(c.bare ? 0.72 : 0.50, c.bare ? 0.40 : 0.45, c.bare ? 0.28 : 0.40);
+    s.nuc.geometry = nucGeo(c.idx + 1); s.nucMat.uniforms.uAx.value.copy(ax); const Rn = (c.shape ? c.shape.lengthKm / 2 : c.D / 2) / unitKm; s.nucMat.uniforms.uRad.value = Rn; s.nucMat.uniforms.uAlb.value.set(c.bare ? 0.72 : 0.20, c.bare ? 0.40 : 0.18, c.bare ? 0.28 : 0.16); /* procedural comet nucleus: dark, albedo ~0.04 (x5 display gain so the shape reads) */
     s.headMat.uniforms.uSeed.value = c.seed; s.ionMat.uniforms.uSeed.value = c.seed * 3.1;
     if (c.modelObj) { s.holder.add(c.modelObj); s.modelScale = c.modelScaleBase || Rn; c.modelMat.uniforms.uSunV = s.nucMat.uniforms.uSunV; c.modelMat.uniforms.uAlb = s.nucMat.uniforms.uAlb; } else { s.nuc.visible = true; if (c.model && o.loadModel && !c.modelAsked) { c.modelAsked = true; Promise.resolve(o.loadModel(c.model, c)).then(obj => { if (obj) setNucleusModel(c.id, obj); }).catch((e) => { if (typeof console !== 'undefined') console.warn('BethSmall: nucleus model failed for ' + c.id, e); }); } }
   }
-  function setNucleusModel(id, obj) { const c = byId[id]; if (!c || c.q === undefined) return false; c.modelObj = obj; const mm = new THREE.ShaderMaterial({ vertexShader: VS_MODEL, fragmentShader: FS_NUC, uniforms: { uSunV: U(new THREE.Vector3(0, 0, 1)), uAlb: U(new THREE.Vector3(0.20, 0.17, 0.15)) } }); c.modelMat = mm; disposers.push(() => mm.dispose());
+  function setNucleusModel(id, obj) { const c = byId[id]; if (!c || c.q === undefined) return false; c.modelObj = obj; const mm = new THREE.ShaderMaterial({ vertexShader: VS_MODEL, fragmentShader: FS_NUC, uniforms: { uBump: U(0.35), uSunV: U(new THREE.Vector3(0, 0, 1)), uAlb: U(new THREE.Vector3(0.20, 0.17, 0.15)) } }); c.modelMat = mm; disposers.push(() => mm.dispose());
     obj.traverse(m => { if (m.isMesh && m.geometry) { if (!m.geometry.attributes.normal) m.geometry.computeVertexNormals(); m.material = mm; } }); if (!obj.userData.__rot) { obj.userData.__rot = 1; obj.rotation.x = -Math.PI / 2; obj.updateMatrixWorld(true); } /* shape models are +Z = north, glTF is Y-up */
-    let ext = 1; try { const b = new THREE.Box3().setFromObject(obj); const sz = b.getSize(new THREE.Vector3()); ext = Math.max(sz.x, sz.y, sz.z) / 2 || 1; } catch (e) {} obj.userData.__ext = ext;
+    let ext = 1; try { const b = new THREE.Box3().setFromObject(obj); const sz = b.getSize(new THREE.Vector3()); ext = Math.max(sz.x, sz.y, sz.z) / 2 || 1; } catch (e) {} obj.userData.__ext = ext; { const key = String(c.id).toLowerCase(); const A = MODEL_ALBEDO[key] || MODEL_ALBEDO[{ '1p': 'halley', '9p': 'tempel1', '103p': 'hartley2', '81p': 'wild2' }[key]]; const pv = A ? A.pv : 0.05; const d = albedoDisplay(pv); mm.uniforms.uAlb.value.set(d, d * 0.97, d * 0.92); obj.userData.albedo = pv; obj.userData.albedoSource = A ? A.src : 'est.'; c.albedoPV = pv; }
     const Rn = c.D / 2 / unitKm; if (c.slot >= 0) { const s = slots[c.slot]; s.holder.add(obj); s.modelScale = Rn / ext; } c.modelScaleBase = Rn / ext; return true; }
   function fillSlot(s, c, jd, force) {
     const st = c.st, r = st[6], A = c.A, trans = map.R(r) / r;
     s.grp.position.copy(c.scene); if (s.modelScale == null || c.modelObj) s.modelScale = c.modelScaleBase || s.modelScale;
-    const act = Math.min(1.5, A * (0.35 + c.s)); const RcAU = (0.0006 + 0.0050 * Math.pow(c.s, 1.2)) * Math.sqrt(Math.max(A, 0.02)); c.RcAU = RcAU;
-    s.headMat.uniforms.uComaR.value = c.bare ? 1e-9 : RcAU * trans; s.headMat.uniforms.uAct.value = c.bare ? 0 : act; s.headMat.uniforms.uMinPx.value = c.bare ? 5 : 7 + 14 * Math.min(1, A * c.s * 1.2); s.headMat.uniforms.uTime.value = T.fast;
+    const act = Math.min(1.4, 1.15 * Math.pow(A * (0.3 + 0.7 * c.s), 0.7)); const RcAU = (0.0006 + 0.0050 * Math.pow(c.s, 1.2)) * Math.sqrt(Math.max(A, 0.02)); c.RcAU = RcAU;
+    s.headMat.uniforms.uComaR.value = c.bare ? 1e-9 : RcAU * trans; s.headMat.uniforms.uAct.value = c.bare ? 0 : act; s.headMat.uniforms.uMinPx.value = c.bare ? 5 : 3.5 + 11 * Math.min(1, Math.pow(A * c.s * 1.2, 0.6)); s.headMat.uniforms.uTime.value = T.fast;
     // nucleus spin (shown at 1 turn / 4 s for 'Oumuamua's tumble, slower for the rest): fast clock
     if (c.bare) { s.holder.rotation.set(T.fast * TAU / 4, T.fast * TAU / 6.4, T.fast * TAU / 9.7); } else { s.holder.rotation.set(0.4, T.fast * TAU / 22 + c.seed, 0.2); }
     // ion tail: exactly anti-sunward (radial outward from the Sun)
-    const ionTarget = c.bare || A < 0.04 ? 0 : Math.min(2.2 * c.s + 0.1, 0.9 * Math.pow(c.s, 0.9) * Math.pow(A, 0.9)); if (s.ionAU < 0 || force === 'snap') s.ionAU = ionTarget; else { const dd = s.lastJD == null ? 99 : Math.abs(jd - s.lastJD); s.ionAU += (ionTarget - s.ionAU) * (1 - Math.exp(-dd / 2.5)); }
+    const bright = Math.min(1, Math.pow(A * (0.25 + 0.75 * Math.min(1.2, c.s)) / 0.9, 0.6));
+    const ionTarget = c.bare || A < 0.012 ? 0 : Math.min(0.10 + 0.62 * c.s, (0.10 + 0.62 * c.s) * Math.pow(A, 0.55)); if (s.ionAU < 0 || force === 'snap') s.ionAU = ionTarget; else { const dd = s.lastJD == null ? 99 : Math.abs(jd - s.lastJD); s.ionAU += (ionTarget - s.ionAU) * (1 - Math.exp(-dd / 2.5)); }
     const L = s.ionAU, mat = s.ionMat.uniforms; tmpV.copy(c.scene); const rl = tmpV.length() || 1; tmpV.multiplyScalar(1 / rl); mat.uAxis.value.copy(tmpV);
-    const Ls = Math.max(0, map.R(r + L) - map.R(r)); mat.uLen.value = Ls; mat.uW0.value = Math.max(RcAU * trans * 0.6, 0.004 * L * trans, 1e-9); mat.uW1.value = Math.max(0.085 * L * trans, mat.uW0.value); mat.uInt.value = Math.min(1, (0.25 + 0.75 * Math.min(1, A)) * (0.35 + 0.65 * Math.min(1, c.s))) * (L > 1e-4 ? 1 : 0); mat.uTime.value = T.fast; const dSc = cam.has ? cam.local.distanceTo(c.scene) : 0; const tailPx = cam.has ? Math.max(Ls, 0.15 * trans) * cam.k / Math.max(dSc, 1e-9) : 99; const lod = tailPx > 2.5; s.ion.visible = L > 1e-4 && lod;
+    const Ls = Math.max(0, map.R(r + L) - map.R(r)); mat.uLen.value = Ls; mat.uW0.value = Math.max(RcAU * trans * 0.35, 0.0025 * L * trans, 1e-9); mat.uW1.value = Math.max(0.030 * L * trans, mat.uW0.value); mat.uInt.value = 0.85 * bright * (L > 1e-4 ? 1 : 0); mat.uTime.value = T.fast; const dSc = cam.has ? cam.local.distanceTo(c.scene) : 0; const tailPx = cam.has ? Math.max(Ls, 0.15 * trans) * cam.k / Math.max(dSc, 1e-9) : 99; const lod = tailPx > 2.5; s.ion.visible = L > 1e-4 && lod;
     c.ionAU = L; s.lastJD = jd;
-    // dust tail: syndyne model (see STYLE.md): particles released at t0 with the nucleus velocity, then move under gravity reduced by radiation pressure (1 - beta)
-    const dustOn = !c.bare && A > 0.03; s.dust.visible = dustOn && lod; if (!dustOn || !lod) return; const nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now()); if (!force && throttle > 0 && nowMs - s.lastMs < throttle) return; s.lastMs = nowMs;
-    const gain = (0.14 * Math.pow(c.s, 0.6)) * (520 / NDUST), lenScale = 0.7 + 0.6 * c.s, pos = s.dpos, al = s.dal, sz = s.dsz; const nx = c.scene.x, ny = c.scene.y, nz = c.scene.z, jdAbs = jd;
-    for (let k = 0; k < NP; k++) {
-      const anti = k >= NDUST, Tm = s.tmax[k] * (anti ? 1 : lenScale); let age = ((jdAbs - s.phi[k] * Tm) % Tm + Tm) % Tm; const t0 = jdAbs - age; cometState(c, t0, _s0); const A0 = activity(c, _s0[6]);
-      if (A0 < 0.01) { al[k] = 0; continue; }
-      const be = s.beta[k], ex = s.ej; kepler(_s0[0], _s0[1], _s0[2], _s0[3] + ex[3 * k], _s0[4] + ex[3 * k + 1], _s0[5] + ex[3 * k + 2], age, MU * (1 - be), _s1);
-      map.pt(_s1[0], _s1[1], _s1[2], _p3); const px = _p3[0] - nx, py = _p3[1] - ny, pz = _p3[2] - nz; pos[3 * k] = px; pos[3 * k + 1] = py; pos[3 * k + 2] = pz;
-      const f = age / Tm, fi = smooth(0, 0.05, f), fo = 1 - smooth(0.62, 1.0, f); const dAU = Math.hypot(_s1[0] - st[0], _s1[1] - st[1], _s1[2] - st[2]);
-      al[k] = Math.pow(A0, 0.7) * gain * fi * fo * (0.55 + 0.45 * (1 - be)) * (anti ? 0.35 * (NDUST / Math.max(NANTI, 1)) * 0.25 : 1);
-      sz[k] = (0.0030 * (0.6 + c.s) + (anti ? 0.03 : 0.11) * dAU) * trans * (anti ? 0.8 : 1) * Math.sqrt(520 / NDUST);
-    }
-    s.dg.attributes.position.needsUpdate = true; s.dg.attributes.aAlpha.needsUpdate = true; s.dg.attributes.aSize.needsUpdate = true;
+    // dust tail: smooth fan. Centre line starts anti-sunward at the head and bends toward the trailing side of the orbit (dust keeps the release velocity, so it lags behind the comet)
+    const dustOn = !c.bare && A > 0.012; s.dust.visible = dustOn && lod; if (!dustOn || !lod) return;
+    { const P = s.dpos, Tn = s.dtan, U2 = s.dustMat.uniforms; const rx = st[0] / r, ry = st[1] / r, rz = st[2] / r;
+      let hx = st[4] * rz - st[5] * ry, hy = st[5] * rx - st[3] * rz, hz = st[3] * ry - st[4] * rx; const hl = Math.hypot(hx, hy, hz) || 1; hx /= hl; hy /= hl; hz /= hl;
+      let tx = hy * rz - hz * ry, ty = hz * rx - hx * rz, tz = hx * ry - hy * rx; const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl; // direction of motion, in plane, perp to radius
+      const Ld = (0.12 + 0.62 * c.s) * Math.min(1, Math.pow(A, 0.7)), lag = 0.55;
+      const FNU = s.FNU, FNV = s.FNV; const cl = []; for (let i = 0; i <= FNU; i++) { const u = i / FNU; const al = Ld * u, bk = Ld * lag * Math.pow(u, 1.7); map.pt(st[0] + rx * al - tx * bk, st[1] + ry * al - ty * bk, st[2] + rz * al - tz * bk, _p3); cl.push(_p3[0] - c.scene.x, _p3[1] - c.scene.y, _p3[2] - c.scene.z); }
+      for (let i = 0; i <= FNU; i++) { const i0 = Math.max(0, i - 1), i1 = Math.min(FNU, i + 1); let ax = cl[3 * i1] - cl[3 * i0], ay = cl[3 * i1 + 1] - cl[3 * i0 + 1], az = cl[3 * i1 + 2] - cl[3 * i0 + 2]; const l2 = Math.hypot(ax, ay, az) || 1; ax /= l2; ay /= l2; az /= l2;
+        for (let j = 0; j <= FNV; j++) { const k = i * (FNV + 1) + j; P[3 * k] = cl[3 * i]; P[3 * k + 1] = cl[3 * i + 1]; P[3 * k + 2] = cl[3 * i + 2]; Tn[3 * k] = ax; Tn[3 * k + 1] = ay; Tn[3 * k + 2] = az; } }
+      const LdS = Math.max(0, map.R(r + Ld) - map.R(r)); U2.uW0.value = Math.max(RcAU * trans * 0.5, 0.012 * LdS, 1e-9); U2.uW1.value = Math.max(0.34 * LdS, U2.uW0.value);
+      U2.uInt.value = 1.35 * Math.min(1, Math.pow(A * (0.3 + 0.7 * Math.min(1.2, c.s)) / 0.9, 1.3)); U2.uSeed.value = c.seed * 1.7;
+      if (cam.has) U2.uCam.value.copy(cam.local).sub(c.scene); else U2.uCam.value.set(0, 1e6, 0);
+      s.dg.attributes.position.needsUpdate = true; s.dg.attributes.aTan.needsUpdate = true; }
   }
   /* ===== orbit lines (optional, off by default) ===== */
   const orbit = { comets: null, interstellar: null, highlights: null, focus: null, want: { comets: false, interstellar: false, highlights: false }, focusId: null };
@@ -446,7 +512,7 @@ function buildSmallBodies(THREE, o) {
 
   /* ===== frame update ===== */
   const dotPos = dots.pos, dotSz = dots.sz, dotCol = dots.col;
-  function refresh(force) {
+  function refresh(force) { if (typeof placeBody === 'function' && bodyView.id) placeBody();
     const jm = jdMid(), js = jdSlow(), days = js - meta.epochJD;
     for (const k in beltObjs) { const b = beltObjs[k]; if (b.mat.uniforms.uDays) b.mat.uniforms.uDays.value = days; } for (const k in hlObjs) hlObjs[k].mat.uniforms.uDays.value = days;
     if (fade.asteroids > 0 || fade.kuiper > 0) hls.forEach(h => { keplerState(h, js, h.st); map.pt(h.st[0], h.st[1], h.st[2], t3); h.pos.set(t3[0], t3[1], t3[2]); });
@@ -493,7 +559,50 @@ function buildSmallBodies(THREE, o) {
   /* ===== public API (userData) ===== */
   const isC = (c) => c.q !== undefined; const kindOf = (id) => { const c = byId[id]; if (!c) return null; return isC(c) ? (c.interstellar ? 'interstellar' : 'comet') : (c.grp === 'kuiper' ? 'kuiper' : 'asteroid'); };
   const sceneOf = (c) => isC(c) ? c.scene : c.pos;
-  const ud = root.userData = {
+    /* v1.2.0: 3D body for a selected asteroid / dwarf planet (highlight). Real shape model if one exists and opts.loadModel is given, else a procedural lumpy ellipsoid (est.). */
+  const BODY_MODELS = {}; ['ceres', 'vesta', 'bennu', 'ryugu', 'eros', 'itokawa', 'lutetia', 'gaspra', 'ida', 'mathilde', 'steins'].forEach(k => BODY_MODELS[k] = SHAPE_MODELS[k].file);
+  const BODY_REAL_KM = { arrokoth: 36, pluto: 2377, eris: 2326, haumea: 1740, makemake: 1430, gonggong: 1230, quaoar: 1110, orcus: 910, sedna: 995, didymos: 0.78 };
+  const GAME_BODIES = { pluto: true }; // round worlds drawn by the game itself: no procedural body here
+  const bodyGeoCache = {};
+  function specialGeo(kind) { if (bodyGeoCache[kind]) return bodyGeoCache[kind]; let g;
+    if (kind === 'arrokoth') { // contact binary: two flattened lobes joined at a neck (est.)
+      const lobe = (sx, sy, sz, dx) => { const s = new THREE.SphereGeometry(1, 40, 28); s.scale(sx, sy, sz); s.translate(dx, 0, 0); return s; };
+      const a = lobe(0.50, 0.36, 0.46, -0.46), b = lobe(0.40, 0.30, 0.36, 0.42), neck = lobe(0.16, 0.17, 0.18, -0.02);
+      g = mergeGeos([a, b, neck]);
+    } else if (kind === 'didymos') { // spinning-top primary + small moonlet (est.)
+      const p = new THREE.SphereGeometry(1, 40, 28), pp = p.attributes.position; for (let i = 0; i < pp.count; i++) { const y = pp.getY(i); const k = 1 - 0.22 * y * y; pp.setXYZ(i, pp.getX(i) * k * 1.0, y * 0.78, pp.getZ(i) * k); } p.computeVertexNormals(); p.translate(-0.25, 0, 0);
+      const m = new THREE.SphereGeometry(0.30, 24, 16); m.scale(1, 0.85, 0.9); m.translate(1.25, 0.05, 0); g = mergeGeos([p, m]);
+    } else { g = new THREE.SphereGeometry(1, 48, 32); }
+    bodyGeoCache[kind] = g; disposers.push(() => g.dispose()); return g; }
+  function mergeGeos(list) { const pos = [], nor = [], idx = []; let off = 0; for (const s0 of list) { const s = s0.index ? s0.toNonIndexed() : s0; const p = s.attributes.position, n = s.attributes.normal; for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); } off += p.count; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return g; }
+  function bodyKind(h) { const id = h.id; if (GAME_BODIES[id]) return 'game'; if (id === 'arrokoth') return 'arrokoth'; if (id === 'didymos') return 'didymos'; if (id === 'haumea') return 'haumea'; const D = h.D || BODY_REAL_KM[id] || 0; if (D > 900) return 'spheroid'; return 'lumpy'; }
+  const bodyView = { id: null, holder: new THREE.Group(), mesh: null, modelObj: null, modelFor: null, asked: {}, mat: null, enlarged: 1, cache: {} };
+  bodyView.holder.visible = false; root.add(bodyView.holder);
+  bodyView.mat = new THREE.ShaderMaterial({ vertexShader: VS_MODEL, fragmentShader: FS_NUC, uniforms: { uBump: U(1.0), uSunV: U(new THREE.Vector3(0, 0, 1)), uAlb: U(new THREE.Vector3(0.3, 0.28, 0.26)) } });
+  function bodyRadiusScene(h) { const D = h.D || BODY_REAL_KM[h.id] || (h.H != null ? 1329 / Math.sqrt(Math.max(h.albedo || 0.1, 0.02)) * Math.pow(10, -h.H / 5) : 100); return D / 2 / unitKm; }
+  function placeBody() {
+    const h = bodyView.id ? byId[bodyView.id] : null; if (!h || h.q !== undefined) { bodyView.holder.visible = false; return; }
+    if (!(h.pos.lengthSq() > 0)) { keplerState(h, jdSlow(), h.st); map.pt(h.st[0], h.st[1], h.st[2], t3); h.pos.set(t3[0], t3[1], t3[2]); }
+    bodyView.holder.position.copy(h.pos);
+    const Rn = bodyRadiusScene(h); const dist = cam.has ? cam.local.distanceTo(h.pos) : 1e9;
+    const obj = bodyView.modelObj && bodyView.modelFor === h.id ? bodyView.modelObj : null;
+    if (obj) { if (obj.parent !== bodyView.holder) { bodyView.holder.clear(); bodyView.holder.add(obj); } obj.scale.setScalar(Rn / (obj.userData.__ext || 1)); if (bodyView.mesh) bodyView.mesh.visible = false; }
+    else { const kind = bodyKind(h); if (kind === 'game') { bodyView.holder.visible = false; return; } const geo = kind === 'lumpy' ? nucGeo(777) : specialGeo(kind === 'haumea' ? 'sphere' : kind); if (!bodyView.mesh) { bodyView.mesh = new THREE.Mesh(geo, bodyView.mat); bodyView.mesh.frustumCulled = false; } bodyView.mesh.geometry = geo; if (bodyView.mesh.parent !== bodyView.holder) { bodyView.holder.clear(); bodyView.holder.add(bodyView.mesh); } bodyView.mesh.visible = true; if (kind === 'haumea') bodyView.mesh.scale.set(Rn, Rn * 0.75, Rn * 0.5); else if (kind === 'spheroid') bodyView.mesh.scale.set(Rn, Rn * 0.97, Rn); else if (kind === 'lumpy') bodyView.mesh.scale.set(Rn * 1.0, Rn * 0.86, Rn * 0.74); else bodyView.mesh.scale.setScalar(Rn); bodyView.mat.uniforms.uBump.value = kind === 'spheroid' ? 0.25 : 1.0; }
+    const ppu = cam.has ? cam.k / Math.max(dist, 1e-30) : 1; const px = Rn * ppu; const en = px < 20 ? 20 / Math.max(px, 1e-30) : 1; bodyView.holder.scale.setScalar(en); bodyView.enlarged = en;
+    bodyView.holder.rotation.y = jdSlow() * 0.7;
+    tmpV2.copy(h.pos).negate().normalize(); bodyView.mat.uniforms.uSunV.value.copy(tmpV2);
+    if (obj) { const A = MODEL_ALBEDO[h.id]; const d = albedoDisplay(A ? A.pv : (h.albedo || 0.12)); bodyView.mat.uniforms.uAlb.value.set(d, d * 0.97, d * 0.92); bodyView.mat.uniforms.uBump.value = 0.35; obj.userData.albedo = A ? A.pv : (h.albedo || 0.12); obj.userData.albedoSource = A ? A.src : 'est.'; } else { const alb = h.albedo || 0.12; bodyView.mat.uniforms.uAlb.value.set(alb * 2.2, alb * 2.1, alb * 1.9); }
+    bodyView.holder.visible = dist > Rn * en * 1.05;
+  }
+  function selectBody(id) {
+    if (!id) { bodyView.id = null; bodyView.holder.visible = false; return null; }
+    const h = byId[id]; if (!h) { const sm = shapeModelFor(id); return sm ? { id, kind: 'external', model: sm.file, scaleKm: sm.scaleKm, credits: sm.credits, note: 'not a body in this module; load the GLB yourself' } : null; }
+    if (h.q !== undefined) { comets.forEach(c => c.pinned = false); h.pinned = true; refresh(true); return { id, kind: 'comet', model: h.model || null }; }
+    bodyView.id = id; const file = BODY_MODELS[id]; if (bodyView.cache[id]) { bodyView.modelObj = bodyView.cache[id]; bodyView.modelFor = id; }
+    if (file && o.loadModel && !bodyView.asked[id]) { bodyView.asked[id] = true; Promise.resolve(o.loadModel(file, h)).then(obj => { if (!obj) return; obj.traverse(m => { if (m.isMesh && m.geometry) { if (!m.geometry.attributes.normal) m.geometry.computeVertexNormals(); m.material = bodyView.mat; } }); if (!obj.userData.__rot) { obj.userData.__rot = 1; obj.rotation.x = -Math.PI / 2; obj.updateMatrixWorld(true); } let ext = 1; try { const b = new THREE.Box3().setFromObject(obj); const sz = b.getSize(new THREE.Vector3()); ext = Math.max(sz.x, sz.y, sz.z) / 2 || 1; } catch (e) {} obj.userData.__ext = ext; bodyView.cache[id] = obj; if (bodyView.id === id) { bodyView.modelObj = obj; bodyView.modelFor = id; } placeBody(); }).catch(() => {}); }
+    placeBody(); return { id, kind: 'highlight', model: file || null, procedural: !file, shape: file ? 'real shape model' : bodyKind(h) === 'game' ? 'left to the game (round world)' : bodyKind(h) + ' (est.)' };
+  }
+const ud = root.userData = {
     kind: 'small-bodies', illustrative: true, version: VERSION, quality: q, counts: { main: beltObjs.main ? beltObjs.main.n : 0, hilda: beltObjs.hilda ? beltObjs.hilda.n : 0, trojan: beltObjs.trojan ? beltObjs.trojan.n : 0, tno: beltObjs.tno ? beltObjs.tno.n : 0, comets: comets.filter(c => !c.interstellar).length, interstellar: comets.filter(c => c.interstellar).length, highlights: hls.length, oortIllustrative: QP.oort },
     speedup: { fast: 'real time (shimmer; \u02bbOumuamua tumble shown at 1 turn per 4 s)', mid: { daysPerSecond: 3, factor: 259200 }, slow: { daysPerSecond: 90, factor: 7776000 } },
     sources: ['JPL Small-Body Database (SBDB) orbital elements, NASA/JPL SSD, public domain', 'JPL "Approximate Positions of the Planets" Table 1 (Standish), public domain', 'Haser 1957 (coma column density ~ 1/rho)', 'Finson & Probstein 1968 (syndyne/synchrone dust-tail model)', 'Whipple 1950; Meech & Svoren 2004 (water-ice sublimation drives activity inside ~3 AU)', 'Brandt 1982 / Biermann 1951 (ion tail points anti-sunward along the solar wind)'],
@@ -514,6 +623,7 @@ function buildSmallBodies(THREE, o) {
     /** show only one comet / interstellar object (id), or all again (null). Used for focused tours and the demo video. */
     solo(id) { comets.forEach(c => { c.muted = !!id && c.id !== id; }); refresh(true); },
     focus(id) { comets.forEach(c => c.pinned = false); if (id && byId[id] && isC(byId[id])) byId[id].pinned = true; refresh(true); },
+    select(id) { return selectBody(id); }, selectedBody() { return bodyView.id; },
     setNucleusModel, /** copies the scene position of a body (comet, interstellar, or named asteroid/TNO) into out (THREE.Vector3), or returns null. Use it to place the game's own Ceres/Pluto/67P at the real position. */
     getPosition(id, out) { const c = byId[id]; if (!c) return null; if (isC(c) && !c.alive) return null; return (out || new THREE.Vector3()).copy(sceneOf(c)); },
     getPositionAU(id, out) { const c = byId[id]; if (!c) return null; out = out || [0, 0, 0]; const s = c.st; if (isC(c)) { out[0] = c.st[0]; out[1] = c.st[1]; out[2] = c.st[2]; } else { keplerState(c, jdSlow(), s); out[0] = s[0]; out[1] = s[1]; out[2] = s[2]; } return out; },
@@ -523,7 +633,7 @@ function buildSmallBodies(THREE, o) {
       hls.forEach(h => { if (fade[h.grp] > 0.05) out.push({ id: h.id, name: h.name, kind: h.grp === 'kuiper' ? 'kuiper' : 'asteroid', pos: h.pos, rAU: h.st[6] }); }); return out; },
     info(id) { const c = byId[id]; if (!c) return null; const jm = jdMid(), isCm = isC(c); const e = planetPositionAU(data, 'earth', isCm ? jm : jdSlow()); const sc = isCm ? c.st : keplerState(c, jdSlow(), c.st); const dE = Math.hypot(sc[0] - e[0], sc[1] - e[1], sc[2] - e[2]);
       let perJD = null, per = null; if (isCm && c.e < 1) { const a = c.q / (1 - c.e); per = Math.pow(a, 1.5); const P = per * 365.25; perJD = c.tp + Math.ceil((jm - c.tp) / P - 1e-9) * P; } else if (isCm) perJD = c.tp;
-      return { id: c.id, name: c.name, kind: kindOf(id), designation: c.des || c.full, rSunAU: sc[6], rEarthAU: dE, activity: isCm ? c.A : null, active: isCm ? c.A > 0.05 : null, ionTailAU: isCm ? c.ionAU : null, nucleusKm: c.D || null, nucleusKmSource: c.dsrc || null, periodYears: per, perihelionDistanceAU: c.q != null ? c.q : c.a * (1 - c.e), perihelionDate: perJD ? jdToISO(perJD) : null, eccentricity: c.e, blurb: c.blurb || null, visitedBy: c.visit || null, historical: !!c.historical, endNote: c.endNote || null, orbitEpoch: c.epoch ? jdToISO(c.epoch) : null,
+      return { id: c.id, name: c.name, kind: kindOf(id), designation: c.des || c.full, rSunAU: sc[6], rEarthAU: dE, activity: isCm ? c.A : null, active: isCm ? c.A > 0.05 : null, ionTailAU: isCm ? c.ionAU : null, nucleusKm: c.D || null, nucleusKmSource: c.dsrc || null, nucleusModel: !isCm ? null : c.model ? 'shape model ' + c.model : c.bare ? null : 'procedural lumpy ellipsoid (est.)', periodYears: per, perihelionDistanceAU: c.q != null ? c.q : c.a * (1 - c.e), perihelionDate: perJD ? jdToISO(perJD) : null, eccentricity: c.e, blurb: c.blurb || null, visitedBy: c.visit || null, historical: !!c.historical, endNote: c.endNote || null, orbitEpoch: c.epoch ? jdToISO(c.epoch) : null,
         yearsFromEpoch: c.epoch ? (isCm ? jm : jdSlow()) / 365.25 - c.epoch / 365.25 : null, enlarged: isCm ? c.boost : null, note: 'Position = unperturbed Kepler orbit from the SBDB epoch; size class and tail lengths are estimates (est.).' }; },
     earthAU(jd, out) { return planetPositionAU(data, 'earth', jd != null ? jd : jdMid(), out); }, planetAU(name, jd, out) { return planetPositionAU(data, name, jd != null ? jd : jdMid(), out); },
     /** Angle (deg) between Earth and a comet's orbital plane as seen from the comet: near 0 = Earth is crossing the plane, when the sunward 'anti-tail' of large grains shows. */
@@ -537,5 +647,5 @@ function buildSmallBodies(THREE, o) {
 }
 function disposeSmallBodies(group) { if (group && group.userData && group.userData.dispose) group.userData.dispose(); }
 
-global.BethSmall = { VERSION, autoQuality, jdToISO, keplerState, planetPositionAU, decodeData, setGlobalSpeed, setGlobalPaused, setGlobalMode, getGlobalMode, setJD, getJD, tick, buildSmallBodies, disposeSmallBodies };
+global.BethSmall = { VERSION, autoQuality, jdToISO, keplerState, planetPositionAU, decodeData, SHAPE_MODELS, shapeModelFor, MODEL_ALBEDO, albedoDisplay, setGlobalSpeed, setGlobalPaused, setGlobalMode, getGlobalMode, setJD, getJD, tick, buildSmallBodies, disposeSmallBodies };
 })(typeof window !== "undefined" ? window : globalThis);
