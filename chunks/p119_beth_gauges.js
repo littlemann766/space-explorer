@@ -555,7 +555,8 @@ function pickCarMaxMph(vehicleMaxMph) {
   if (m <= 100) return 120;
   if (m <= 145) return 160;
   if (m <= 190) return 200;
-  if (m <= 235) return 240;
+  if (m <= 200) return 240;
+  if (m <= 245) return 260;
   return 280;
 }
 
@@ -1574,6 +1575,8 @@ class HudGaugeCluster {
       }
 
       // Speedometer needle
+      if (!Number.isFinite(this._spd) || this._spd < 0) this._spd = 0;
+      if (this._spd > maxCarMph * 1.02) this._spd = maxCarMph * 1.02;
       const aSpd = Math.PI * 0.80 + clamp(this._spd / maxCarMph, 0, 1.02) * (Math.PI * 1.40);
       drawTactileNeedle(g, c1.x, c1.y, r1, aSpd, {
         bodyColor: isPlum ? '#d946ef' : '#ff453a',
