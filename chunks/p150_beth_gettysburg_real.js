@@ -1,4 +1,4 @@
-/* BethGettysburgRealLookPack v1.2.1 - Street-View real-look 3D block for 1629 N Gettysburg Ave, Dayton, OH 45417
+/* BethGettysburgRealLookPack v1.2.2 - Street-View real-look 3D block for 1629 N Gettysburg Ave, Dayton, OH 45417
    Three.js r160 passed in as first argument | -Z forward, +Y up, meters, ground contact y = 0 | 100% procedural canvas textures */
 (function(global){
 "use strict";
@@ -662,7 +662,7 @@ function createBlueBackBuilding(THREE, opts) {
   const o = opts || {};
   const ctx = createContext(THREE, o);
   const L = ctx.lib;
-  const W = Number(o.width) > 0 ? Number(o.width) : 24;   // long axis (X)
+  const W = Number(o.width) > 0 ? Number(o.width) : 23;   // long axis (X)
   const D = Number(o.depth) > 0 ? Number(o.depth) : 9;    // short axis (Z)
   const H = Number(o.wallHeight) > 0 ? Number(o.wallHeight) : 3.1;
   const g = new THREE.Group();
@@ -677,7 +677,7 @@ function createBlueBackBuilding(THREE, opts) {
   addBox(ctx, g, W + 0.08, found + 0.05, Dm + 0.08, L.foundation, 0, (found + 0.05) / 2, zc, 2);
   addBox(ctx, g, W, H - found, Dm, L.siding.blue, 0, found + (H - found) / 2, zc, 2.2);
 
-  const rise = Math.max(0.9, D * 0.17);
+  const rise = Number(o.roofRise) > 0 ? Number(o.roofRise) : 1.3; // v1.2.2: ridge ~4.4 m over 3.1 m eave
   const roofGrp = new THREE.Group();
   addGableRoof(ctx, roofGrp, W, Dm, H, rise, 0.38, L.roof.shingleDark, L.siding.blue, L.trimWhite);
   roofGrp.position.z = zc;
@@ -979,8 +979,8 @@ function createRedBrickHouse(THREE, opts) {
   const o = opts || {};
   const ctx = createContext(THREE, o);
   const L = ctx.lib;
-  const W = Number(o.width) > 0 ? Number(o.width) : 9.5;   // X
-  const D = Number(o.depth) > 0 ? Number(o.depth) : 12.5;  // Z (main body incl. porch depth)
+  const W = Number(o.width) > 0 ? Number(o.width) : 11.5;  // X (depth back from the street)
+  const D = Number(o.depth) > 0 ? Number(o.depth) : 9.5;   // Z (frontage width)
   let g = new THREE.Group();
   const porchD = Math.min(2.6, D * 0.22);
   const bodyD = D - porchD;
@@ -995,7 +995,7 @@ function createRedBrickHouse(THREE, opts) {
 
   // gable roof: ridge along Z (front-facing gable toward -Z) -> build rotated
   const roofGrp = new THREE.Group();
-  const rise = Math.min(W, bodyD) * 0.52;
+  const rise = Number(o.roofRise) > 0 ? Number(o.roofRise) : 2.5; // v1.2.2: ridge ~6.4 m over 3.9 m eave (was 0.52 x span -> ~9 m)
   addGableRoof(ctx, roofGrp, bodyD, W, wallTop, rise, 0.4, L.roof.shingleBrown, L.siding.white, L.trimWhite);
   roofGrp.rotation.y = Math.PI / 2;
   roofGrp.position.z = bodyZ;
@@ -1141,7 +1141,7 @@ function buildCanopy(ctx, o) {
   const L = ctx.lib;
   const W = Number(o.width) > 0 ? Number(o.width) : 15;
   const D = Number(o.depth) > 0 ? Number(o.depth) : 9;
-  const clear = Number(o.clearance) > 0 ? Number(o.clearance) : 4.8;
+  const clear = Number(o.clearance) > 0 ? Number(o.clearance) : 4.6;
   const generic = o.genericSignage === true;
   const g = new THREE.Group();
   const deck = 0.95;
@@ -1213,7 +1213,7 @@ function buildMiniMart(ctx, o) {
   const L = ctx.lib;
   const W = Number(o.width) > 0 ? Number(o.width) : 12;
   const D = Number(o.depth) > 0 ? Number(o.depth) : 8;
-  const H = 3.8;
+  const H = 3.6;
   const g = new THREE.Group();
   addBox(ctx, g, W, H, D, L.cmu.white, 0, H / 2, 0, 3.25);
   addPlainBox(ctx, g, W + 0.1, 0.1, D + 0.1, L.trimWhite, 0, H + 0.05, 0);
@@ -1243,14 +1243,14 @@ function createGasStation(THREE, opts) {
   const o = opts || {};
   const ctx = createContext(THREE, o);
   const g = new THREE.Group();
-  const cw = Number(o.canopyWidth) > 0 ? Number(o.canopyWidth) : 13;
+  const cw = Number(o.canopyWidth) > 0 ? Number(o.canopyWidth) : 14;
   const cd = Number(o.canopyDepth) > 0 ? Number(o.canopyDepth) : 8.5;
   const canopy = buildCanopy(ctx, { width: cw, depth: cd, genericSignage: o.genericSignage });
   canopy.position.set(1.0, 0, -2.2);
   g.add(canopy);
   // v1.2.0: white / blue-trim mini-mart set cleanly beside + behind the canopy (west side), not under the canopy roof
-  const mw = Number(o.martWidth) > 0 ? Number(o.martWidth) : 9;
-  const mart = buildMiniMart(ctx, { width: Math.min(mw, 9), depth: 7 });
+  const mw = Number(o.martWidth) > 0 ? Number(o.martWidth) : 10;
+  const mart = buildMiniMart(ctx, { width: Math.min(mw, 10), depth: 7 });
   mart.position.set(-cw / 2 - 3.2, 0, 3.6);
   mart.rotation.y = 0;
   g.add(mart);
@@ -1269,10 +1269,10 @@ function createAutoShop(THREE, opts) {
   const o = opts || {};
   const ctx = createContext(THREE, o);
   const L = ctx.lib;
-  const W = Number(o.width) > 0 ? Number(o.width) : 68.5;  // long axis X, runs deep back from the street (+X east end)
-  const D = Number(o.depth) > 0 ? Number(o.depth) : 14.8;
+  const W = Number(o.width) > 0 ? Number(o.width) : 31;    // long axis X, runs deep back from the street (+X east end)
+  const D = Number(o.depth) > 0 ? Number(o.depth) : 14;
   const g = new THREE.Group();
-  const H = 6.2;               // eave wall height (two rows of factory windows)
+  const H = 5.9;               // eave wall height (two rows of factory windows)
   const rise = 1.1;            // low-pitch sloped gable roof
   // weathered off-white painted cinderblock
   const weathered = L.cmu.white.clone();
@@ -1368,10 +1368,10 @@ function createBarberCommBuilding(THREE, opts) {
   const o = opts || {};
   const ctx = createContext(THREE, o);
   const L = ctx.lib;
-  const W = Number(o.width) > 0 ? Number(o.width) : 17.5;  // X: depth of the gable-front building
-  const D = Number(o.depth) > 0 ? Number(o.depth) : 10.6;  // Z: width of the front gable
+  const W = Number(o.width) > 0 ? Number(o.width) : 15;    // X: depth of the gable-front building
+  const D = Number(o.depth) > 0 ? Number(o.depth) : 11;    // Z: width of the front gable
   const g = new THREE.Group();
-  const wallTop = 3.2;
+  const wallTop = 3.5; // v1.2.2 eave ~3.5 m
   const bayProj = 0.55;
   // red-brick side walls
   addBox(ctx, g, W + 0.06, 0.3, D + 0.06, L.foundation, 0, 0.15, 0, 2);
@@ -1385,7 +1385,7 @@ function createBarberCommBuilding(THREE, opts) {
     addPlainBox(ctx, g, 0.025, wallTop - 0.35, 0.04, L.trimWhite, W / 2 + 0.05, 0.3 + (wallTop - 0.35) / 2, z);
   }
   // pitched brown shingle gable roof, ridge along X (front gable faces +X)
-  const rise = D * 0.42;
+  const rise = 2.0; // v1.2.2: ridge ~5.5 m (was 0.42 x D)
   const rg = new THREE.Group();
   addGableRoof(ctx, rg, W, D, wallTop, rise, 0.35, L.roof.shingleBrown, white, L.trimWhite);
   rg.rotation.y = Math.PI / 2;
@@ -1463,12 +1463,12 @@ const AREA_CENTER = Object.freeze({ lat: 39.7693599, lon: -84.2545051 });
 /* Built-in 24-footprint block layout (derived from the neighborhood pack's footprint catalog).
    x/z are local meters relative to AREA_CENTER; w = size along X, d = size along Z. */
 const DEFAULT_BLOCK_LAYOUT = [
-  { id: 'hero_1629_gettysburg', role: 'blue_back_building', kind: 'hero1629', x: 1.2, z: 0.7, w: 30, d: 16.2, h: 6.4, rotDeg: -1.2, wallMat: 'sidingBlue', roofMat: 'shingleCharcoal' },
-  { id: 'bldg_1627_hl_market', role: 'market_store', kind: 'commercialMarket', x: 47.8, z: -4, w: 37.8, d: 18.4, h: 4.8, rotDeg: -1.8, wallMat: 'cmuCream', roofMat: 'tpoWhite' },
+  { id: 'hero_1629_gettysburg', role: 'blue_back_building', kind: 'hero1629', x: 1.2, z: 0.7, w: 23, d: 9, h: 6.4, rotDeg: -1.2, wallMat: 'sidingBlue', roofMat: 'shingleCharcoal' },
+  { id: 'bldg_1627_hl_market', role: 'market_store', kind: 'commercialMarket', x: 47.8, z: -4, w: 24, d: 16.5, h: 4.4, rotDeg: -1.8, wallMat: 'cmuCream', roofMat: 'tpoWhite' },
   { id: 'bldg_1601_laundromat', role: 'block', kind: 'commercialHip', x: 45.5, z: 69.3, w: 15.2, d: 29.5, h: 4.4, rotDeg: -1, wallMat: 'stuccoTan', roofMat: 'shingleBrown', roofType: 'hip' },
-  { id: 'bldg_1637_house', role: 'red_brick_house', kind: 'house', style: 'craftsman2story', x: 52.5, z: -27.2, w: 11.4, d: 12.6, h: 6.2, rotDeg: -1.2, wallMat: 'brickRed', roofMat: 'shingleBrown' },
-  { id: 'bldg_1641_auto_shop', role: 'block', kind: 'commercialAutoShop', x: 4, z: -44.1, w: 68.5, d: 14.8, h: 5, rotDeg: -1, wallMat: 'cmuGray', roofMat: 'metalSilver', roofType: 'flat' },
-  { id: 'bldg_1649_brick_comm', role: 'block', kind: 'commercialBrick2Story', x: 56.5, z: -69.6, w: 17.5, d: 10.6, h: 6.4, rotDeg: -1, wallMat: 'brickTan', roofMat: 'shingleCharcoal' },
+  { id: 'bldg_1637_house', role: 'red_brick_house', kind: 'house', style: 'craftsman2story', x: 52.5, z: -27.2, w: 11.5, d: 9.5, h: 6.2, rotDeg: -1.2, wallMat: 'brickRed', roofMat: 'shingleBrown' },
+  { id: 'bldg_1641_auto_shop', role: 'block', kind: 'commercialAutoShop', x: 4, z: -44.1, w: 31, d: 14, h: 5, rotDeg: -1, wallMat: 'cmuGray', roofMat: 'metalSilver', roofType: 'flat' },
+  { id: 'bldg_1649_brick_comm', role: 'block', kind: 'commercialBrick2Story', x: 56.5, z: -69.6, w: 15, d: 11, h: 6.4, rotDeg: -1, wallMat: 'brickTan', roofMat: 'shingleCharcoal' },
   { id: 'bldg_1649_rear_garage', role: 'block', kind: 'detachedGarage', x: 26.5, z: -70.7, w: 11, d: 8.2, h: 3.4, rotDeg: -1, wallMat: 'cmuGray', roofMat: 'shingleCharcoal' },
   { id: 'bldg_1655_clark_gas', role: 'gas_station', kind: 'gasStation', x: 64.9, z: -98.1, w: 16, d: 14, h: 4.5, rotDeg: -1, wallMat: 'cmuWhite', roofMat: 'metalBrown' },
   { id: 'bldg_1555_corner_kiosk', role: 'block', kind: 'commercialKiosk', x: 68.8, z: 118.2, w: 8.1, d: 8, h: 3.8, rotDeg: -1.6, wallMat: 'brickRed', roofMat: 'shingleBrown' },
@@ -1509,12 +1509,12 @@ const DEFAULT_TREES = [[-15.4, -16.2, 1.15], [15.4, -17.3, 0.95], [-20.5, 15, 1.
    matched 1:1 by id + lat/lon to chunks/p143_lucky_gettysburg.js.
    v: sv = Street View screenshot, photo = county/public photo verified, nsv = needs Street View (neutral defaults where colors unknown). */
 const GETTYSBURG_BLOCK_SPECS = [
-  { id:"hero_1629_gettysburg", x:1.2, z:0.7, w:30, d:16.2, rotDeg:-1.2, kind:"hero1629", h:4.2, stories:1.0, mat:"cinderblock", wall:"#A9C3D6", roofType:"gable", roofMat:"shingle", roof:"#6E6E6C", v:"sv" },
-  { id:"bldg_1627_hl_market", x:47.8, z:-4.0, w:37.8, d:18.4, rotDeg:-1.8, kind:"commercialMarket", h:4.8, stories:1.0, mat:"cinderblock", wall:"#D8CBB0", roofType:"flat", roofMat:"membrane", roof:"#E4E2DA", v:"sv" },
+  { id:"hero_1629_gettysburg", x:1.2, z:0.7, w:23, d:9, rotDeg:-1.2, kind:"hero1629", h:4.2, stories:1.0, mat:"cinderblock", wall:"#A9C3D6", roofType:"gable", roofMat:"shingle", roof:"#6E6E6C", v:"sv" },
+  { id:"bldg_1627_hl_market", x:47.8, z:-4.0, w:24, d:16.5, rotDeg:-1.8, kind:"commercialMarket", h:4.4, stories:1.0, mat:"cinderblock", wall:"#D8CBB0", roofType:"flat", roofMat:"membrane", roof:"#E4E2DA", v:"sv" },
   { id:"bldg_1601_laundromat", x:45.5, z:69.3, w:15.2, d:29.5, rotDeg:-1, kind:"commercialHip", h:4.6, stories:1.0, mat:"brick", wall:"#8E4B3A", roofType:"hip", roofMat:"shingle", roof:"#6B4A3A", v:"photo" },
-  { id:"bldg_1637_house", x:52.5, z:-27.2, w:11.4, d:12.6, rotDeg:-1.2, kind:"house", h:6, stories:1.5, mat:"brick", wall:"#9C4A36", roofType:"gable", roofMat:"shingle", roof:"#7A6A60", v:"sv", porch:1, porchEnclosed:1 },
-  { id:"bldg_1641_auto_shop", x:4.0, z:-44.1, w:68.5, d:14.8, rotDeg:-1, kind:"commercialAutoShop", h:6.5, stories:1.0, mat:"cinderblock", wall:"#A7B8C4", roofType:"gable", roofMat:"shingle", roof:"#7C7C78", v:"photo" },
-  { id:"bldg_1649_brick_comm", x:56.5, z:-69.6, w:17.5, d:10.6, rotDeg:-1, kind:"commercialBrick2Story", h:4.8, stories:1.0, mat:"siding", wall:"#B9BFC2", roofType:"gable", roofMat:"shingle", roof:"#7A5A4A", v:"photo" },
+  { id:"bldg_1637_house", x:52.5, z:-27.2, w:11.5, d:9.5, rotDeg:-1.2, kind:"house", h:6, stories:1.5, mat:"brick", wall:"#9C4A36", roofType:"gable", roofMat:"shingle", roof:"#7A6A60", v:"sv", porch:1, porchEnclosed:1 },
+  { id:"bldg_1641_auto_shop", x:4.0, z:-44.1, w:31, d:14, rotDeg:-1, kind:"commercialAutoShop", h:6.5, stories:1.0, mat:"cinderblock", wall:"#A7B8C4", roofType:"gable", roofMat:"shingle", roof:"#7C7C78", v:"photo" },
+  { id:"bldg_1649_brick_comm", x:56.5, z:-69.6, w:15, d:11, rotDeg:-1, kind:"commercialBrick2Story", h:4.8, stories:1.0, mat:"siding", wall:"#B9BFC2", roofType:"gable", roofMat:"shingle", roof:"#7A5A4A", v:"photo" },
   { id:"bldg_1649_rear_garage", x:26.5, z:-70.7, w:11, d:8.2, rotDeg:-1, kind:"detachedGarage", h:3.4, stories:1.0, mat:"neutral", wall:"#BDBAB2", roofType:"gable", roofMat:"shingle", roof:"#4A4A48", v:"nsv" },
   { id:"bldg_1655_clark_gas", x:64.9, z:-98.1, w:16, d:14, rotDeg:-1, kind:"gasStation", h:4, stories:1.0, mat:"siding", wall:"#C9D3D6", roofType:"flat", roofMat:"shingle", roof:"#4A4A48", v:"sv" },
   { id:"bldg_1555_corner_kiosk", x:68.8, z:118.2, w:8.1, d:8, rotDeg:-1.6, kind:"commercialKiosk", h:4.5, stories:1.5, mat:"siding", wall:"#C8C4BA", roofType:"gable", roofMat:"shingle", roof:"#5A4640", v:"photo" },
@@ -1538,6 +1538,44 @@ const GETTYSBURG_BLOCK_SPECS = [
 const BAKED_BY_ID = {};
 for (const b of GETTYSBURG_BLOCK_SPECS) BAKED_BY_ID[b.id] = b;
 
+/* v1.2.2: realistic 1:1 real-world meter clamps. Lucky's footprint groups include attached
+   driveways / porches / skirts, so their world bounding boxes are far larger than the buildings
+   (e.g. bldg_1637_house measures ~26 x 17 m). Known ids never exceed these maxima unless
+   opts.unclamped === true. maxW/maxD are along local X / Z of the spec. */
+const REAL_SCALE_CLAMPS = Object.freeze({
+  hero_1629_gettysburg: { maxW: 24, maxD: 9.5 },
+  bldg_1627_hl_market: { maxW: 26, maxD: 18, maxH: 4.5 },
+  bldg_1637_house: { maxW: 11.5, maxD: 9.5 },
+  bldg_1641_auto_shop: { maxW: 34, maxD: 15 },
+  bldg_1649_brick_comm: { maxW: 16, maxD: 12 },
+  bldg_1655_clark_gas: { maxW: 16, maxD: 14 },
+  bldg_1545_gettysburg_house: { maxW: 14, maxD: 13 },
+  house_woodside_n1: { maxW: 14, maxD: 13 },
+  house_woodside_n2: { maxW: 14, maxD: 13 },
+  house_woodside_n3: { maxW: 14, maxD: 13 },
+  house_woodside_n4: { maxW: 14, maxD: 13 },
+  house_woodside_s1: { maxW: 14, maxD: 13 },
+  house_woodside_s2: { maxW: 14, maxD: 13 },
+  house_roseland_n1: { maxW: 14, maxD: 13 },
+  house_roseland_n2: { maxW: 14, maxD: 13 },
+  house_midblock_w1: { maxW: 14, maxD: 13 }
+});
+
+function clampSpecToRealScale(spec) {
+  if (!spec || typeof spec !== 'object' || !spec.id) return spec;
+  const c = REAL_SCALE_CLAMPS[spec.id];
+  if (!c) return spec;
+  const out = Object.assign({}, spec);
+  const cap = function (keys, max) {
+    if (!(max > 0)) return;
+    for (const k of keys) if (num(out[k]) > max) out[k] = max;
+  };
+  cap(['w', 'width', 'widthM'], c.maxW);
+  cap(['d', 'depth', 'depthM', 'length'], c.maxD);
+  cap(['h', 'height', 'heightM'], c.maxH);
+  return out;
+}
+
 /* Fill missing fields of a spec from the baked table (external spec values win). */
 function withBakedSpec(spec) {
   if (!spec || typeof spec !== 'object' || !spec.id || !BAKED_BY_ID[spec.id]) return spec;
@@ -1552,9 +1590,9 @@ function withBakedSpec(spec) {
 }
 
 const DEFAULT_HERO_SPECS = Object.freeze({
-  blue_back_building: { id: 'hero_1629_gettysburg', role: 'blue_back_building', width: 30, depth: 16.2 },
-  market_store: { id: 'bldg_1627_hl_market', role: 'market_store', width: 37.8, depth: 18.4, height: 4.8 },
-  red_brick_house: { id: 'bldg_1637_house', role: 'red_brick_house', width: 11.4, depth: 12.6 },
+  blue_back_building: { id: 'hero_1629_gettysburg', role: 'blue_back_building', width: 23, depth: 9 },
+  market_store: { id: 'bldg_1627_hl_market', role: 'market_store', width: 24, depth: 16.5, height: 4.4 },
+  red_brick_house: { id: 'bldg_1637_house', role: 'red_brick_house', width: 11.5, depth: 9.5 },
   gas_station: { id: 'bldg_1655_clark_gas', role: 'gas_station', width: 16, depth: 14 },
   market_pylon_sign: { role: 'market_pylon_sign', height: 8.6 }
 });
@@ -1857,6 +1895,7 @@ function createBlockBuilding(THREE, spec, opts) {
   const o = opts || {};
   if (typeof spec === 'string') spec = { id: spec };
   spec = withBakedSpec(spec);
+  if (o.unclamped !== true) spec = clampSpecToRealScale(spec);
   const role = o.forceHero || resolveHeroRole(spec);
   let g = role && o.heroes !== false ? buildHeroByRole(THREE, role, spec, o) : null;
   if (!g) g = buildSpecBuilding(THREE, spec, o);
@@ -2283,7 +2322,11 @@ function applyRealLookToFootprint(THREE, footprint, spec, opts) {
   const o = opts || {};
   const s = Object.assign({}, spec || {});
   // pull dimensions from an existing footprint mesh if not specified
-  if (footprint && footprint.isObject3D && s.width == null && s.w == null) {
+  const fpId = (footprint && footprint.userData && footprint.userData.id) || (typeof footprint === 'string' ? footprint : null) || s.id;
+  const knownBaked = !!(fpId && BAKED_BY_ID[fpId]);
+  // v1.2.2: for known block ids the baked real-world dimensions win; the Lucky mesh bounding box
+  // includes driveways, porches and skirts and would stretch the building (unless opts.useFootprintBounds).
+  if (footprint && footprint.isObject3D && s.width == null && s.w == null && (!knownBaked || o.useFootprintBounds === true)) {
     footprint.updateMatrixWorld(true);
     const bb = new THREE.Box3().setFromObject(footprint);
     if (isFinite(bb.min.x)) {
@@ -2310,11 +2353,11 @@ function applyRealLookToFootprint(THREE, footprint, spec, opts) {
 }
 
 /* === index.js === */
-/* BethGettysburgRealLookPack v1.2.1 — public API */
+/* BethGettysburgRealLookPack v1.2.2 — public API */
 
 
 
-const VERSION = '1.2.1';
+const VERSION = '1.2.2';
 
 function countTriangles(group) {
   let tris = 0;
