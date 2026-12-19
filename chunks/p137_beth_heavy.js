@@ -1449,7 +1449,7 @@ function updateForkliftPose(THREE, root, st) {
 
   // Rear-wheel steering (opposite yaw sign for authentic forklift maneuverability)
   for (var i = 0; i < j.rearSteerPivots.length; i++) {
-    j.rearSteerPivots[i].rotation.y = -steer * 0.62;
+    j.rearSteerPivots[i].rotation.y = steer * 0.62; /* Wave 14R: rear-steer: A (steer<0) turns rear wheels RIGHT so nose swings LEFT */
   }
 }
 
@@ -1815,7 +1815,7 @@ function updateWheelLoaderPose(THREE, root, st) {
   var steer = clamp(st.steer || 0, -1, 1);
 
   // Center-pivot hydraulic articulation steering (±30°)
-  j.frontChassisPivot.rotation.y = steer * 0.52;
+  j.frontChassisPivot.rotation.y = -steer * 0.52; /* Wave 14R: +rotY swings the -Z front toward -X (LEFT); D = steer>0 must bend RIGHT */
 
   // Lift arms: lift=0 -> bucket hovers just above ground, lift=1 -> raised high for truck loading
   var armAng = -0.26 + lift * 0.98;
@@ -2147,7 +2147,7 @@ function updateMobileCranePose(THREE, root, st) {
   // Front 2 axles steering
   for (var f = 0; f < j.frontSteerPivots.length; f++) {
     var factor = f < 2 ? 1.0 : 0.58; // frontmost axle steers tighter than 2nd axle
-    j.frontSteerPivots[f].rotation.y = steer * 0.48 * factor;
+    j.frontSteerPivots[f].rotation.y = -steer * 0.48 * factor; /* Wave 14R: match car convention (-steer): D turns front wheels RIGHT */
   }
 }
 

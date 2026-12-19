@@ -1,4 +1,4 @@
-/* RachelWorldRoadSolver v1.0.0 — Worldwide Road & Terrain Surface Perfection Solver
+/* RachelWorldRoadSolver v1.1.0 — Worldwide Road & Terrain Surface Perfection Solver
  * Pure JS, zero-dependency, 60 fps IIFE for Space Explorer.
  * Exposes window.RachelWorldRoadSolver and globalThis.RachelWorldRoadSolver.
  * Built by build_pack.mjs — do not edit directly; edit src/*.js instead.
@@ -6,8 +6,8 @@
 (function (root) {
   'use strict';
 
-/* src/constants.js — Shared coordinate & road constants for RachelWorldRoadSolver v1.0.0 */
-var VERSION = '1.0.0';
+/* src/constants.js — Shared coordinate & road constants for RachelWorldRoadSolver v1.1.0 */
+var VERSION = '1.1.0';
 var DEG = Math.PI / 180;
 var RAD = 180 / Math.PI;
 var M_LAT = 111132.0;
@@ -1543,6 +1543,562 @@ function matchActiveRoad(lat, lon, headingRad, elevY, prevRoad, roads, opts) {
   return best;
 }
 
+/* src/bridge_ramp.js — RachelWorldRoadSolver v1.1.0: Bridge Deck & Interchange Ramp Vertical Profiles
+   solveBridgeAndRampY(road, ptIdx, allRoads, rawElevFn, opts) / solveRoadProfileY(road, allRoads, rawElevFn, opts)
+   - Bridges: smoothstep approach ramps down to ground at free/ground-connected abutments, flat deck mid-span,
+     multi-level layer heights, deck continuity across bridge->bridge joints, clearance over lower crossing roads.
+   - Ramps (*_link / ramp / isRamp): endpoint deck detection against allRoads (shared-node aware), cosine-eased
+     Hermite-like profile from start level to end level, terrain floor so ramps never dip underground.
+   Coordinates: Space Explorer roads use pts [[lat, lon], ...]; ptsXZ / opts.useXZ for local meters (+x east, -z north). */
+
+var BRIDGE_DEFAULTS = {
+  layer1HeightM: 6.0,          /* layer 1 deck height above ground (5.5-6.5 m range) */
+  layerStepM: 6.0,             /* each extra layer adds ~6 m (layer 2 = 12.0 m) */
+  deckThicknessM: 0.0,         /* extra structure depth below deck surface (0 = clearance measured road-surface to road-surface) */
+  minUnderClearanceM: 5.0,     /* min underside clearance above a lower crossing road */
+  approachGrade: 0.05,         /* design grade of bridge approach ramps (5%) */
+  maxApproachGrade: 0.08,      /* never steeper than 8% */
+  maxApproachLenM: 480,
+  nodeSnapM: 3.0,              /* shared-node / endpoint proximity tolerance */
+  rampSnapExtraM: 4.0,         /* ramps may be drawn to the edge of the joined carriageway: allow halfWidth + this */
+  rampMaxGrade: 0.10,
+  groundLiftM: 0.02            /* ramp floor above raw terrain */
+};
+
+var _brCache = (typeof WeakMap !== 'undefined') ? new WeakMap() : null;
+var _brFallbackCache = null;
+
+function brNum(v, d) { return (v != null && isFinite(v)) ? +v : d; }
+
+function brIsRamp(rd) {
+  if (!rd) return false;
+  if (rd.isRamp || rd.ramp) return true;
+  var c = String(rd.highway || rd.cls || '').toLowerCase();
+  return c === 'motorway_link' || c === 'trunk_link' || c === 'primary_link' || c === 'secondary_link' || c === 'tertiary_link';
+}
+
+function brIsBridge(rd) {
+  if (!rd) return false;
+  var b = rd.bridge;
+  if (b === true || b === 1 || b === 'yes' || b === 'viaduct' || b === 'trestle') return true;
+  if (rd.brunnel === 'bridge') return true;
+  var L = rd.layer != null ? Number(rd.layer) : 0;
+  return isFinite(L) && L >= 1;
+}
+
+function brIsTunnel(rd) {
+  if (!rd) return false;
+  var L = rd.layer != null ? Number(rd.layer) : 0;
+  return !!(rd.tunnel || rd.brunnel === 'tunnel' || (isFinite(L) && L < 0));
+}
+
+function brLayer(rd) {
+  var L = rd && rd.layer != null ? Number(rd.layer) : NaN;
+  if (isFinite(L) && L !== 0) return L;
+  if (brIsBridge(rd)) return 1;
+  if (brIsTunnel(rd)) return -1;
+  return 0;
+}
+
+function brLayerHeight(layer, o) {
+  var L = Math.max(1, Math.abs(layer || 1));
+  var h1 = brNum(o.layer1HeightM, BRIDGE_DEFAULTS.layer1HeightM);
+  var st = brNum(o.layerStepM, BRIDGE_DEFAULTS.layerStepM);
+  if (o.layerHeightsM && o.layerHeightsM[L] != null) return o.layerHeightsM[L];
+  return h1 + (L - 1) * st;
+}
+
+function brSmooth(u) { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }
+
+/* ---------- analysis (cached per allRoads array) ---------- */
+function brGetAnalysis(allRoads, rawElevFn, o) {
+  var useXZ = !!o.useXZ;
+  var cacheHost = (allRoads && typeof allRoads === 'object') ? allRoads : null;
+  var entry = null;
+  if (cacheHost) {
+    entry = _brCache ? _brCache.get(cacheHost) : _brFallbackCache;
+    if (entry && entry.roads === cacheHost && entry.rawElevFn === rawElevFn && entry.useXZ === useXZ &&
+        entry.count === cacheHost.length && entry.sig === brSignature(cacheHost) && entry.optKey === brOptKey(o)) {
+      return entry;
+    }
+  }
+  entry = brBuildAnalysis(allRoads || [], rawElevFn, useXZ, o);
+  entry.roads = cacheHost;
+  if (cacheHost) {
+    if (_brCache) _brCache.set(cacheHost, entry);
+    else _brFallbackCache = entry;
+  }
+  return entry;
+}
+
+function brSignature(roads) {
+  var n = roads.length, s = n;
+  for (var i = 0; i < n; i += Math.max(1, Math.floor(n / 16))) {
+    var r = roads[i];
+    if (r && r.pts && r.pts.length) s = (s * 31 + r.pts.length + Math.round((+r.pts[0][0]) * 1e5)) | 0;
+  }
+  return s;
+}
+
+function brOptKey(o) {
+  return [o.layer1HeightM, o.layerStepM, o.approachGrade, o.nodeSnapM, o.minUnderClearanceM, o.deckThicknessM,
+    o.originLat, o.originLon, o.openEndsElevated ? 1 : 0].join('|');
+}
+
+function brBuildAnalysis(roads, rawElevFn, useXZ, o) {
+  var n = roads.length;
+  var A = {
+    rawElevFn: rawElevFn, useXZ: useXZ, count: n, sig: brSignature(roads), optKey: brOptKey(o),
+    refLat: 0, mLon: M_LON_EQ, R: new Array(n), indexOf: null, profiles: new Array(n), state: new Uint8Array(n),
+    cells: null, cell: 30, o: o
+  };
+  A.indexOf = (typeof Map !== 'undefined') ? new Map() : null;
+  /* reference latitude for metric conversion */
+  for (var i = 0; i < n; i++) {
+    var r0 = roads[i];
+    var p0 = r0 && (useXZ ? (r0.ptsXZ || r0.pts) : r0.pts);
+    if (p0 && p0.length) { A.refLat = useXZ ? brNum(o.originLat, 0) : +p0[0][0]; break; }
+  }
+  A.mLon = mLonAt(A.refLat);
+  for (var k = 0; k < n; k++) {
+    var rd = roads[k];
+    var pts = rd && (useXZ ? (rd.ptsXZ || rd.pts) : rd.pts);
+    if (!rd || !pts || pts.length < 2) { A.R[k] = null; continue; }
+    var m = pts.length;
+    var X = new Float64Array(m), Z = new Float64Array(m), G = new Float64Array(m), S = new Float64Array(m);
+    for (var j = 0; j < m; j++) {
+      var p = pts[j];
+      var lat, lon;
+      if (useXZ) { X[j] = +p[0]; Z[j] = +p[1]; lat = A.refLat + (-Z[j]) / M_LAT; lon = brNum(o.originLon, 0) + X[j] / A.mLon; }
+      else { lat = +p[0]; lon = +p[1]; X[j] = (lon - 0) * A.mLon; Z[j] = -(lat) * M_LAT; }
+      var g = 0;
+      if (typeof rawElevFn === 'function') {
+        try { g = rawElevFn(lat, lon); } catch (e) { g = 0; }
+      }
+      G[j] = (g != null && isFinite(g)) ? +g : 0;
+      if (j > 0) S[j] = S[j - 1] + Math.hypot(X[j] - X[j - 1], Z[j] - Z[j - 1]);
+    }
+    A.R[k] = {
+      rd: rd, idx: k, n: m, X: X, Z: Z, G: G, S: S, len: S[m - 1],
+      isRamp: brIsRamp(rd), isBridge: brIsBridge(rd), isTunnel: brIsTunnel(rd), layer: brLayer(rd),
+      hw: estimateRoadHalfWidth(rd)
+    };
+    if (A.indexOf) A.indexOf.set(rd, k);
+  }
+  /* segment spatial hash */
+  A.cells = new Map();
+  for (var q = 0; q < n; q++) {
+    var Rq = A.R[q];
+    if (!Rq) continue;
+    for (var s = 0; s < Rq.n - 1; s++) {
+      var minx = Math.min(Rq.X[s], Rq.X[s + 1]), maxx = Math.max(Rq.X[s], Rq.X[s + 1]);
+      var minz = Math.min(Rq.Z[s], Rq.Z[s + 1]), maxz = Math.max(Rq.Z[s], Rq.Z[s + 1]);
+      for (var cz = Math.floor(minz / A.cell); cz <= Math.floor(maxz / A.cell); cz++) {
+        for (var cx = Math.floor(minx / A.cell); cx <= Math.floor(maxx / A.cell); cx++) {
+          var key = cx + ',' + cz;
+          var b = A.cells.get(key);
+          if (!b) A.cells.set(key, [[q, s]]);
+          else b.push([q, s]);
+        }
+      }
+    }
+  }
+  return A;
+}
+
+function brRoadIndex(A, road) {
+  if (typeof road === 'number') return road;
+  if (A.indexOf && A.indexOf.has(road)) return A.indexOf.get(road);
+  for (var i = 0; i < A.R.length; i++) if (A.R[i] && A.R[i].rd === road) return i;
+  return -1;
+}
+
+/* find candidate segments near (x,z) within radius */
+function brNear(A, x, z, radius, out) {
+  out.length = 0;
+  var c = A.cell;
+  var seen = null;
+  for (var cz = Math.floor((z - radius) / c); cz <= Math.floor((z + radius) / c); cz++) {
+    for (var cx = Math.floor((x - radius) / c); cx <= Math.floor((x + radius) / c); cx++) {
+      var b = A.cells.get(cx + ',' + cz);
+      if (!b) continue;
+      for (var i = 0; i < b.length; i++) {
+        var id = b[i][0] * 100000 + b[i][1];
+        if (!seen) seen = {};
+        if (seen[id]) continue;
+        seen[id] = 1;
+        out.push(b[i]);
+      }
+    }
+  }
+  return out;
+}
+
+var _brNearBuf = [];
+
+/* point-to-segment closest */
+function brClosest(R, s, x, z) {
+  var ax = R.X[s], az = R.Z[s], bx = R.X[s + 1], bz = R.Z[s + 1];
+  var dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+  var t = l2 < 1e-9 ? 0 : clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1);
+  return { t: t, d: Math.hypot(x - (ax + dx * t), z - (az + dz * t)) };
+}
+
+function brGroundAtS(R, s) {
+  var S = R.S;
+  if (s <= 0) return R.G[0];
+  if (s >= R.len) return R.G[R.n - 1];
+  var lo = 0, hi = R.n - 1;
+  while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (S[mid] <= s) lo = mid; else hi = mid; }
+  var f = (S[hi] - S[lo]) > 1e-9 ? (s - S[lo]) / (S[hi] - S[lo]) : 0;
+  return R.G[lo] + (R.G[hi] - R.G[lo]) * f;
+}
+
+/* ---------- profile solving ---------- */
+function brProfile(A, k, depth) {
+  if (A.profiles[k]) return A.profiles[k];
+  var R = A.R[k];
+  if (!R) return null;
+  if (A.state[k] === 1) {
+    /* cycle guard: provisional profile */
+    return brProvisional(A, R);
+  }
+  A.state[k] = 1;
+  var P;
+  if (R.isRamp) P = brSolveRamp(A, R, depth || 0);
+  else if ((R.isBridge || R.layer >= 1) && !R.isTunnel) P = brSolveBridge(A, R, depth || 0);
+  else P = brSolveGround(A, R);
+  A.state[k] = 2;
+  A.profiles[k] = P;
+  return P;
+}
+
+function brProvisional(A, R) {
+  var y = new Float64Array(R.n);
+  var lift = (R.isBridge || R.layer >= 1) ? brLayerHeight(R.layer, A.o) : 0;
+  for (var i = 0; i < R.n; i++) y[i] = R.G[i] + lift;
+  return { y: y, kind: 'provisional', R: R };
+}
+
+function brSolveGround(A, R) {
+  var y = new Float64Array(R.n);
+  for (var i = 0; i < R.n; i++) y[i] = R.G[i];
+  return { y: y, kind: R.isTunnel ? 'tunnel' : 'ground', R: R };
+}
+
+/* Roads connected at endpoint (x,z) of road R: returns list of {k, s, d, sharedNode, bearingAlign} */
+function brConnections(A, R, atEnd) {
+  var o = A.o;
+  var snap = brNum(o.nodeSnapM, BRIDGE_DEFAULTS.nodeSnapM);
+  var ei = atEnd ? R.n - 1 : 0;
+  var x = R.X[ei], z = R.Z[ei];
+  var ni = atEnd ? R.n - 2 : 1;
+  var tx = R.X[ni] - x, tz = R.Z[ni] - z;
+  var tl = Math.hypot(tx, tz) || 1;
+  tx /= tl; tz /= tl; /* direction pointing INTO this road from the endpoint */
+  var extra = R.isRamp ? brNum(o.rampSnapExtraM, BRIDGE_DEFAULTS.rampSnapExtraM) : 0;
+  var near = brNear(A, x, z, snap + extra + 16.0, _brNearBuf).slice();
+  var best = {};
+  for (var i = 0; i < near.length; i++) {
+    var k = near[i][0], s = near[i][1];
+    if (k === R.idx) continue;
+    var Q = A.R[k];
+    if (!Q) continue;
+    var c = brClosest(Q, s, x, z);
+    var tol = R.isRamp ? Math.max(snap, Q.hw + extra) : snap;
+    if (c.d > tol) continue;
+    var along = Q.S[s] + c.t * (Q.S[s + 1] - Q.S[s]);
+    var sharedNode = false;
+    for (var v = 0; v < Q.n; v++) {
+      if (Math.hypot(Q.X[v] - x, Q.Z[v] - z) <= snap) { sharedNode = true; break; }
+    }
+    var prev = best[k];
+    if (!prev || c.d < prev.d) best[k] = { k: k, s: along, d: c.d, sharedNode: sharedNode, seg: s, t: c.t };
+  }
+  var list = [];
+  for (var key in best) list.push(best[key]);
+  return list;
+}
+
+/* Is connection c of road R interior to the OTHER road (crossing) rather than a continuation?
+   Continuation: the other road ends at this point. Crossing: point is interior to other road and not shared node-connected by endpoint. */
+function brOtherEndsHere(A, Q, x, z, snap) {
+  return Math.hypot(Q.X[0] - x, Q.Z[0] - z) <= snap || Math.hypot(Q.X[Q.n - 1] - x, Q.Z[Q.n - 1] - z) <= snap;
+}
+
+function brSolveBridge(A, R, depth) {
+  var o = A.o;
+  var n = R.n, L = R.len;
+  var layer = Math.max(1, R.layer);
+  var H = brLayerHeight(layer, o);
+  var snap = brNum(o.nodeSnapM, BRIDGE_DEFAULTS.nodeSnapM);
+  var deck = new Float64Array(n);
+  for (var i = 0; i < n; i++) deck[i] = R.G[i] + H;
+
+  /* Deck continuity & abutment detection at both ends */
+  function endInfo(atEnd) {
+    var ei = atEnd ? n - 1 : 0;
+    var x = R.X[ei], z = R.Z[ei];
+    var conns = brConnections(A, R, atEnd);
+    var contY = null, contFound = false, groundConn = false;
+    for (var c = 0; c < conns.length; c++) {
+      var cn = conns[c];
+      var Q = A.R[cn.k];
+      var otherElev = (Q.isBridge || Q.layer >= 1) && !Q.isTunnel;
+      var qEnds = brOtherEndsHere(A, Q, x, z, snap);
+      if (otherElev && !Q.isRamp) {
+        /* connected bridge of same/similar layer that continues (shares endpoint, or this end joins its interior = T onto viaduct) */
+        if (Math.abs(Math.max(1, Q.layer) - layer) <= 1) {
+          var PQ = brProfile(A, cn.k, depth + 1);
+          var yq = brProfileYAtS(PQ, cn.s);
+          if (yq > Q.G[0] * 0 + brGroundAtS(Q, cn.s) + 1.5) {
+            contFound = true;
+            contY = contY == null ? yq : (Math.abs(yq - deck[ei]) < Math.abs(contY - deck[ei]) ? yq : contY);
+          }
+        }
+      } else if (Q.isRamp) {
+        /* ramps joining do not force continuity; ramps adapt to the deck instead */
+      } else if (!Q.isTunnel) {
+        if (qEnds || cn.sharedNode) groundConn = true;
+      }
+    }
+    var rampDown = !contFound && !o.openEndsElevated;
+    return { rampDown: rampDown, contY: contFound ? contY : null, groundConn: groundConn };
+  }
+  var e0 = endInfo(false), e1 = endInfo(true);
+  if (e0.contY != null) deck[0] = e0.contY;
+  if (e1.contY != null) deck[n - 1] = e1.contY;
+  /* smooth deck between continuous ends: blend deck toward connected joint heights over up to 60 m */
+  if (e0.contY != null || e1.contY != null) {
+    for (var j = 0; j < n; j++) {
+      var s0 = R.S[j], s1 = L - R.S[j];
+      var base = R.G[j] + H;
+      var yv = base;
+      if (e0.contY != null) { var w0 = 1 - brSmooth(s0 / 60); yv += (e0.contY - (R.G[0] + H)) * w0; }
+      if (e1.contY != null) { var w1 = 1 - brSmooth(s1 / 60); yv += (e1.contY - (R.G[n - 1] + H)) * w1; }
+      deck[j] = yv;
+    }
+  }
+
+  /* Clearance over lower crossing roads (interior crossings only) */
+  var thick = brNum(o.deckThicknessM, BRIDGE_DEFAULTS.deckThicknessM);
+  var minClr = brNum(o.minUnderClearanceM, BRIDGE_DEFAULTS.minUnderClearanceM);
+  var req = new Float64Array(n); /* required deck height */
+  for (var a = 0; a < n; a++) req[a] = -Infinity;
+  var buf = [];
+  for (var sg = 0; sg < n - 1; sg++) {
+    var mx = 0.5 * (R.X[sg] + R.X[sg + 1]), mz = 0.5 * (R.Z[sg] + R.Z[sg + 1]);
+    var half = 0.5 * Math.hypot(R.X[sg + 1] - R.X[sg], R.Z[sg + 1] - R.Z[sg]) + 20;
+    var near = brNear(A, mx, mz, half, buf).slice();
+    for (var q2 = 0; q2 < near.length; q2++) {
+      var kk = near[q2][0], ss = near[q2][1];
+      if (kk === R.idx) continue;
+      var QQ = A.R[kk];
+      if (!QQ || QQ.isTunnel) continue;
+      var qLayer = QQ.layer;
+      if (qLayer >= layer) continue; /* only lower roads matter */
+      var ip = brSegIntersect(R.X[sg], R.Z[sg], R.X[sg + 1], R.Z[sg + 1], QQ.X[ss], QQ.Z[ss], QQ.X[ss + 1], QQ.Z[ss + 1]);
+      if (!ip) continue;
+      var sAlong = R.S[sg] + ip.u * (R.S[sg + 1] - R.S[sg]);
+      var qAlong = QQ.S[ss] + ip.v * (QQ.S[ss + 1] - QQ.S[ss]);
+      /* skip if the intersection is at this bridge's own abutment (connection, not crossing) */
+      if (sAlong < 1.0 || sAlong > L - 1.0) continue;
+      /* A ramp/road that ENDS on this deck is a merge connection, not a crossing underneath: never lift the deck for it */
+      var ix = R.X[sg] + (R.X[sg + 1] - R.X[sg]) * ip.u, iz = R.Z[sg] + (R.Z[sg + 1] - R.Z[sg]) * ip.v;
+      var snapC = brNum(o.nodeSnapM, BRIDGE_DEFAULTS.nodeSnapM) + (QQ.isRamp ? brNum(o.rampSnapExtraM, BRIDGE_DEFAULTS.rampSnapExtraM) + QQ.hw : 0);
+      if (Math.hypot(QQ.X[0] - ix, QQ.Z[0] - iz) <= snapC || Math.hypot(QQ.X[QQ.n - 1] - ix, QQ.Z[QQ.n - 1] - iz) <= snapC) continue;
+      var PQ2 = brProfile(A, kk, depth + 1);
+      var lowerY = brProfileYAtS(PQ2, qAlong);
+      var need = lowerY + minClr + thick;
+      /* apply to vertices within influence: raise the deck requirement at neighbouring vertices */
+      for (var vi = 0; vi < n; vi++) {
+        if (Math.abs(R.S[vi] - sAlong) <= Math.max(12, (R.hw + QQ.hw))) {
+          if (need > req[vi]) req[vi] = need;
+        }
+      }
+      var gi = R.G[sg] + (R.G[sg + 1] - R.G[sg]) * ip.u;
+    }
+  }
+  /* Enforce clearance, spreading the lift outward at <= maxApproachGrade so no spikes appear.
+     Never lower an abutment that ramps down to ground: only vertices beyond the approach zones are forced,
+     and the lift fades within approach zones proportionally. */
+  var maxG = brNum(o.maxApproachGrade, BRIDGE_DEFAULTS.maxApproachGrade);
+  var liftReq = new Float64Array(n);
+  for (var r1 = 0; r1 < n; r1++) liftReq[r1] = req[r1] > -Infinity ? req[r1] : -Infinity;
+  for (var f1 = 1; f1 < n; f1++) {
+    var dsF = R.S[f1] - R.S[f1 - 1];
+    if (liftReq[f1 - 1] > -Infinity) liftReq[f1] = Math.max(liftReq[f1], liftReq[f1 - 1] - maxG * dsF);
+  }
+  for (var b1 = n - 2; b1 >= 0; b1--) {
+    var dsB = R.S[b1 + 1] - R.S[b1];
+    if (liftReq[b1 + 1] > -Infinity) liftReq[b1] = Math.max(liftReq[b1], liftReq[b1 + 1] - maxG * dsB);
+  }
+  for (var r2 = 0; r2 < n; r2++) if (liftReq[r2] > deck[r2]) deck[r2] = liftReq[r2];
+
+  var grade = brNum(o.approachGrade, BRIDGE_DEFAULTS.approachGrade);
+
+  /* Approach lengths */
+  var maxApp = brNum(o.maxApproachLenM, BRIDGE_DEFAULTS.maxApproachLenM);
+  function appLen(atEnd, info) {
+    if (!info.rampDown) return 0;
+    var ei = atEnd ? n - 1 : 0;
+    var rise = Math.max(0.5, deck[ei] - R.G[ei]);
+    /* length so that peak smoothstep grade (1.5 * rise / len) equals design grade */
+    var len = 1.5 * rise / grade;
+    len = Math.min(maxApp, Math.max(len, 1.5 * rise / maxG));
+    return len;
+  }
+  var La0 = appLen(false, e0), La1 = appLen(true, e1);
+  var avail = L * 0.96;
+  if (La0 + La1 > avail && (La0 + La1) > 0) {
+    var sc = avail / (La0 + La1);
+    La0 *= sc; La1 *= sc;
+  }
+
+  var y = new Float64Array(n);
+  for (var p = 0; p < n; p++) {
+    var w0b = La0 > 0 ? brSmooth(R.S[p] / La0) : 1;
+    var w1b = La1 > 0 ? brSmooth((L - R.S[p]) / La1) : 1;
+    var wgt = Math.min(w0b, w1b);
+    var g = R.G[p];
+    y[p] = g + (deck[p] - g) * wgt;
+  }
+  if (La0 > 0) y[0] = R.G[0];
+  if (La1 > 0) y[n - 1] = R.G[n - 1];
+  return { y: y, kind: 'bridge', R: R, deck: deck, approachStartM: La0, approachEndM: La1, continuousStart: !e0.rampDown, continuousEnd: !e1.rampDown };
+}
+
+function brSegIntersect(ax, az, bx, bz, cx, cz, dx2, dz2) {
+  var rx = bx - ax, rz = bz - az, sx = dx2 - cx, sz = dz2 - cz;
+  var den = rx * sz - rz * sx;
+  if (Math.abs(den) < 1e-12) return null;
+  var u = ((cx - ax) * sz - (cz - az) * sx) / den;
+  var v = ((cx - ax) * rz - (cz - az) * rx) / den;
+  if (u < -1e-9 || u > 1 + 1e-9 || v < -1e-9 || v > 1 + 1e-9) return null;
+  return { u: clamp(u, 0, 1), v: clamp(v, 0, 1) };
+}
+
+function brProfileYAtS(P, s) {
+  var R = P.R, S = R.S, y = P.y;
+  if (s <= 0) return y[0];
+  if (s >= R.len) return y[R.n - 1];
+  var lo = 0, hi = R.n - 1;
+  while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (S[mid] <= s) lo = mid; else hi = mid; }
+  var f = (S[hi] - S[lo]) > 1e-9 ? (s - S[lo]) / (S[hi] - S[lo]) : 0;
+  return y[lo] + (y[hi] - y[lo]) * f;
+}
+
+/* Determine the true deck/ground elevation a ramp connects to at one endpoint. */
+function brRampEndTarget(A, R, atEnd, depth) {
+  var o = A.o;
+  var snap = brNum(o.nodeSnapM, BRIDGE_DEFAULTS.nodeSnapM);
+  var ei = atEnd ? R.n - 1 : 0;
+  var x = R.X[ei], z = R.Z[ei];
+  var ni = atEnd ? R.n - 2 : 1;
+  var tx = R.X[ei] - R.X[ni], tz = R.Z[ei] - R.Z[ni]; /* ramp direction of travel arriving at end / leaving start -> use tangent */
+  if (!atEnd) { tx = R.X[1] - R.X[0]; tz = R.Z[1] - R.Z[0]; }
+  var tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+  var conns = brConnections(A, R, atEnd);
+  var bestC = null, bestScore = Infinity;
+  for (var c = 0; c < conns.length; c++) {
+    var cn = conns[c];
+    var Q = A.R[cn.k];
+    if (Q.isTunnel) continue;
+    var sx = Q.X[cn.seg + 1] - Q.X[cn.seg], sz = Q.Z[cn.seg + 1] - Q.Z[cn.seg];
+    var sl = Math.hypot(sx, sz) || 1;
+    var align = Math.abs((tx * sx + tz * sz) / sl);
+    var qElev = (Q.isBridge || Q.layer >= 1);
+    var score = cn.d * 2 - align * 6 + (cn.sharedNode ? -3 : 0) + (Q.isRamp ? 2.5 : 0);
+    /* If ramp carries an explicit layer at this end? ignore. */
+    if (score < bestScore) { bestScore = score; bestC = { cn: cn, Q: Q, align: align, qElev: qElev }; }
+  }
+  var g = R.G[ei];
+  if (!bestC) return { y: g, kind: 'ground', road: null, align: 0 };
+  var PQ = brProfile(A, bestC.cn.k, depth + 1);
+  var yq = brProfileYAtS(PQ, bestC.cn.s);
+  var kind = (yq > brGroundAtS(bestC.Q, bestC.cn.s) + 1.0) ? 'elevated' : 'ground';
+  return { y: yq, kind: kind, road: bestC.Q.rd, layer: bestC.Q.layer, align: bestC.align };
+}
+
+function brSolveRamp(A, R, depth) {
+  var o = A.o;
+  var n = R.n, L = R.len;
+  var t0 = brRampEndTarget(A, R, false, depth);
+  var t1 = brRampEndTarget(A, R, true, depth);
+  var y = new Float64Array(n);
+  var lift = brNum(o.groundLiftM, BRIDGE_DEFAULTS.groundLiftM);
+  for (var i = 0; i < n; i++) {
+    var u = L > 1e-6 ? R.S[i] / L : 0;
+    var e = brSmooth(u); /* cosine-eased (smoothstep == zero slope at both ends) */
+    var yi = t0.y + (t1.y - t0.y) * e;
+    var floor = R.G[i] + (i === 0 || i === n - 1 ? Math.min(lift, 0) : lift);
+    if (i === 0) yi = t0.y;
+    else if (i === n - 1) yi = t1.y;
+    else if (yi < R.G[i]) yi = R.G[i];
+    y[i] = yi;
+  }
+  /* keep endpoints exact */
+  y[0] = t0.y; y[n - 1] = t1.y;
+  return { y: y, kind: 'ramp', R: R, startTarget: t0, endTarget: t1 };
+}
+
+/* ---------- public API ---------- */
+function solveRoadProfileY(road, allRoads, rawElevFn, opts) {
+  var o = opts || {};
+  var roads = allRoads && allRoads.length ? allRoads : [road];
+  var A = brGetAnalysis(roads, rawElevFn, o);
+  var k = brRoadIndex(A, road);
+  if (k < 0) {
+    /* road not in allRoads: analyze a combined list (uncached) */
+    var combo = [road].concat(Array.prototype.slice.call(roads));
+    A = brBuildAnalysis(combo, rawElevFn, !!o.useXZ, o);
+    k = 0;
+  }
+  var P = brProfile(A, k, 0);
+  if (!P) return null;
+  var out = new Array(P.R.n);
+  for (var i = 0; i < P.R.n; i++) out[i] = P.y[i];
+  out.kind = P.kind;
+  if (P.kind === 'ramp') { out.startTarget = P.startTarget; out.endTarget = P.endTarget; }
+  if (P.kind === 'bridge') { out.approachStartM = P.approachStartM; out.approachEndM = P.approachEndM; out.continuousStart = P.continuousStart; out.continuousEnd = P.continuousEnd; }
+  out.distM = Array.prototype.slice.call(P.R.S);
+  return out;
+}
+
+/* Solve the elevation at vertex ptIdx (fractional indices interpolate linearly between vertices). */
+function solveBridgeAndRampY(road, ptIdx, allRoads, rawElevFn, opts) {
+  var prof = solveRoadProfileY(road, allRoads, rawElevFn, opts);
+  if (!prof || !prof.length) return 0;
+  var f = +ptIdx;
+  if (!isFinite(f)) f = 0;
+  if (f <= 0) return prof[0];
+  if (f >= prof.length - 1) return prof[prof.length - 1];
+  var i = Math.floor(f), t = f - i;
+  return prof[i] + (prof[i + 1] - prof[i]) * t;
+}
+
+/* Companion: elevation at (segIdx, t) — directly usable as matchActiveRoad opts.getRoadElevFn */
+function solveRoadProfileAtSegment(road, segIdx, t, allRoads, rawElevFn, opts) {
+  var prof = solveRoadProfileY(road, allRoads, rawElevFn, opts);
+  if (!prof || !prof.length) return 0;
+  var s = clamp((segIdx || 0) + (t || 0), 0, prof.length - 1);
+  var i = Math.floor(s), f = s - i;
+  if (i >= prof.length - 1) return prof[prof.length - 1];
+  return prof[i] + (prof[i + 1] - prof[i]) * f;
+}
+
+/* Returns a getRoadElevFn(road, segIdx, t) bound to allRoads for matchActiveRoad / vehicle grounding. */
+function makeRoadProfileElevFn(allRoads, rawElevFn, opts) {
+  return function (road, segIdx, t) {
+    return solveRoadProfileAtSegment(road, segIdx, t, allRoads, rawElevFn, opts);
+  };
+}
+
+function clearRoadProfileCache(allRoads) {
+  if (allRoads && _brCache) _brCache.delete(allRoads);
+  _brFallbackCache = null;
+}
+
   var RachelWorldRoadSolver = {
     VERSION: VERSION,
     DEFAULTS: DEFAULTS,
@@ -1578,7 +2134,15 @@ function matchActiveRoad(lat, lon, headingRad, elevY, prevRoad, roads, opts) {
     solveChaseCameraY: solveChaseCameraY,
 
     /* 5. Layer- & Heading-Aware Active Road Matcher (fixes I-75 62-in-35 false citations) */
-    matchActiveRoad: matchActiveRoad
+    matchActiveRoad: matchActiveRoad,
+
+    /* 6. v1.1.0 Bridge Deck & Interchange Ramp Vertical Profiles */
+    solveBridgeAndRampY: solveBridgeAndRampY,
+    solveRoadProfileY: solveRoadProfileY,
+    solveRoadProfileAtSegment: solveRoadProfileAtSegment,
+    makeRoadProfileElevFn: makeRoadProfileElevFn,
+    clearRoadProfileCache: clearRoadProfileCache,
+    BRIDGE_DEFAULTS: BRIDGE_DEFAULTS
   };
 
   if (typeof window !== 'undefined') window.RachelWorldRoadSolver = RachelWorldRoadSolver;
@@ -1586,21 +2150,6 @@ function matchActiveRoad(lat, lon, headingRad, elevY, prevRoad, roads, opts) {
   if (typeof root !== 'undefined' && root) root.RachelWorldRoadSolver = RachelWorldRoadSolver;
   if (typeof module !== 'undefined' && module.exports) module.exports = RachelWorldRoadSolver;
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));
-
-
-/* integration.snippet.js — Exact Space Explorer Integration Hooks for RachelWorldRoadSolver v1.0.0
- *
- * Load order: include world_road_solver.global.js BEFORE p123_world_wave14b.js, p129_wave14e.js,
- * p132_wave14g.js, and p135_wave14i.js (e.g. in index.html or chunk loader).
- *
- * All hooks reference the exact live symbols in /workspace/space-explorer/chunks-src/:
- *   - p129_wave14e.js (P129.syncGround, buildGround, P129._gMesh, P129._gOrigin, RINGS, SECT)
- *   - p123_world_wave14b.js (P123.syncWorld3D, rebuildWorldTile, elevFn, BethRoadsRefined.buildRoads)
- *   - p135_wave14i.js (P135.applyGroundFloor, gl.curMesh, cm.userData._p135LocalMinY)
- *   - p109_vehicles3d.js (getCamState chase camera, draw3DVehicle pitch/roll)
- *   - p132_wave14g.js (speeding detection active road & limitMph lookup)
- */
-
 (function attachRachelWorldRoadSolverHooks() {
   'use strict';
 
@@ -1804,6 +2353,44 @@ function matchActiveRoad(lat, lon, headingRad, elevY, prevRoad, roads, opts) {
     return { limitMph: 45, roadName: '', ref: '', layer: 0, match: null };
   }
 
+
+  /* =========================================================================
+   * HOOK 5 (v1.1.0): Bridge decks & interchange ramps — solveBridgeAndRampY / solveRoadProfileY
+   * Road objects come from p102_livesky.js vector tiles:
+   *   { pts: [[lat, lon], ...], cls, tier, bridge (0/1), tunnel, layer, brunnel, ramp (0/1), name, oneway }
+   * P116 currently builds bridge decks (p116_bridges_signs.js getBridgeDeckElevForRoad) and
+   * P123 excludes bridge/tunnel/layer!=0 roads from BethRoadsRefined ground ribbons (p123:171).
+   * Use the solved profile for BOTH the rendered deck/ramp meshes and vehicle grounding.
+   * ========================================================================= */
+  function solvedRoadY(road, segIdx, t, rawElevFn) {
+    var roads = (window.P102 && P102.vec && P102.vec.roads) || [];
+    return S.solveRoadProfileAtSegment(road, segIdx, t, roads, rawElevFn || (window.P108 && (P108.getRawElevAt || P108.getElevAt)));
+  }
+
+  /* Full per-vertex profile (Array of absolute elevations, with .kind = 'bridge' | 'ramp' | 'ground' | 'tunnel') */
+  function solvedRoadProfile(road, rawElevFn) {
+    var roads = (window.P102 && P102.vec && P102.vec.roads) || [];
+    return S.solveRoadProfileY(road, roads, rawElevFn || (window.P108 && (P108.getRawElevAt || P108.getElevAt)));
+  }
+
+  /* Layer-aware matcher that uses the SAME solved deck/ramp elevations (no stuck-under-interchange traps):
+     pass to p132_wave14g.js speed-limit lookup and to vehicle grounding. */
+  function matchActiveRoadSolved(lat, lon, headingDeg, playerAlt) {
+    var roads = (window.P102 && P102.vec && P102.vec.roads) || [];
+    var rawElev = window.P108 && (P108.getRawElevAt || P108.getElevAt);
+    var match = S.matchActiveRoad(lat, lon, (headingDeg || 0) * (Math.PI / 180), playerAlt, state.prevMatchedRoad, roads, {
+      getRawElevAt: rawElev,
+      getRoadElevFn: S.makeRoadProfileElevFn(roads, rawElev)
+    });
+    if (match) state.prevMatchedRoad = match;
+    return match;
+  }
+
+  /* Call when P102.vec changes (new tile) if road objects are mutated in place: */
+  function invalidateSolvedProfiles() {
+    if (window.P102 && P102.vec && P102.vec.roads) S.clearRoadProfileCache(P102.vec.roads);
+  }
+
   window.RachelWorldRoadSolverHooks = {
     state: state,
     hookP129GroundBuild: hookP129GroundBuild,
@@ -1811,7 +2398,11 @@ function matchActiveRoad(lat, lon, headingRad, elevY, prevRoad, roads, opts) {
     computeP123TileKey: computeP123TileKey,
     makeP123RoadElevFn: makeP123RoadElevFn,
     applyExactVehicleAndCamera: applyExactVehicleAndCamera,
-    getActiveSpeedLimitMph: getActiveSpeedLimitMph
+    getActiveSpeedLimitMph: getActiveSpeedLimitMph,
+    /* v1.1.0 */
+    solvedRoadY: solvedRoadY,
+    solvedRoadProfile: solvedRoadProfile,
+    matchActiveRoadSolved: matchActiveRoadSolved,
+    invalidateSolvedProfiles: invalidateSolvedProfiles
   };
 })();
-
