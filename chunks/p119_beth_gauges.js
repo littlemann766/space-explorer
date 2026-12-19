@@ -1948,8 +1948,18 @@ function applyResponsiveStyle(wrapEl, canvasEl) {
     canvasEl.height = bh;
   }
   if (wrapEl) {
-    wrapEl.style.left = isMobile ? '8px' : '14px';
-    wrapEl.style.bottom = isMobile ? '108px' : '146px';
+    /* Wave 14N: don't snap a user-moved speedometer back to its default corner every frame
+       (that reset left/bottom while drag set top, which stretched the box instead of moving it). */
+    var _cfg = window.P135 && P135.layout && P135.layout.speedo;
+    var _userMoved = !!(_cfg && _cfg.left != null && _cfg.top != null);
+    if (!_userMoved) {
+      wrapEl.style.left = isMobile ? '8px' : '14px';
+      wrapEl.style.bottom = isMobile ? '108px' : '146px';
+      wrapEl.style.top = 'auto';
+    } else {
+      wrapEl.style.bottom = 'auto';
+      wrapEl.style.right = 'auto';
+    }
   }
 }
 
