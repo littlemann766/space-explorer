@@ -941,16 +941,24 @@ class HudGaugeCluster {
       : Math.abs(Number(state.speedKts) || 0);
     const targetRpm = clamp(Number(state.rpmRatio ?? state.throttle ?? 0.12), 0, 1.05);
 
-    // Critically-damped-ish mechanical needle spring (omega=18, zeta=0.78)
-    const omegaS = 17.5, zetaS = 0.80;
-    const accS = omegaS * omegaS * (targetSpd - this._spd) - 2 * zetaS * omegaS * this._spdVel;
-    this._spdVel += accS * h;
-    this._spd = Math.max(0, this._spd + this._spdVel * h);
-
-    const omegaR = 20.0, zetaR = 0.74;
-    const accR = omegaR * omegaR * (targetRpm - this._rpm) - 2 * zetaR * omegaR * this._rpmVel;
-    this._rpmVel += accR * h;
-    this._rpm = clamp(this._rpm + this._rpmVel * h, 0, 1.05);
+    // Critically-damped-ish mechanical needle spring with stable substepping (fixes huge-number Euler blowup on slow frames)
+    if (!isFinite(this._spd) || this._spd > 5000 || this._spd < 0) { this._spd = Math.min(5000, Math.max(0, targetSpd)); this._spdVel = 0; }
+    if (!isFinite(this._spdVel) || Math.abs(this._spdVel) > 50000) this._spdVel = 0;
+    if (!isFinite(this._rpm)) { this._rpm = targetRpm; this._rpmVel = 0; }
+    if (!isFinite(this._rpmVel)) this._rpmVel = 0;
+    const subN = Math.max(1, Math.min(8, Math.ceil(h / 0.016)));
+    const sh = h / subN;
+    const omegaS = 17.5, zetaS = 0.82;
+    const omegaR = 20.0, zetaR = 0.80;
+    for (let si = 0; si < subN; si++) {
+      const accS = omegaS * omegaS * (targetSpd - this._spd) - 2 * zetaS * omegaS * this._spdVel;
+      this._spdVel += accS * sh;
+      this._spd = clamp(this._spd + this._spdVel * sh, 0, 5000);
+      const accR = omegaR * omegaR * (targetRpm - this._rpm) - 2 * zetaR * omegaR * this._rpmVel;
+      this._rpmVel += accR * sh;
+      this._rpm = clamp(this._rpm + this._rpmVel * sh, 0, 1.05);
+    }
+    if (targetSpd < 0.15 && this._spd < 0.45 && Math.abs(this._spdVel) < 2.0) { this._spd = 0; this._spdVel = 0; }
 
     // Attitude & heading smoothing
     const targetPitch = Number(state.pitchDeg) || 0;
