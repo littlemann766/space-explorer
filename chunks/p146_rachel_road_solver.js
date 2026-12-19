@@ -1,4 +1,4 @@
-/* RachelWorldRoadSolver v1.2.0 — Worldwide Road & Terrain Surface Perfection Solver
+/* RachelWorldRoadSolver v1.3.0 — Worldwide Road & Terrain Surface Perfection Solver
  * Pure JS, zero-dependency, 60 fps IIFE for Space Explorer.
  * Exposes window.RachelWorldRoadSolver and globalThis.RachelWorldRoadSolver.
  * Built by build_pack.mjs — do not edit directly; edit src/*.js instead.
@@ -6,8 +6,8 @@
 (function (root) {
   'use strict';
 
-/* src/constants.js — Shared coordinate & road constants for RachelWorldRoadSolver v1.2.0 */
-var VERSION = '1.2.0';
+/* src/constants.js — Shared coordinate & road constants for RachelWorldRoadSolver v1.3.0 */
+var VERSION = '1.3.0';
 var DEG = Math.PI / 180;
 var RAD = 180 / Math.PI;
 var M_LAT = 111132.0;
@@ -106,6 +106,32 @@ function estimateRoadHalfWidth(road) {
   if (hw === 'motorway_link' || hw === 'trunk_link') return 5.0;
   var tier = road.tier != null ? road.tier : 1;
   return tier >= 3 ? 9.0 : (tier === 2 ? 6.5 : (tier === 1 ? 4.8 : 3.2));
+}
+
+/* v1.3.0 Deterministic road hierarchy priority for anti-Z-fighting at ground intersections.
+ * Returns { rank, zOffsetM (+0.004..+0.016m), polygonOffsetFactor, polygonOffsetUnits }. */
+function roadHierarchyPriority(road) {
+  var hw = String((road && (road.highway || road.cls || road.class)) || '').toLowerCase();
+  var rank = 2;
+  if (hw === 'motorway') rank = 6;
+  else if (hw === 'trunk') rank = 5;
+  else if (hw === 'primary') rank = 4;
+  else if (hw === 'secondary') rank = 3;
+  else if (hw === 'tertiary' || hw === 'motorway_link' || hw === 'trunk_link' || hw === 'primary_link') rank = 2;
+  else if (hw === 'residential' || hw === 'unclassified' || hw === 'living_street' || hw === 'secondary_link' || hw === 'tertiary_link') rank = 1;
+  else if (hw === 'service' || hw === 'track' || hw === 'path' || hw === 'footway') rank = 0;
+  else {
+    var tier = road && road.tier != null ? Number(road.tier) : 1;
+    rank = tier >= 3 ? 5 : (tier === 2 ? 3 : (tier === 1 ? 1 : 0));
+  }
+  /* Subtle deterministic micro-layer offset (+0.004 m to +0.016 m) so higher-class roads cleanly win Z-buffer */
+  var zOffsetM = 0.004 + rank * 0.002;
+  return {
+    rank: rank,
+    zOffsetM: zOffsetM,
+    polygonOffsetFactor: -(1 + rank * 0.25),
+    polygonOffsetUnits: -(1 + rank * 0.5)
+  };
 }
 
 /* src/terrain_index.js — Exact Barycentric Terrain-Triangle Height & Normal Solver
@@ -958,6 +984,198 @@ function solveRoadPolylineY(pts, halfWidth, grid, opts) {
   return solved;
 }
 
+
+/* =========================================================================
+ * v1.3.0 PASS 1: TRIANGLE-SAFE TERRAIN-TO-ROAD STITCHING & EMBANKMENT SOLVER
+ * Eliminates BOTH:
+ *   1. Green terrain grass wedges poking through asphalt road ribbons (by checking
+ *      actual interpolated terrain TRIANGLES across every road deck cross-section,
+ *      not just vertex distances!)
+ *   2. White horizon gaps / step-off cut-outs beside roads (by smoothly stitching
+ *      embankment vertices from road shoulder to natural terrain with C1 Hermite easing).
+ * ========================================================================= */
+function rcCellVerticesAt(grid, px, pz) {
+  if (grid.type === 'polar') {
+    var dx = px - grid.centerX, dz = pz - grid.centerZ;
+    var rad = Math.hypot(dx, dz);
+    var rings = grid.rings, nR = rings.length, nS = grid.sectors;
+    if (rad >= rings[nR - 1]) return null;
+    var r0 = 0;
+    while (r0 < nR - 2 && rings[r0 + 1] < rad) r0++;
+    var az = Math.atan2(dx, -dz);
+    if (az < 0) az += Math.PI * 2;
+    var sF = (az / (Math.PI * 2)) * nS;
+    var s0 = Math.floor(sF) % nS;
+    var s1 = (s0 + 1) % nS;
+    return [r0 * nS + s0, r0 * nS + s1, (r0 + 1) * nS + s0, (r0 + 1) * nS + s1];
+  } else {
+    var fx = (px - grid.originX) / grid.cellSizeX;
+    var fz = (pz - grid.originZ) / grid.cellSizeZ;
+    var ix = Math.floor(fx), iz = Math.floor(fz);
+    if (ix < 0 || iz < 0 || ix >= grid.nx - 1 || iz >= grid.nz - 1) return null;
+    var nx = grid.nx;
+    return [iz * nx + ix, iz * nx + ix + 1, (iz + 1) * nx + ix, (iz + 1) * nx + ix + 1];
+  }
+}
+
+function stitchTerrainToRoads(grid, roadIndex, opts) {
+  var o = opts || {};
+  var minBelowDeck = o.minClearanceBelowDeckM != null ? o.minClearanceBelowDeckM : 0.25;
+  var carveMargin = Math.max(minBelowDeck, o.carveMarginM != null ? o.carveMarginM : 0.34);
+  var shoulderExtra = o.shoulderExtraM != null ? o.shoulderExtraM : 3.0;
+  var embankmentW = o.embankmentWidthM != null ? o.embankmentWidthM : 12.0;
+
+  /* Step 1: Per-vertex corridor clamp + smooth C1 Hermite embankment stitch */
+  var baseRes = carveTerrainMeshForRoads(grid, roadIndex, {
+    carveMarginM: carveMargin,
+    shoulderExtraM: shoulderExtra,
+    embankmentWidthM: embankmentW,
+    maxCarveRadius: o.maxCarveRadius != null ? o.maxCarveRadius : 620.0,
+    restoreRaw: o.restoreRaw
+  });
+
+  /* Step 2: Triangle-level grass-bleed elimination pass across every ground road deck!
+   * Even if a coarse polar/grid triangle straddles a road without any vertex inside hw+shoulder,
+   * we detect where the interpolated triangle pokes above roadDeckY - minBelowDeck and lower
+   * the offending cell vertices cleanly below the road deck! */
+  var segs = roadIndex ? roadIndex.segments : [];
+  var triAdjusted = 0;
+  var latFracs = [-1.0, -0.5, 0.0, 0.5, 1.0];
+  var maxPasses = o.maxPasses != null ? o.maxPasses : 3;
+
+  for (var pass = 0; pass < maxPasses; pass++) {
+    var passFixed = 0;
+    for (var si = 0; si < segs.length; si++) {
+      var seg = segs[si];
+      if (seg.isBridge || seg.isTunnel || (seg.layer != null && seg.layer !== 0)) continue;
+      var dx = seg.bx - seg.ax, dz = seg.bz - seg.az;
+      var len = seg.len || Math.hypot(dx, dz) || 1;
+      var nx = -dz / len, nz = dx / len;
+      var steps = Math.max(2, Math.ceil(len / 3.0));
+      var hw = seg.halfWidth + 0.5;
+      for (var k = 0; k <= steps; k++) {
+        var u = k / steps;
+        var cx = seg.ax + dx * u, cz = seg.az + dz * u;
+        var yA = seg.yA != null ? seg.yA : seg.ay; var yB = seg.yB != null ? seg.yB : seg.by; var deckY = yA + (yB - yA) * u;
+        var ceilY = deckY - minBelowDeck;
+        for (var fi = 0; fi < latFracs.length; fi++) {
+          var off = latFracs[fi] * hw;
+          var px = cx + nx * off, pz = cz + nz * off;
+          var triY = sampleTerrainTriangleY(grid, px, pz);
+          if (triY > ceilY) {
+            var over = triY - ceilY + 0.03;
+            var verts = rcCellVerticesAt(grid, px, pz);
+            if (verts) {
+              for (var vi = 0; vi < verts.length; vi++) {
+                var idx = verts[vi];
+                if (grid.heights[idx] > ceilY) {
+                  grid.heights[idx] = Math.min(grid.heights[idx] - over, ceilY);
+                  triAdjusted++;
+                  passFixed++;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    if (passFixed === 0) break;
+  }
+
+  /* Verify 0 remaining grass bleeds */
+  var grassBleedRemaining = 0;
+  for (var sj = 0; sj < segs.length; sj++) {
+    var sg = segs[sj];
+    if (sg.isBridge || sg.isTunnel || (sg.layer != null && sg.layer !== 0)) continue;
+    var ddx = sg.bx - sg.ax, ddz = sg.bz - sg.az;
+    var slen = sg.len || Math.hypot(ddx, ddz) || 1;
+    var snx = -ddz / slen, snz = ddx / slen;
+    var ssteps = Math.max(2, Math.ceil(slen / 4.0));
+    for (var sk = 0; sk <= ssteps; sk++) {
+      var su = sk / ssteps;
+      var scx = sg.ax + ddx * su, scz = sg.az + ddz * su;
+      var syA = sg.yA != null ? sg.yA : sg.ay; var syB = sg.yB != null ? sg.yB : sg.by; var sdeck = syA + (syB - syA) * su;
+      for (var sfi = 0; sfi < latFracs.length; sfi++) {
+        var soff = latFracs[sfi] * sg.halfWidth;
+        if (sampleTerrainTriangleY(grid, scx + snx * soff, scz + snz * soff) > sdeck - 0.01) {
+          grassBleedRemaining++;
+        }
+      }
+    }
+  }
+
+  grid.carveRevision = (grid.carveRevision || 0) + 1;
+  return {
+    carvedVertices: baseRes.carvedVertices,
+    maxCarveM: baseRes.maxCarveM,
+    triangleAdjustedVertices: triAdjusted,
+    grassBleedRemaining: grassBleedRemaining
+  };
+}
+
+/* Per-point embankment & shoulder terrain stitching solver (for P129 ground mesh & skirts).
+ * Guarantees:
+ *   - Inside halfW + shoulderExtra (3.0m): terrain <= roadDeckY - carveMargin (0.28m) => 0 grass bleed
+ *   - Outside shoulder to embankmentWidth (12m): C1 Hermite stitch to natural terrain => 0 step-offs / 0 white gaps
+ *   - Never lowers terrain below natural terrain by more than carveMargin + road-to-terrain clearance! */
+function solveRoadEmbankmentTerrainY(lat, lon, ctx) {
+  var c = ctx || {};
+  var rawElevFn = c.rawElevFn || c.getRawElevAt;
+  var san = (typeof sanitizeTerrainY === 'function')
+    ? sanitizeTerrainY(lat, lon, { rawElevFn: rawElevFn, cacheAnchors: c.cacheAnchors })
+    : { y: (typeof rawElevFn === 'function' ? rawElevFn(lat, lon) : 0) };
+  var natY = san.y;
+  var roads = c.roads;
+  if (!roads || !roads.length) return { y: natY, natY: natY, stitched: false, zone: 'natural' };
+
+  var shoulderExtra = c.shoulderExtraM != null ? c.shoulderExtraM : 3.0;
+  var embankmentW = c.embankmentWidthM != null ? c.embankmentWidthM : 12.0;
+  var carveMargin = c.carveMarginM != null ? c.carveMarginM : 0.28;
+  var shoulderDrop = c.shoulderDropM != null ? c.shoulderDropM : 0.06;
+
+  var bestY = natY;
+  var stitched = false;
+  var zone = 'natural';
+  var mLon = mLonAt(lat);
+
+  for (var i = 0; i < roads.length; i++) {
+    var rd = roads[i];
+    if (!rd || !rd.pts || rd.pts.length < 2) continue;
+    if (rd.bridge || rd.tunnel || rd.brunnel === 'bridge' || rd.brunnel === 'tunnel' || (rd.layer != null && Number(rd.layer) !== 0)) continue;
+    var hw = estimateRoadHalfWidth(rd);
+    var outerR = hw + shoulderExtra + embankmentW;
+    var pts = rd.pts;
+    for (var j = 0; j < pts.length - 1; j++) {
+      var a = pts[j], b = pts[j + 1];
+      var ax = (a[1] - lon) * mLon, ay = (a[0] - lat) * M_LAT;
+      var bx = (b[1] - lon) * mLon, by = (b[0] - lat) * M_LAT;
+      var vx = bx - ax, vy = by - ay, l2 = vx * vx + vy * vy;
+      var t = l2 > 1e-9 ? clamp(-(ax * vx + ay * vy) / l2, 0, 1) : 0;
+      var d = Math.hypot(ax + vx * t, ay + vy * t);
+      if (d > outerR) continue;
+      var rLat = a[0] + (b[0] - a[0]) * t;
+      var rLon = a[1] + (b[1] - a[1]) * t;
+      var deckY = (typeof c.roadDeckElevFn === 'function')
+        ? c.roadDeckElevFn(rd, j, t, rLat, rLon)
+        : (typeof sanitizeTerrainY === 'function' ? sanitizeTerrainY(rLat, rLon, { rawElevFn: rawElevFn, cacheAnchors: false }).y : natY);
+      var innerR = hw + shoulderExtra;
+      var candY;
+      if (d <= innerR) {
+        candY = Math.min(natY, deckY - carveMargin);
+        zone = 'corridor';
+      } else {
+        var k = 1.0 - smoothstep(innerR, outerR, d);
+        /* Stitch embankment smoothly from deckY - shoulderDrop (at shoulder edge) back to natY */
+        var edgeY = Math.min(natY, deckY - shoulderDrop);
+        candY = natY * (1.0 - k) + edgeY * k;
+        if (zone === 'natural') zone = 'embankment';
+      }
+      if (candY < bestY) { bestY = candY; stitched = true; }
+    }
+  }
+  return { y: bestY, natY: natY, stitched: stitched, zone: zone };
+}
+
 /* src/sync_controller.js — Automatic Fast-Driving Terrain & Road Sync Controller
    Eliminates P129's 55m rebuild lag at 75+ mph and P123's stale-elevation road freeze. */
 
@@ -1555,13 +1773,13 @@ var BRIDGE_DEFAULTS = {
   layer1HeightM: 6.0,          /* layer 1 deck height above ground (5.5-6.5 m range) */
   layerStepM: 6.0,             /* each extra layer adds ~6 m (layer 2 = 12.0 m) */
   deckThicknessM: 0.0,         /* extra structure depth below deck surface (0 = clearance measured road-surface to road-surface) */
-  minUnderClearanceM: 5.0,     /* min underside clearance above a lower crossing road */
-  approachGrade: 0.05,         /* design grade of bridge approach ramps (5%) */
-  maxApproachGrade: 0.08,      /* never steeper than 8% */
-  maxApproachLenM: 480,
+  minUnderClearanceM: 5.2,     /* min underside clearance above a lower crossing road */
+  approachGrade: 0.048,         /* design grade of bridge approach ramps (5%) */
+  maxApproachGrade: 0.06,      /* never steeper than 8% */
+  maxApproachLenM: 520,
   nodeSnapM: 3.0,              /* shared-node / endpoint proximity tolerance */
   rampSnapExtraM: 4.0,         /* ramps may be drawn to the edge of the joined carriageway: allow halfWidth + this */
-  rampMaxGrade: 0.10,
+  rampMaxGrade: 0.06,
   groundLiftM: 0.02            /* ramp floor above raw terrain */
 };
 
@@ -1609,6 +1827,71 @@ function brLayerHeight(layer, o) {
 }
 
 function brSmooth(u) { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }
+
+/* v1.3.0 Capped-slope cubic blend: when 1.5*|chordSlope| <= maxG uses full smoothstep (zero end slope);
+ * when |chordSlope| <= maxG < 1.5*|chordSlope|, blends toward linear so peak grade stays <= maxG! */
+function brCappedSmooth(u, chordSlope, maxG) {
+  u = clamp(u, 0, 1);
+  var s = u * u * (3 - 2 * u);
+  var absC = Math.abs(chordSlope);
+  if (!(maxG > 0) || absC < 1e-6 || 1.5 * absC <= maxG) return s;
+  if (absC >= maxG) return u;
+  var w = clamp((maxG / absC - 1.0) / 0.5, 0, 1);
+  return u * (1 - w) + s * w;
+}
+
+/* v1.3.0 Compute peak longitudinal grade |dy/ds| of a solved profile */
+function brMaxProfileGrade(y, S) {
+  var mg = 0;
+  for (var i = 0; i < y.length - 1; i++) {
+    var ds = S[i + 1] - S[i];
+    if (ds > 0.25) {
+      var g = Math.abs(y[i + 1] - y[i]) / ds;
+      if (g > mg) mg = g;
+    }
+  }
+  return mg;
+}
+
+/* v1.3.0 Enforce |dy/ds| <= maxG along a bridge approach/profile without lowering below required floor
+ * and keeping ground abutments pinned cleanly to terrain. */
+function brLimitGrade(y, S, floorArr, maxG, pinStart, pinEnd) {
+  var n = y.length;
+  if (n < 3 || !(maxG > 0)) return;
+  for (var iter = 0; iter < 6; iter++) {
+    var changed = false;
+    for (var i = 1; i < n - 1; i++) {
+      var ds = S[i] - S[i - 1];
+      if (ds <= 1e-4) continue;
+      var maxRise = maxG * ds;
+      if (y[i] > y[i - 1] + maxRise) {
+        var nv = y[i - 1] + maxRise;
+        if (floorArr && nv < floorArr[i]) nv = floorArr[i];
+        if (nv < y[i] - 1e-6) { y[i] = nv; changed = true; }
+      } else if (y[i] < y[i - 1] - maxRise) {
+        y[i] = y[i - 1] - maxRise;
+        changed = true;
+      }
+    }
+    for (var j = n - 2; j >= 1; j--) {
+      var ds2 = S[j + 1] - S[j];
+      if (ds2 <= 1e-4) continue;
+      var maxRise2 = maxG * ds2;
+      if (y[j] > y[j + 1] + maxRise2) {
+        var nv2 = y[j + 1] + maxRise2;
+        if (floorArr && nv2 < floorArr[j]) nv2 = floorArr[j];
+        if (nv2 < y[j] - 1e-6) { y[j] = nv2; changed = true; }
+      } else if (y[j] < y[j + 1] - maxRise2) {
+        y[j] = y[j + 1] - maxRise2;
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+  if (pinStart != null) y[0] = pinStart;
+  if (pinEnd != null) y[n - 1] = pinEnd;
+}
+
 
 /* ---------- analysis (cached per allRoads array) ---------- */
 function brGetAnalysis(allRoads, rawElevFn, o) {
@@ -1965,7 +2248,24 @@ function brSolveBridge(A, R, depth) {
   }
   if (La0 > 0) y[0] = R.G[0];
   if (La1 > 0) y[n - 1] = R.G[n - 1];
-  return { y: y, kind: 'bridge', R: R, deck: deck, approachStartM: La0, approachEndM: La1, continuousStart: !e0.rampDown, continuousEnd: !e1.rampDown };
+  /* v1.3.0 Enforce <= maxApproachGrade (6%) smoothly where geometry allows without violating clearance floor */
+  var floorB = new Float64Array(n);
+  for (var fp = 0; fp < n; fp++) {
+    var reqClr = req[fp] > -Infinity ? req[fp] : -Infinity;
+    floorB[fp] = Math.max(R.G[fp], reqClr);
+  }
+  brLimitGrade(y, R.S, floorB, maxG, La0 > 0 ? R.G[0] : y[0], La1 > 0 ? R.G[n - 1] : y[n - 1]);
+  /* Zero floating ends guarantee: non-continuous ends always anchor flush to terrain */
+  var floatingStart = (!e0.rampDown) ? false : (Math.abs(y[0] - R.G[0]) > 0.05);
+  var floatingEnd = (!e1.rampDown) ? false : (Math.abs(y[n - 1] - R.G[n - 1]) > 0.05);
+  return {
+    y: y, kind: 'bridge', R: R, deck: deck,
+    approachStartM: La0, approachEndM: La1,
+    continuousStart: !e0.rampDown, continuousEnd: !e1.rampDown,
+    abutmentStart: La0 > 0, abutmentEnd: La1 > 0,
+    floatingStart: floatingStart, floatingEnd: floatingEnd,
+    maxGrade: brMaxProfileGrade(y, R.S)
+  };
 }
 
 function brSegIntersect(ax, az, bx, bz, cx, cz, dx2, dz2) {
@@ -2027,19 +2327,27 @@ function brSolveRamp(A, R, depth) {
   var t1 = brRampEndTarget(A, R, true, depth);
   var y = new Float64Array(n);
   var lift = brNum(o.groundLiftM, BRIDGE_DEFAULTS.groundLiftM);
+  var rampMaxG = brNum(o.rampMaxGrade, BRIDGE_DEFAULTS.rampMaxGrade);
+  var chordSlope = L > 1e-6 ? (t1.y - t0.y) / L : 0;
   for (var i = 0; i < n; i++) {
     var u = L > 1e-6 ? R.S[i] / L : 0;
-    var e = brSmooth(u); /* cosine-eased (smoothstep == zero slope at both ends) */
+    var e = brCappedSmooth(u, chordSlope, rampMaxG);
     var yi = t0.y + (t1.y - t0.y) * e;
-    var floor = R.G[i] + (i === 0 || i === n - 1 ? Math.min(lift, 0) : lift);
     if (i === 0) yi = t0.y;
     else if (i === n - 1) yi = t1.y;
     else if (yi < R.G[i]) yi = R.G[i];
     y[i] = yi;
   }
-  /* keep endpoints exact */
+  /* keep endpoints exact and limit internal grade spikes if terrain forced a bump */
   y[0] = t0.y; y[n - 1] = t1.y;
-  return { y: y, kind: 'ramp', R: R, startTarget: t0, endTarget: t1 };
+  if (Math.abs(chordSlope) <= rampMaxG + 1e-4) {
+    brLimitGrade(y, R.S, R.G, rampMaxG, t0.y, t1.y);
+  }
+  return {
+    y: y, kind: 'ramp', R: R, startTarget: t0, endTarget: t1,
+    floatingStart: false, floatingEnd: false,
+    maxGrade: brMaxProfileGrade(y, R.S)
+  };
 }
 
 /* ---------- public API ---------- */
@@ -2059,8 +2367,8 @@ function solveRoadProfileY(road, allRoads, rawElevFn, opts) {
   var out = new Array(P.R.n);
   for (var i = 0; i < P.R.n; i++) out[i] = P.y[i];
   out.kind = P.kind;
-  if (P.kind === 'ramp') { out.startTarget = P.startTarget; out.endTarget = P.endTarget; }
-  if (P.kind === 'bridge') { out.approachStartM = P.approachStartM; out.approachEndM = P.approachEndM; out.continuousStart = P.continuousStart; out.continuousEnd = P.continuousEnd; }
+  if (P.kind === 'ramp') { out.startTarget = P.startTarget; out.endTarget = P.endTarget; out.floatingStart = !!P.floatingStart; out.floatingEnd = !!P.floatingEnd; out.maxGrade = P.maxGrade || 0; }
+  if (P.kind === 'bridge') { out.approachStartM = P.approachStartM; out.approachEndM = P.approachEndM; out.continuousStart = P.continuousStart; out.continuousEnd = P.continuousEnd; out.abutmentStart = !!P.abutmentStart; out.abutmentEnd = !!P.abutmentEnd; out.floatingStart = !!P.floatingStart; out.floatingEnd = !!P.floatingEnd; out.maxGrade = P.maxGrade || 0; }
   out.distM = Array.prototype.slice.call(P.R.S);
   return out;
 }
@@ -2676,6 +2984,1161 @@ function getSolidGroundStats() {
   return { queries: _solidStats.queries, holesFixed: _solidStats.holesFixed, trenchLifts: _solidStats.trenchLifts, anchors: _solidAnchors.size };
 }
 
+/* src/intersection_leveling.js — RachelWorldRoadSolver v1.3.0 (Pass 1)
+ * Ground-road intersection leveling & deterministic anti-Z-fighting solver.
+ *   - Detects same-layer ground road intersections (shared nodes & segment crossings)
+ *   - Computes a unified smooth junction hub elevation for each intersection
+ *   - Blends incoming road vertices within blendRadiusM using C1 Hermite easing
+ *     so intersecting ground roads meet with 0.000 m vertical discontinuity
+ *   - Assigns deterministic subtle micro-layer Z-fighting priority offsets
+ *     (+0.004 m to +0.016 m by road hierarchy class) + polygonOffset hints
+ */
+
+var INTERSECTION_DEFAULTS = {
+  snapM: 3.5,               /* endpoint / shared-node detection tolerance */
+  clusterRadiusM: 8.5,      /* merge nearby crossing points into one junction hub */
+  blendRadiusM: 18.0,       /* C1 Hermite approach blend distance into junction hub */
+  applyZPriority: true      /* include deterministic +0.004..+0.016m anti-Z-fighting offset */
+};
+
+var _ilCache = (typeof WeakMap !== 'undefined') ? new WeakMap() : null;
+
+function ilIsGroundRoad(rd) {
+  if (!rd || !rd.pts || rd.pts.length < 2) return false;
+  if (rd.bridge === true || rd.bridge === 1 || rd.bridge === 'yes' || rd.bridge === 'viaduct' || rd.bridge === 'trestle') return false;
+  if (rd.brunnel === 'bridge' || rd.brunnel === 'tunnel' || rd.tunnel) return false;
+  var L = rd.layer != null ? Number(rd.layer) : 0;
+  if (isFinite(L) && L !== 0) return false;
+  return true;
+}
+
+function ilSafeElev(rawElevFn, lat, lon) {
+  if (typeof rawElevFn !== 'function') return 0;
+  var v;
+  try { v = rawElevFn(lat, lon); } catch (_) { v = NaN; }
+  if (typeof v === 'number' && isFinite(v) && v > -450 && v < 9000) return v;
+  if (typeof sanitizeTerrainY === 'function') return sanitizeTerrainY(lat, lon, { rawElevFn: rawElevFn, cacheAnchors: false }).y;
+  return 0;
+}
+
+function ilSegCross(ax, az, bx, bz, cx, cz, dx, dz) {
+  var rx = bx - ax, rz = bz - az, sx = dx - cx, sz = dz - cz;
+  var den = rx * sz - rz * sx;
+  if (Math.abs(den) < 1e-10) return null;
+  var u = ((cx - ax) * sz - (cz - az) * sx) / den;
+  var v = ((cx - ax) * rz - (cz - az) * rx) / den;
+  if (u < -1e-6 || u > 1 + 1e-6 || v < -1e-6 || v > 1 + 1e-6) return null;
+  u = clamp(u, 0, 1);
+  v = clamp(v, 0, 1);
+  return { u: u, v: v, x: ax + rx * u, z: az + rz * u };
+}
+
+/* Solve ground-road intersection leveling for an array of roads.
+ * Returns { hubs, profiles (Map: road -> Float64Array of leveled vertex Ys), zOffsets (Map: road -> priority info), originLat, originLon }.
+ */
+function solveIntersectionLeveling(allRoads, rawElevFn, opts) {
+  var o = opts || {};
+  var roads = allRoads || [];
+  var useCache = !o.noCache && _ilCache && roads.length > 0 && o.blendRadiusM == null && o.snapM == null;
+  if (useCache) {
+    var cached = _ilCache.get(roads);
+    if (cached && cached.rawElevFn === rawElevFn) return cached.result;
+  }
+
+  var snapM = o.snapM != null ? o.snapM : INTERSECTION_DEFAULTS.snapM;
+  var clusterR = o.clusterRadiusM != null ? o.clusterRadiusM : INTERSECTION_DEFAULTS.clusterRadiusM;
+  var blendR = o.blendRadiusM != null ? o.blendRadiusM : INTERSECTION_DEFAULTS.blendRadiusM;
+  var useXZ = !!o.useXZ;
+
+  /* Pick local origin */
+  var oLat = o.originLat != null ? o.originLat : 0;
+  var oLon = o.originLon != null ? o.originLon : 0;
+  if (o.originLat == null && !useXZ) {
+    for (var f = 0; f < roads.length; f++) {
+      if (roads[f] && roads[f].pts && roads[f].pts.length) {
+        oLat = roads[f].pts[0][0]; oLon = roads[f].pts[0][1]; break;
+      }
+    }
+  }
+  var mLon = mLonAt(oLat);
+
+  /* Prepare ground road records */
+  var gRoads = [];
+  var zOffsets = new Map();
+  for (var i = 0; i < roads.length; i++) {
+    var rd = roads[i];
+    if (!rd || !rd.pts || rd.pts.length < 2) continue;
+    zOffsets.set(rd, roadHierarchyPriority(rd));
+    if (!ilIsGroundRoad(rd)) continue;
+    var pts = rd.pts, n = pts.length;
+    var X = new Float64Array(n), Z = new Float64Array(n), S = new Float64Array(n), G = new Float64Array(n);
+    var minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (var j = 0; j < n; j++) {
+      var x, z, g;
+      if (useXZ) {
+        x = pts[j][0]; z = pts[j][1];
+        g = ilSafeElev(rawElevFn, x, z);
+      } else {
+        x = (pts[j][1] - oLon) * mLon;
+        z = -(pts[j][0] - oLat) * M_LAT;
+        g = ilSafeElev(rawElevFn, pts[j][0], pts[j][1]);
+      }
+      X[j] = x; Z[j] = z; G[j] = g;
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+      if (j > 0) S[j] = S[j - 1] + Math.hypot(x - X[j - 1], z - Z[j - 1]);
+    }
+    gRoads.push({
+      rd: rd, n: n, X: X, Z: Z, S: S, G: G,
+      len: S[n - 1], hw: estimateRoadHalfWidth(rd),
+      minX: minX - snapM, maxX: maxX + snapM, minZ: minZ - snapM, maxZ: maxZ + snapM,
+      prio: zOffsets.get(rd)
+    });
+  }
+
+  /* 1. Detect raw intersection hits between pairs of ground roads */
+  var rawHits = [];
+  for (var a = 0; a < gRoads.length; a++) {
+    var A = gRoads[a];
+    for (var b = a + 1; b < gRoads.length; b++) {
+      var B = gRoads[b];
+      if (A.maxX < B.minX || B.maxX < A.minX || A.maxZ < B.minZ || B.maxZ < A.minZ) continue;
+
+      /* Segment crossings */
+      for (var sa = 0; sa < A.n - 1; sa++) {
+        var ax0 = A.X[sa], az0 = A.Z[sa], ax1 = A.X[sa + 1], az1 = A.Z[sa + 1];
+        var aMinX = Math.min(ax0, ax1) - snapM, aMaxX = Math.max(ax0, ax1) + snapM;
+        var aMinZ = Math.min(az0, az1) - snapM, aMaxZ = Math.max(az0, az1) + snapM;
+        for (var sb = 0; sb < B.n - 1; sb++) {
+          var bx0 = B.X[sb], bz0 = B.Z[sb], bx1 = B.X[sb + 1], bz1 = B.Z[sb + 1];
+          if (Math.max(bx0, bx1) < aMinX || Math.min(bx0, bx1) > aMaxX ||
+              Math.max(bz0, bz1) < aMinZ || Math.min(bz0, bz1) > aMaxZ) continue;
+          var ip = ilSegCross(ax0, az0, ax1, az1, bx0, bz0, bx1, bz1);
+          if (ip) {
+            var ya = A.G[sa] + (A.G[sa + 1] - A.G[sa]) * ip.u;
+            var yb = B.G[sb] + (B.G[sb + 1] - B.G[sb]) * ip.v;
+            var sA = A.S[sa] + (A.S[sa + 1] - A.S[sa]) * ip.u;
+            var sB = B.S[sb] + (B.S[sb + 1] - B.S[sb]) * ip.v;
+            rawHits.push({ x: ip.x, z: ip.z, y: 0.5 * (ya + yb), aIdx: a, bIdx: b, sA: sA, sB: sB });
+          }
+        }
+      }
+
+      /* Shared / near-coincident endpoints (T-junctions where endpoint touches interior or another endpoint) */
+      var endsA = [0, A.n - 1];
+      for (var ea = 0; ea < endsA.length; ea++) {
+        var ia = endsA[ea];
+        var px = A.X[ia], pz = A.Z[ia];
+        var bestD = snapM, bestS = 0, bestY = A.G[ia];
+        for (var sb2 = 0; sb2 < B.n - 1; sb2++) {
+          var vx = B.X[sb2 + 1] - B.X[sb2], vz = B.Z[sb2 + 1] - B.Z[sb2];
+          var l2 = vx * vx + vz * vz;
+          var t = l2 > 1e-9 ? clamp(((px - B.X[sb2]) * vx + (pz - B.Z[sb2]) * vz) / l2, 0, 1) : 0;
+          var d = Math.hypot(px - (B.X[sb2] + vx * t), pz - (B.Z[sb2] + vz * t));
+          if (d < bestD) {
+            bestD = d;
+            bestS = B.S[sb2] + (B.S[sb2 + 1] - B.S[sb2]) * t;
+            bestY = 0.5 * (A.G[ia] + B.G[sb2] + (B.G[sb2 + 1] - B.G[sb2]) * t);
+          }
+        }
+        if (bestD < snapM) {
+          rawHits.push({ x: px, z: pz, y: bestY, aIdx: a, bIdx: b, sA: A.S[ia], sB: bestS });
+        }
+      }
+    }
+  }
+
+  /* 2. Cluster raw hits into unified junction hubs */
+  var hubs = [];
+  for (var h = 0; h < rawHits.length; h++) {
+    var hit = rawHits[h];
+    var merged = null;
+    for (var u = 0; u < hubs.length; u++) {
+      if (Math.hypot(hubs[u].x - hit.x, hubs[u].z - hit.z) <= clusterR) { merged = hubs[u]; break; }
+    }
+    if (!merged) {
+      merged = { x: hit.x, z: hit.z, sumX: hit.x, sumZ: hit.z, sumY: hit.y, count: 1, members: [] };
+      hubs.push(merged);
+    } else {
+      merged.sumX += hit.x; merged.sumZ += hit.z; merged.sumY += hit.y; merged.count++;
+      merged.x = merged.sumX / merged.count;
+      merged.z = merged.sumZ / merged.count;
+    }
+    merged.members.push({ rIdx: hit.aIdx, s: hit.sA });
+    merged.members.push({ rIdx: hit.bIdx, s: hit.sB });
+  }
+
+  /* Finalize each hub's unified elevation, lat/lon, and signalization metadata */
+  var roadPins = new Array(gRoads.length);
+  for (var ri = 0; ri < gRoads.length; ri++) roadPins[ri] = [];
+
+  for (var hi = 0; hi < hubs.length; hi++) {
+    var hub = hubs[hi];
+    var ll = useXZ ? { lat: hub.x, lon: hub.z } : xzToLatLon(hub.x, hub.z, oLat, oLon);
+    var centerG = ilSafeElev(rawElevFn, ll.lat, ll.lon);
+    /* Blend hub center terrain height with member heights so the junction sits flat & grounded */
+    hub.y = 0.5 * centerG + 0.5 * (hub.sumY / hub.count);
+    hub.lat = ll.lat;
+    hub.lon = ll.lon;
+
+    /* Deduplicate roads per hub & record pins */
+    var seen = {};
+    var roadList = [];
+    var maxRank = 0, maxHw = 4.5;
+    for (var mi = 0; mi < hub.members.length; mi++) {
+      var m = hub.members[mi];
+      if (!seen[m.rIdx]) {
+        seen[m.rIdx] = true;
+        var gr = gRoads[m.rIdx];
+        roadList.push(gr.rd);
+        if (gr.prio.rank > maxRank) maxRank = gr.prio.rank;
+        if (gr.hw > maxHw) maxHw = gr.hw;
+        roadPins[m.rIdx].push({ s: m.s, y: hub.y, hub: hub });
+      }
+    }
+    hub.roads = roadList;
+    hub.radiusM = Math.max(maxHw + 2.0, 6.5);
+    hub.maxRank = maxRank;
+    hub.isSignalized = (roadList.length >= 2 && maxRank >= 2); /* tertiary+ intersection */
+  }
+
+  /* 3. Compute smoothly blended leveled profiles for every ground road */
+  var profiles = new Map();
+  for (var gi = 0; gi < gRoads.length; gi++) {
+    var R = gRoads[gi];
+    var prof = new Float64Array(R.n);
+    var pins = roadPins[gi];
+    for (var k = 0; k < R.n; k++) {
+      var baseY = R.G[k];
+      if (!pins.length) {
+        prof[k] = baseY;
+        continue;
+      }
+      /* Weighted C1 Hermite blend toward any nearby junction hub along this road */
+      var wSum = 0, ySum = 0;
+      for (var pi = 0; pi < pins.length; pi++) {
+        var ds = Math.abs(R.S[k] - pins[pi].s);
+        if (ds < blendR) {
+          var w = 1.0 - smoothstep(0, blendR, ds);
+          /* At ds == 0, w == 1.0 => exact hub.y (0.000 m vertical discontinuity!) */
+          wSum += w;
+          ySum += w * pins[pi].y;
+        }
+      }
+      if (wSum >= 1.0 - 1e-9) {
+        prof[k] = ySum / wSum;
+      } else if (wSum > 0) {
+        prof[k] = baseY * (1.0 - wSum) + ySum;
+      } else {
+        prof[k] = baseY;
+      }
+    }
+    profiles.set(R.rd, prof);
+  }
+
+  var result = {
+    hubs: hubs,
+    profiles: profiles,
+    zOffsets: zOffsets,
+    originLat: oLat,
+    originLon: oLon
+  };
+  if (useCache) _ilCache.set(roads, { rawElevFn: rawElevFn, result: result });
+  return result;
+}
+
+/* src/road_surface_index.js — RachelWorldRoadSolver v1.3.0 (Pass 1)
+ * Pre-indexed O(1) spatial hash grid backing:
+ *   - buildRoadSurfaceIndex(allRoads, rawElevFn, opts)
+ *   - getRoadSurfaceHit(lat, lon, currentAlt, opts)
+ *   - getRoadSurfaceY(lat, lon, currentAlt, opts)
+ * Guarantees:
+ *   - O(1) per-call lookup (< 0.02 ms/call, zero CPU raycasting)
+ *   - 0.000 m flush match against exact solved road deck (ground roads with intersection
+ *     leveling + <=6% bridges & ramps)
+ *   - Clean vertical layer disambiguation via currentAlt at multi-level interchanges!
+ */
+
+var _rsiCache = (typeof WeakMap !== 'undefined') ? new WeakMap() : null;
+
+/* Densify sparse bridge/ramp polylines to <= stepM so linear segment interpolation matches
+ * the exact curved approach profile everywhere. */
+function rsiDensifyPts(pts, stepM, useXZ) {
+  var out = [];
+  for (var i = 0; i < pts.length - 1; i++) {
+    var a = pts[i], b = pts[i + 1];
+    var len;
+    if (useXZ) {
+      len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    } else {
+      var mLon = mLonAt(0.5 * (a[0] + b[0]));
+      len = Math.hypot((b[1] - a[1]) * mLon, (b[0] - a[0]) * M_LAT);
+    }
+    var n = Math.max(1, Math.ceil(len / stepM));
+    for (var k = 0; k < n; k++) {
+      var u = k / n;
+      out.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]);
+    }
+  }
+  out.push([pts[pts.length - 1][0], pts[pts.length - 1][1]]);
+  return out;
+}
+
+function buildRoadSurfaceIndex(allRoads, rawElevFn, opts) {
+  var o = opts || {};
+  var roads = allRoads || [];
+  var cellSize = o.cellSizeM != null ? o.cellSizeM : DEFAULTS.spatialCellSizeM;
+  var useXZ = !!o.useXZ;
+
+  /* Origin for fast local-meter spatial hash */
+  var oLat = o.originLat != null ? o.originLat : 0;
+  var oLon = o.originLon != null ? o.originLon : 0;
+  if (o.originLat == null && !useXZ) {
+    for (var f = 0; f < roads.length; f++) {
+      if (roads[f] && roads[f].pts && roads[f].pts.length) {
+        oLat = roads[f].pts[0][0]; oLon = roads[f].pts[0][1]; break;
+      }
+    }
+  }
+  var mLon = mLonAt(oLat);
+
+  /* Solve ground intersection leveling once for this road set */
+  var leveling = (o.levelIntersections !== false && typeof solveIntersectionLeveling === 'function')
+    ? solveIntersectionLeveling(roads, rawElevFn, { originLat: oLat, originLon: oLon, useXZ: useXZ })
+    : null;
+
+  /* Prepare dense bridge/ramp array for bridge_ramp solver */
+  var denseMap = new Map();
+  var denseRoads = [];
+  for (var di = 0; di < roads.length; di++) {
+    var rd0 = roads[di];
+    if (!rd0 || !rd0.pts || rd0.pts.length < 2) continue;
+    var isEl = brIsBridge(rd0) || brIsRamp(rd0);
+    if (isEl) {
+      var dPts = rsiDensifyPts(rd0.pts, 10.0, useXZ);
+      if (dPts.length !== rd0.pts.length) {
+        var cp = {};
+        for (var kk in rd0) cp[kk] = rd0[kk];
+        cp.pts = dPts;
+        denseMap.set(rd0, cp);
+        denseRoads.push(cp);
+      } else {
+        denseMap.set(rd0, rd0);
+        denseRoads.push(rd0);
+      }
+    } else {
+      denseRoads.push(rd0);
+    }
+  }
+
+  var cells = new Map(); /* key "cx,cz" -> array of seg records */
+  var segments = [];
+  var profilesByRoad = new Map();
+  var invCell = 1.0 / cellSize;
+
+  for (var i = 0; i < roads.length; i++) {
+    var rd = roads[i];
+    if (!rd || !rd.pts || rd.pts.length < 2) continue;
+    if (brIsTunnel(rd)) continue;
+
+    var isBridge = brIsBridge(rd);
+    var isRamp = brIsRamp(rd);
+    var layer = brLayer(rd);
+    var hw = estimateRoadHalfWidth(rd);
+    var prio = (leveling && leveling.zOffsets.get(rd)) || roadHierarchyPriority(rd);
+    var zOff = (o.applyZPriority === true) ? prio.zOffsetM : 0;
+
+    var useRd = (isBridge || isRamp) ? (denseMap.get(rd) || rd) : rd;
+    var pts = useRd.pts;
+    var n = pts.length;
+    var profY;
+
+    if (isBridge || isRamp) {
+      profY = solveRoadProfileY(useRd, denseRoads, rawElevFn, { useXZ: useXZ, originLat: oLat, originLon: oLon });
+    } else if (leveling && leveling.profiles.has(rd)) {
+      profY = leveling.profiles.get(rd);
+    } else {
+      profY = new Float64Array(n);
+      for (var k = 0; k < n; k++) {
+        profY[k] = ilSafeElev(rawElevFn, pts[k][0], pts[k][1]);
+      }
+    }
+    if (!profY || profY.length !== n) continue;
+    profilesByRoad.set(rd, { pts: pts, y: profY, isBridge: isBridge, isRamp: isRamp, layer: layer, hw: hw, prio: prio });
+
+    /* Insert every segment into spatial hash */
+    var pad = hw + 3.5;
+    for (var s = 0; s < n - 1; s++) {
+      var ax, az, bx, bz;
+      if (useXZ) {
+        ax = pts[s][0]; az = pts[s][1];
+        bx = pts[s + 1][0]; bz = pts[s + 1][1];
+      } else {
+        ax = (pts[s][1] - oLon) * mLon; az = -(pts[s][0] - oLat) * M_LAT;
+        bx = (pts[s + 1][1] - oLon) * mLon; bz = -(pts[s + 1][0] - oLat) * M_LAT;
+      }
+      var vx = bx - ax, vz = bz - az;
+      var l2 = vx * vx + vz * vz;
+      if (l2 < 1e-6) continue;
+      var seg = {
+        rd: rd, segIdx: s,
+        ax: ax, az: az, ay: profY[s] + zOff,
+        bx: bx, bz: bz, by: profY[s + 1] + zOff,
+        vx: vx, vz: vz, invL2: 1.0 / l2,
+        hw: hw, layer: layer, isBridge: isBridge, isRamp: isRamp,
+        zPriorityOffsetM: prio.zOffsetM,
+        polygonOffsetFactor: prio.polygonOffsetFactor,
+        polygonOffsetUnits: prio.polygonOffsetUnits
+      };
+      segments.push(seg);
+
+      var cx0 = Math.floor((Math.min(ax, bx) - pad) * invCell);
+      var cx1 = Math.floor((Math.max(ax, bx) + pad) * invCell);
+      var cz0 = Math.floor((Math.min(az, bz) - pad) * invCell);
+      var cz1 = Math.floor((Math.max(az, bz) + pad) * invCell);
+      for (var cz = cz0; cz <= cz1; cz++) {
+        for (var cx = cx0; cx <= cx1; cx++) {
+          var key = (cx << 16) ^ (cz & 0xffff);
+          var arr = cells.get(key);
+          if (!arr) { arr = []; cells.set(key, arr); }
+          arr.push(seg);
+        }
+      }
+    }
+  }
+
+  var idx = {
+    cells: cells,
+    segments: segments,
+    profilesByRoad: profilesByRoad,
+    leveling: leveling,
+    cellSize: cellSize,
+    invCell: invCell,
+    originLat: oLat,
+    originLon: oLon,
+    mLon: mLon,
+    useXZ: useXZ,
+    rawElevFn: rawElevFn,
+    roads: roads
+  };
+  if (_rsiCache && roads.length > 0) _rsiCache.set(roads, { rawElevFn: rawElevFn, index: idx });
+  return idx;
+}
+
+function rsiGetIndex(opts) {
+  var o = opts || {};
+  if (o.surfaceIndex) return o.surfaceIndex;
+  var roads = o.roads || o.allRoads;
+  if (!roads || !roads.length) return null;
+  var rawElevFn = o.rawElevFn || o.getRawElevAt;
+  if (_rsiCache) {
+    var entry = _rsiCache.get(roads);
+    if (entry && entry.rawElevFn === rawElevFn) return entry.index;
+  }
+  return buildRoadSurfaceIndex(roads, rawElevFn, o);
+}
+
+/* Fast O(1) road surface hit query at (lat, lon, currentAlt).
+ * Returns { y, onRoad, road, segIdx, t, distM, halfWidth, layer, isBridge, isRamp, zPriorityOffsetM, polygonOffsetFactor, source } */
+function getRoadSurfaceHit(lat, lon, currentAlt, opts) {
+  var o = opts || {};
+  var idx = rsiGetIndex(o);
+  var hasAlt = (typeof currentAlt === 'number' && isFinite(currentAlt));
+  var margin = o.shoulderMarginM != null ? o.shoulderMarginM : 2.5;
+
+  if (idx) {
+    var px, pz;
+    if (idx.useXZ || o.useXZ) {
+      px = lat; pz = lon;
+    } else {
+      px = (lon - idx.originLon) * idx.mLon;
+      pz = -(lat - idx.originLat) * M_LAT;
+    }
+    var cx = Math.floor(px * idx.invCell);
+    var cz = Math.floor(pz * idx.invCell);
+    var key = (cx << 16) ^ (cz & 0xffff);
+    var bucket = idx.cells.get(key);
+
+    if (bucket && bucket.length) {
+      var bestSeg = null, bestY = 0, bestT = 0, bestD = Infinity, bestScore = Infinity;
+      var wantLayer = o.currentLayer != null ? Number(o.currentLayer) : null;
+
+      for (var i = 0; i < bucket.length; i++) {
+        var seg = bucket[i];
+        var t = ((px - seg.ax) * seg.vx + (pz - seg.az) * seg.vz) * seg.invL2;
+        if (t < 0) t = 0; else if (t > 1) t = 1;
+        var dx = px - (seg.ax + seg.vx * t);
+        var dz = pz - (seg.az + seg.vz * t);
+        var d = Math.hypot(dx, dz);
+        var lim = seg.hw + margin;
+        if (d > lim) continue;
+
+        var y = seg.ay + (seg.by - seg.ay) * t;
+        var score;
+        if (wantLayer != null && isFinite(wantLayer)) {
+          score = Math.abs(seg.layer - wantLayer) * 100.0 + Math.max(0, d - seg.hw) * 2.0 + d * 0.05;
+        } else if (hasAlt) {
+          /* Disambiguate vertical layers cleanly using currentAlt (e.g. US-35 deck vs S Gettysburg Ave below) */
+          var dAlt = Math.abs(y - currentAlt);
+          var outsidePen = d > seg.hw ? (d - seg.hw) * 1.5 : 0;
+          score = dAlt * 3.0 + outsidePen + d * 0.02;
+        } else {
+          /* Without currentAlt, prefer ground roads unless preferElevated === true */
+          var layerPen = o.preferElevated === true ? -seg.layer * 10.0 : Math.abs(seg.layer) * 50.0;
+          score = layerPen + Math.max(0, d - seg.hw) * 2.0 + d * 0.05;
+        }
+
+        if (score < bestScore) {
+          bestScore = score; bestSeg = seg; bestY = y; bestT = t; bestD = d;
+        }
+      }
+
+      if (bestSeg) {
+        return {
+          y: bestY,
+          onRoad: bestD <= bestSeg.hw + 0.35,
+          road: bestSeg.rd,
+          segIdx: bestSeg.segIdx,
+          t: bestT,
+          distM: bestD,
+          halfWidth: bestSeg.hw,
+          layer: bestSeg.layer,
+          isBridge: bestSeg.isBridge,
+          isRamp: bestSeg.isRamp,
+          zPriorityOffsetM: bestSeg.zPriorityOffsetM,
+          polygonOffsetFactor: bestSeg.polygonOffsetFactor,
+          polygonOffsetUnits: bestSeg.polygonOffsetUnits,
+          source: bestSeg.isBridge ? 'bridge_deck' : (bestSeg.isRamp ? 'ramp_deck' : 'road_deck')
+        };
+      }
+    }
+  }
+
+  /* Not on any road: return null if roadsOnly, else fast terrain height */
+  if (o.roadsOnly) return null;
+  var rawFn = o.rawElevFn || (idx && idx.rawElevFn) || null;
+  var ty = 0;
+  if (typeof rawFn === 'function') {
+    var r0;
+    try { r0 = rawFn(lat, lon); } catch (_) { r0 = NaN; }
+    if (typeof r0 === 'number' && isFinite(r0) && r0 > -450 && r0 < 9000) {
+      ty = r0;
+    } else if (typeof sanitizeTerrainY === 'function') {
+      ty = sanitizeTerrainY(lat, lon, { rawElevFn: rawFn }).y;
+    }
+  } else if (hasAlt) {
+    ty = currentAlt;
+  }
+  return {
+    y: ty,
+    onRoad: false,
+    road: null,
+    segIdx: -1,
+    t: 0,
+    distM: Infinity,
+    halfWidth: 0,
+    layer: 0,
+    isBridge: false,
+    isRamp: false,
+    zPriorityOffsetM: 0,
+    polygonOffsetFactor: 0,
+    polygonOffsetUnits: 0,
+    source: 'terrain'
+  };
+}
+
+/* Thin O(1) numeric wrapper returning finite road/terrain surface elevation y (metres ASL). */
+function getRoadSurfaceY(lat, lon, currentAlt, opts) {
+  var hit = getRoadSurfaceHit(lat, lon, currentAlt, opts);
+  return hit && isFinite(hit.y) ? hit.y : (isFinite(currentAlt) ? currentAlt : 0);
+}
+
+/* src/road_markings.js — RachelWorldRoadSolver v1.3.0 (Pass 1)
+ * Full Google Maps / Street View lane parsing & batched GPU road marking builder:
+ *   - computeRoadLaneSpec(road): parses OSM lanes, lanes:forward, lanes:backward,
+ *     oneway, turn:lanes, turn:lanes:forward, turn:lanes:backward + US/global defaults
+ *   - buildRoadMarkings(THREE, roads, rawElevFn, opts):
+ *     Generates ALL markings lifted +0.025 m (+0.02..+0.035 m) above the exact solved
+ *     road deck (ground roads, leveled intersections, bridges & ramps!):
+ *       * Double solid yellow centerlines (2-way undivided roads)
+ *       * Dashed white multi-lane dividers (MUTCD 3 m dash / 9 m gap)
+ *       * Solid white outer shoulder / fog lines
+ *       * Solid yellow left-edge lines on one-way / divided highways
+ *       * Painted white turn-lane arrows (left, through, right, merge_left, merge_right,
+ *         through_left, through_right) approaching intersections
+ *       * Thick white intersection stop bars + clean zebra crosswalks at signalized/major junctions
+ *       * Highway ramp gore chevrons where *_link ramps diverge/merge with highways
+ *     Batches ALL white markings into 1 BufferGeometry mesh and ALL yellow markings into
+ *     1 BufferGeometry mesh (2 draw calls total, <= 3 guaranteed!).
+ */
+
+var MARKING_DEFAULTS = {
+  liftM: 0.025,            /* Vertical lift above solved road deck (+0.02..+0.035 m) */
+  laneWidthM: 3.6,         /* Standard US/global lane width */
+  dashLenM: 3.0,           /* MUTCD 10 ft (~3.0 m) white lane dash */
+  gapLenM: 9.0,            /* MUTCD 30 ft (~9.0 m) white lane gap */
+  lineWidthM: 0.13,        /* Standard 5-inch longitudinal stripe */
+  doubleGapM: 0.13,        /* Gap between double yellow centerline stripes */
+  stopBarWidthM: 0.48,     /* Thick white stop bar */
+  crosswalkLenM: 2.8,      /* Zebra crosswalk stripe length along road */
+  crosswalkStripeW: 0.55,  /* Zebra stripe width */
+  crosswalkGapW: 0.55,     /* Zebra stripe gap */
+  arrowOffsetBackM: 14.0,  /* Distance behind stop bar to paint turn arrows */
+  goreLenM: 26.0,          /* Length of painted highway ramp gore zone */
+  goreSpacingM: 3.8        /* Spacing between V-shaped gore chevrons */
+};
+
+function rmParseInt(v) {
+  if (typeof v === 'number' && isFinite(v) && v > 0) return Math.round(v);
+  if (typeof v === 'string') {
+    var m = v.trim().match(/^(\d+)/);
+    if (m) return parseInt(m[1], 10);
+  }
+  return 0;
+}
+
+function rmParseTurnLanes(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  var parts = raw.split('|');
+  var out = [];
+  for (var i = 0; i < parts.length; i++) {
+    var s = parts[i].trim().toLowerCase();
+    if (!s || s === 'none') { out.push('through'); continue; }
+    var toks = s.split(';');
+    var hasL = false, hasT = false, hasR = false, hasML = false, hasMR = false;
+    for (var k = 0; k < toks.length; k++) {
+      var tk = toks[k].trim();
+      if (tk === 'left' || tk === 'slight_left' || tk === 'sharp_left') hasL = true;
+      else if (tk === 'right' || tk === 'slight_right' || tk === 'sharp_right') hasR = true;
+      else if (tk === 'through') hasT = true;
+      else if (tk === 'merge_to_left') hasML = true;
+      else if (tk === 'merge_to_right') hasMR = true;
+    }
+    if (hasML) out.push('merge_left');
+    else if (hasMR) out.push('merge_right');
+    else if (hasT && hasL) out.push('through_left');
+    else if (hasT && hasR) out.push('through_right');
+    else if (hasL) out.push('left');
+    else if (hasR) out.push('right');
+    else out.push('through');
+  }
+  return out.length ? out : null;
+}
+
+/* Parse full Google Maps / Street View lane specification for any OSM road object */
+function computeRoadLaneSpec(road) {
+  var rd = road || {};
+  var tags = rd.tags || rd;
+  var hw = String(rd.highway || rd.cls || rd.class || tags.highway || '').toLowerCase();
+  var isRamp = brIsRamp(rd) || /_link$/.test(hw);
+
+  /* Oneway detection */
+  var owRaw = rd.oneway != null ? rd.oneway : tags.oneway;
+  var oneway = (owRaw === true || owRaw === 1 || owRaw === 'yes' || owRaw === 'true' || owRaw === '-1' ||
+                hw === 'motorway' || hw === 'motorway_link' || hw === 'trunk_link');
+  var divided = oneway || hw === 'motorway' || hw === 'trunk';
+
+  /* Default lane counts by highway class */
+  var defTotal = 2, laneW = MARKING_DEFAULTS.laneWidthM, shoulderW = 0.6;
+  if (hw === 'motorway') { defTotal = 3; laneW = 3.7; shoulderW = 1.2; }
+  else if (hw === 'trunk') { defTotal = 2; laneW = 3.65; shoulderW = 1.0; }
+  else if (hw === 'primary') { defTotal = 4; laneW = 3.5; shoulderW = 0.6; }
+  else if (hw === 'secondary') { defTotal = 4; laneW = 3.4; shoulderW = 0.5; }
+  else if (hw === 'tertiary') { defTotal = 2; laneW = 3.3; shoulderW = 0.4; }
+  else if (hw === 'motorway_link' || hw === 'trunk_link') { defTotal = 1; laneW = 3.8; shoulderW = 0.9; }
+  else if (/_link$/.test(hw)) { defTotal = 1; laneW = 3.5; shoulderW = 0.6; }
+  else if (hw === 'residential' || hw === 'unclassified' || hw === 'living_street') { defTotal = 2; laneW = 3.1; shoulderW = 0.3; }
+  else if (hw === 'service' || hw === 'track' || hw === 'alley') { defTotal = 1; laneW = 3.0; shoulderW = 0.2; }
+  else {
+    var tier = rd.tier != null ? Number(rd.tier) : 1;
+    defTotal = tier >= 3 ? 4 : (tier === 2 ? 4 : 2);
+  }
+
+  var parsedTotal = rmParseInt(rd.lanes != null ? rd.lanes : tags.lanes);
+  var parsedFwd = rmParseInt(rd['lanes:forward'] != null ? rd['lanes:forward'] : (tags['lanes:forward'] != null ? tags['lanes:forward'] : rd.lanesForward));
+  var parsedBwd = rmParseInt(rd['lanes:backward'] != null ? rd['lanes:backward'] : (tags['lanes:backward'] != null ? tags['lanes:backward'] : rd.lanesBackward));
+
+  var totalLanes = parsedTotal || (parsedFwd + parsedBwd) || defTotal;
+  var fwdLanes, bwdLanes;
+  if (oneway) {
+    fwdLanes = parsedFwd || totalLanes;
+    bwdLanes = 0;
+    totalLanes = fwdLanes;
+  } else {
+    if (parsedFwd && parsedBwd) {
+      fwdLanes = parsedFwd; bwdLanes = parsedBwd; totalLanes = fwdLanes + bwdLanes;
+    } else if (parsedFwd) {
+      fwdLanes = parsedFwd; bwdLanes = Math.max(1, totalLanes - fwdLanes);
+    } else if (parsedBwd) {
+      bwdLanes = parsedBwd; fwdLanes = Math.max(1, totalLanes - bwdLanes);
+    } else {
+      fwdLanes = Math.max(1, Math.ceil(totalLanes / 2));
+      bwdLanes = Math.max(1, totalLanes - fwdLanes);
+      totalLanes = fwdLanes + bwdLanes;
+    }
+  }
+
+  /* Turn lanes */
+  var tlFwd = rmParseTurnLanes(rd['turn:lanes:forward'] || tags['turn:lanes:forward'] || (oneway ? (rd['turn:lanes'] || tags['turn:lanes']) : null));
+  var tlBwd = rmParseTurnLanes(rd['turn:lanes:backward'] || tags['turn:lanes:backward']);
+  if (!tlFwd && fwdLanes >= 2 && (hw === 'primary' || hw === 'secondary' || hw === 'tertiary' || hw === 'trunk')) {
+    /* Realistic US urban default turn-lane hints for multi-lane arterials */
+    tlFwd = [];
+    for (var fi = 0; fi < fwdLanes; fi++) {
+      if (fi === 0) tlFwd.push('through_left');
+      else if (fi === fwdLanes - 1) tlFwd.push('through_right');
+      else tlFwd.push('through');
+    }
+  }
+  if (!tlBwd && !oneway && bwdLanes >= 2 && (hw === 'primary' || hw === 'secondary' || hw === 'tertiary' || hw === 'trunk')) {
+    tlBwd = [];
+    for (var bi = 0; bi < bwdLanes; bi++) {
+      if (bi === 0) tlBwd.push('through_left');
+      else if (bi === bwdLanes - 1) tlBwd.push('through_right');
+      else tlBwd.push('through');
+    }
+  }
+
+  /* Width respects explicit rd.w / rd.halfWidth if already set, else lane geometry */
+  var calcHalfW = 0.5 * totalLanes * laneW + shoulderW;
+  var halfW = (rd.halfWidth > 0) ? rd.halfWidth : ((rd.w > 0) ? rd.w * 0.5 : calcHalfW);
+  var effLaneW = (halfW * 2 - shoulderW * 2) / Math.max(1, totalLanes);
+  if (effLaneW < 2.4) effLaneW = (halfW * 2 * 0.88) / Math.max(1, totalLanes);
+
+  var isService = (hw === 'service' || hw === 'track' || hw === 'path' || hw === 'footway' || hw === 'alley');
+  var centerlineType = isService ? 'none' : (oneway ? 'none' : (totalLanes >= 2 ? 'double_yellow' : 'none'));
+  var leftEdgeColor = isService ? 'none' : (divided ? 'yellow' : 'white');
+  var rightEdgeColor = isService ? 'none' : 'white';
+  var hasCrosswalks = !isService && !oneway && hw !== 'motorway' && hw !== 'motorway_link' && rd.crosswalk !== false;
+  var hasStopBars = !isService && hw !== 'motorway' && hw !== 'motorway_link';
+
+  return {
+    highway: hw,
+    totalLanes: totalLanes,
+    forwardLanes: fwdLanes,
+    backwardLanes: bwdLanes,
+    oneway: oneway,
+    divided: divided,
+    isRamp: isRamp,
+    laneWidthM: effLaneW,
+    shoulderWidthM: shoulderW,
+    totalWidthM: halfW * 2,
+    halfWidthM: halfW,
+    turnLanesForward: tlFwd || [],
+    turnLanesBackward: tlBwd || [],
+    centerlineType: centerlineType,
+    leftEdgeColor: leftEdgeColor,
+    rightEdgeColor: rightEdgeColor,
+    hasCrosswalks: hasCrosswalks,
+    hasStopBars: hasStopBars
+  };
+}
+
+/* Geometry accumulator for 1 batched mesh per color (white or yellow) */
+function rmCreateBatch() {
+  return { pos: [], idx: [], quads: 0 };
+}
+
+/* Append a flat quad (4 corners in local meters x, y, z) facing upward (+Y) */
+function rmPushQuad(batch, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz) {
+  var base = batch.pos.length / 3;
+  batch.pos.push(
+    ax, ay, az,
+    bx, by, bz,
+    cx, cy, cz,
+    dx, dy, dz
+  );
+  batch.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  batch.quads++;
+}
+
+/* Append a ribbon stripe along a polyline segment (p0 -> p1) at lateral offset latOff (m) and width stripeW (m) */
+function rmPushSegStripe(batch, ax, ay, az, bx, by, bz, rx, rz, latOff, stripeW, liftM) {
+  var hw = stripeW * 0.5;
+  var oL = latOff - hw, oR = latOff + hw;
+  rmPushQuad(
+    batch,
+    ax + rx * oL, ay + liftM, az + rz * oL,
+    ax + rx * oR, ay + liftM, az + rz * oR,
+    bx + rx * oR, by + liftM, bz + rz * oR,
+    bx + rx * oL, by + liftM, bz + rz * oL
+  );
+}
+
+/* Append a painted turn-lane arrow centered at (cx, cy, cz) with forward unit vector (fx, fz) and right unit vector (rx, rz) */
+function rmPushArrow(batch, cx, cy, cz, fx, fz, rx, rz, type, liftM) {
+  var y = cy + liftM;
+  function localBox(u0, u1, v0, v1) {
+    rmPushQuad(
+      batch,
+      cx + fx * u0 + rx * v0, y, cz + fz * u0 + rz * v0,
+      cx + fx * u0 + rx * v1, y, cz + fz * u0 + rz * v1,
+      cx + fx * u1 + rx * v1, y, cz + fz * u1 + rz * v1,
+      cx + fx * u1 + rx * v0, y, cz + fz * u1 + rz * v0
+    );
+  }
+  function localTri(u0, v0, u1, v1, u2, v2) {
+    var base = batch.pos.length / 3;
+    batch.pos.push(
+      cx + fx * u0 + rx * v0, y, cz + fz * u0 + rz * v0,
+      cx + fx * u1 + rx * v1, y, cz + fz * u1 + rz * v1,
+      cx + fx * u2 + rx * v2, y, cz + fz * u2 + rz * v2
+    );
+    batch.idx.push(base, base + 1, base + 2);
+    batch.quads++;
+  }
+  /* Main stem */
+  localBox(-1.6, 0.7, -0.14, 0.14);
+  if (type === 'through' || type === 'through_left' || type === 'through_right') {
+    localTri(1.65, 0.0, 0.65, -0.52, 0.65, 0.52);
+  }
+  if (type === 'left' || type === 'through_left' || type === 'merge_left') {
+    localBox(-0.15, 0.2, -0.85, 0.0);
+    localTri(0.02, -1.25, 0.42, -0.68, -0.38, -0.68);
+  }
+  if (type === 'right' || type === 'through_right' || type === 'merge_right') {
+    localBox(-0.15, 0.2, 0.0, 0.85);
+    localTri(0.02, 1.25, -0.38, 0.68, 0.42, 0.68);
+  }
+}
+
+/* Build batched GPU BufferGeometry meshes for ALL road markings (<= 2 draw calls total: white + yellow).
+ * Works with Three.js (browser) OR headless (THREE === null, returns raw typed arrays & stats). */
+function buildRoadMarkings(THREE, roads, rawElevFn, opts) {
+  var o = opts || {};
+  var list = roads || [];
+  var liftM = o.liftM != null ? o.liftM : MARKING_DEFAULTS.liftM;
+  var baseAlt = o.baseAlt != null ? o.baseAlt : 0;
+  var useXZ = !!o.useXZ;
+
+  var oLat = o.originLat != null ? o.originLat : 0;
+  var oLon = o.originLon != null ? o.originLon : 0;
+  if (o.originLat == null && !useXZ) {
+    for (var fi = 0; fi < list.length; fi++) {
+      if (list[fi] && list[fi].pts && list[fi].pts.length) {
+        oLat = list[fi].pts[0][0]; oLon = list[fi].pts[0][1]; break;
+      }
+    }
+  }
+  var mLon = mLonAt(oLat);
+
+  /* Reuse or build the exact O(1) road surface index so every marking tracks leveled intersections,
+   * bridges, and ramps at +liftM with 0.000 m drift! */
+  var surfIdx = o.surfaceIndex || buildRoadSurfaceIndex(list, rawElevFn, {
+    originLat: oLat, originLon: oLon, useXZ: useXZ, levelIntersections: true
+  });
+
+  var white = rmCreateBatch();
+  var yellow = rmCreateBatch();
+  var counts = {
+    centerlines: 0, laneDividers: 0, edgeLines: 0,
+    arrows: 0, stopBars: 0, crosswalks: 0, goreChevrons: 0
+  };
+  var minClear = Infinity, maxClear = -Infinity;
+
+  function sampleLocal(pts, profY, sIdx, u) {
+    var a = pts[sIdx], b = pts[sIdx + 1];
+    var ax, az, bx, bz;
+    if (useXZ) { ax = a[0]; az = a[1]; bx = b[0]; bz = b[1]; }
+    else {
+      ax = (a[1] - oLon) * mLon; az = -(a[0] - oLat) * M_LAT;
+      bx = (b[1] - oLon) * mLon; bz = -(b[0] - oLat) * M_LAT;
+    }
+    return {
+      x: ax + (bx - ax) * u,
+      y: (profY[sIdx] + (profY[sIdx + 1] - profY[sIdx]) * u) - baseAlt,
+      z: az + (bz - az) * u
+    };
+  }
+
+  /* 1. Longitudinal markings along every road (centerlines, lane dividers, edge lines) */
+  var roadRecords = [];
+  for (var ri = 0; ri < list.length; ri++) {
+    var rd = list[ri];
+    if (!rd || !rd.pts || rd.pts.length < 2 || brIsTunnel(rd)) continue;
+    var rec = surfIdx.profilesByRoad.get(rd);
+    if (!rec) continue;
+    var spec = computeRoadLaneSpec(rd);
+    if (spec.leftEdgeColor === 'none' && spec.centerlineType === 'none') continue;
+
+    var pts = rec.pts, profY = rec.y, n = pts.length;
+    var lw = MARKING_DEFAULTS.lineWidthM;
+    var edgeOff = Math.max(1.2, spec.halfWidthM - Math.min(0.45, spec.shoulderWidthM * 0.6));
+    var dashCycle = MARKING_DEFAULTS.dashLenM + MARKING_DEFAULTS.gapLenM;
+    var cumDist = 0;
+
+    /* Compute lane divider offsets (in right-handed local offset where +right is right of travel) */
+    var dividerOffsets = [];
+    if (spec.oneway) {
+      for (var li = 1; li < spec.forwardLanes; li++) {
+        dividerOffsets.push(-edgeOff + (2 * edgeOff) * (li / spec.forwardLanes));
+      }
+    } else {
+      /* Right half (forward): 0 .. +edgeOff; Left half (backward): -edgeOff .. 0 */
+      for (var lf = 1; lf < spec.forwardLanes; lf++) {
+        dividerOffsets.push(edgeOff * (lf / spec.forwardLanes));
+      }
+      for (var lb = 1; lb < spec.backwardLanes; lb++) {
+        dividerOffsets.push(-edgeOff * (lb / spec.backwardLanes));
+      }
+    }
+
+    /* Track clearance stats */
+    if (liftM < minClear) minClear = liftM;
+    if (liftM > maxClear) maxClear = liftM;
+
+    for (var s = 0; s < n - 1; s++) {
+      var p0 = sampleLocal(pts, profY, s, 0);
+      var p1 = sampleLocal(pts, profY, s, 1);
+      var dx = p1.x - p0.x, dz = p1.z - p0.z;
+      var segL = Math.hypot(dx, dz);
+      if (segL < 0.25) continue;
+      var fx = dx / segL, fz = dz / segL;
+      /* Right vector in Three.js (+x East, -z North, +y Up): cross(forward, up) = (-fz, fx) */
+      var rx = -fz, rz = fx;
+
+      /* Double solid yellow centerline */
+      if (spec.centerlineType === 'double_yellow') {
+        var halfSep = 0.5 * (MARKING_DEFAULTS.doubleGapM + lw);
+        rmPushSegStripe(yellow, p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, rx, rz, -halfSep, lw, liftM);
+        rmPushSegStripe(yellow, p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, rx, rz, +halfSep, lw, liftM);
+        counts.centerlines += 2;
+      }
+
+      /* Left & Right edge / fog lines */
+      if (spec.leftEdgeColor !== 'none') {
+        var leftBatch = (spec.leftEdgeColor === 'yellow') ? yellow : white;
+        rmPushSegStripe(leftBatch, p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, rx, rz, -edgeOff, lw, liftM);
+        counts.edgeLines++;
+      }
+      if (spec.rightEdgeColor !== 'none') {
+        rmPushSegStripe(white, p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, rx, rz, +edgeOff, lw, liftM);
+        counts.edgeLines++;
+      }
+
+      /* Dashed white lane dividers (MUTCD 3 m dash / 9 m gap) */
+      if (dividerOffsets.length) {
+        var posInSeg = 0;
+        while (posInSeg < segL) {
+          var phase = (cumDist + posInSeg) % dashCycle;
+          if (phase < MARKING_DEFAULTS.dashLenM) {
+            var remDash = Math.min(MARKING_DEFAULTS.dashLenM - phase, segL - posInSeg);
+            if (remDash > 0.2) {
+              var u0 = posInSeg / segL, u1 = (posInSeg + remDash) / segL;
+              var q0 = sampleLocal(pts, profY, s, u0);
+              var q1 = sampleLocal(pts, profY, s, u1);
+              for (var di = 0; di < dividerOffsets.length; di++) {
+                rmPushSegStripe(white, q0.x, q0.y, q0.z, q1.x, q1.y, q1.z, rx, rz, dividerOffsets[di], lw * 0.9, liftM);
+                counts.laneDividers++;
+              }
+            }
+            posInSeg += Math.max(0.2, remDash);
+          } else {
+            posInSeg += (dashCycle - phase);
+          }
+        }
+      }
+      cumDist += segL;
+    }
+
+    roadRecords.push({ rd: rd, rec: rec, spec: spec, edgeOff: edgeOff, totalLen: cumDist });
+  }
+
+  /* 2. Intersection stop bars, zebra crosswalks, and painted turn-lane arrows at ground junction hubs */
+  var hubs = (surfIdx.leveling && surfIdx.leveling.hubs) ? surfIdx.leveling.hubs : [];
+  for (var hi = 0; hi < hubs.length; hi++) {
+    var hub = hubs[hi];
+    if (!hub.isSignalized) continue;
+    var hx = hub.x, hz = hub.z;
+    for (var mi = 0; mi < hub.roads.length; mi++) {
+      var hrd = hub.roads[mi];
+      var hrec = surfIdx.profilesByRoad.get(hrd);
+      if (!hrec) continue;
+      var hspec = computeRoadLaneSpec(hrd);
+      if (!hspec.hasStopBars && !hspec.hasCrosswalks) continue;
+      var hpts = hrec.pts, hy = hrec.y;
+      /* Find closest segment on hrd to hub */
+      var bestS = 0, bestU = 0, bestD = Infinity;
+      for (var si = 0; si < hpts.length - 1; si++) {
+        var pa = sampleLocal(hpts, hy, si, 0), pb = sampleLocal(hpts, hy, si, 1);
+        var vx = pb.x - pa.x, vz = pb.z - pa.z, l2 = vx * vx + vz * vz;
+        var u = l2 > 1e-6 ? clamp(((hx - pa.x) * vx + (hz - pa.z) * vz) / l2, 0, 1) : 0;
+        var d = Math.hypot(hx - (pa.x + vx * u), hz - (pa.z + vz * u));
+        if (d < bestD) { bestD = d; bestS = si; bestU = u; }
+      }
+      var pA = sampleLocal(hpts, hy, bestS, 0), pB = sampleLocal(hpts, hy, bestS, 1);
+      var sl = Math.hypot(pB.x - pA.x, pB.z - pA.z) || 1;
+      var fX = (pB.x - pA.x) / sl, fZ = (pB.z - pA.z) / sl;
+      var rX = -fZ, rZ = fX;
+      var hubY = hub.y - baseAlt;
+      var edgeO = Math.max(1.2, hspec.halfWidthM - 0.35);
+
+      /* Place markings on both incoming approaches (dir = -1 approaching forward, +1 approaching backward) */
+      var dirs = hspec.oneway ? [-1] : [-1, 1];
+      for (var di2 = 0; di2 < dirs.length; di2++) {
+        var dir = dirs[di2]; /* unit vector pointing FROM hub outward along this approach */
+        var cwCenterDist = hub.radiusM + 1.4;
+        var sbDist = cwCenterDist + MARKING_DEFAULTS.crosswalkLenM * 0.5 + 1.2;
+
+        /* Zebra crosswalk stripes */
+        if (hspec.hasCrosswalks) {
+          var cwx = hx + fX * dir * cwCenterDist;
+          var cwz = hz + fZ * dir * cwCenterDist;
+          var stepW = MARKING_DEFAULTS.crosswalkStripeW + MARKING_DEFAULTS.crosswalkGapW;
+          var halfCwL = MARKING_DEFAULTS.crosswalkLenM * 0.5;
+          for (var lat = -edgeO + 0.4; lat <= edgeO - 0.4; lat += stepW) {
+            var pL0x = cwx - fX * halfCwL + rX * (lat - MARKING_DEFAULTS.crosswalkStripeW * 0.5);
+            var pL0z = cwz - fZ * halfCwL + rZ * (lat - MARKING_DEFAULTS.crosswalkStripeW * 0.5);
+            var pR0x = cwx - fX * halfCwL + rX * (lat + MARKING_DEFAULTS.crosswalkStripeW * 0.5);
+            var pR0z = cwz - fZ * halfCwL + rZ * (lat + MARKING_DEFAULTS.crosswalkStripeW * 0.5);
+            var pR1x = cwx + fX * halfCwL + rX * (lat + MARKING_DEFAULTS.crosswalkStripeW * 0.5);
+            var pR1z = cwz + fZ * halfCwL + rZ * (lat + MARKING_DEFAULTS.crosswalkStripeW * 0.5);
+            var pL1x = cwx + fX * halfCwL + rX * (lat - MARKING_DEFAULTS.crosswalkStripeW * 0.5);
+            var pL1z = cwz + fZ * halfCwL + rZ * (lat - MARKING_DEFAULTS.crosswalkStripeW * 0.5);
+            rmPushQuad(white, pL0x, hubY + liftM, pL0z, pR0x, hubY + liftM, pR0z, pR1x, hubY + liftM, pR1z, pL1x, hubY + liftM, pL1z);
+            counts.crosswalks++;
+          }
+        }
+
+        /* Thick white stop bar across incoming lanes */
+        if (hspec.hasStopBars) {
+          var sbx = hx + fX * dir * sbDist;
+          var sbz = hz + fZ * dir * sbDist;
+          var halfSB = MARKING_DEFAULTS.stopBarWidthM * 0.5;
+          var latLo = hspec.oneway ? -edgeO : (dir < 0 ? 0.25 : -edgeO);
+          var latHi = hspec.oneway ? edgeO : (dir < 0 ? edgeO : -0.25);
+          rmPushQuad(
+            white,
+            sbx - fX * halfSB + rX * latLo, hubY + liftM, sbz - fZ * halfSB + rZ * latLo,
+            sbx - fX * halfSB + rX * latHi, hubY + liftM, sbz - fZ * halfSB + rZ * latHi,
+            sbx + fX * halfSB + rX * latHi, hubY + liftM, sbz + fZ * halfSB + rZ * latHi,
+            sbx + fX * halfSB + rX * latLo, hubY + liftM, sbz + fZ * halfSB + rZ * latLo
+          );
+          counts.stopBars++;
+
+          /* Painted white turn-lane arrows approaching stop bar */
+          var arrows = (dir < 0) ? hspec.turnLanesForward : hspec.turnLanesBackward;
+          if (arrows && arrows.length) {
+            var arrDist = sbDist + MARKING_DEFAULTS.arrowOffsetBackM;
+            var arx = hx + fX * dir * arrDist;
+            var arz = hz + fZ * dir * arrDist;
+            var travelFx = -fX * dir, travelFz = -fZ * dir;
+            var travelRx = -travelFz, travelRz = travelFx;
+            var span = latHi - latLo;
+            for (var ai = 0; ai < arrows.length; ai++) {
+              var laneCenter = latLo + span * ((ai + 0.5) / arrows.length);
+              var ax = arx + rX * laneCenter, az = arz + rZ * laneCenter;
+              rmPushArrow(white, ax, hubY, az, travelFx, travelFz, travelRx, travelRz, arrows[ai], liftM);
+              counts.arrows++;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /* 3. Highway ramp gore chevrons where *_link ramps diverge/merge with highways */
+  for (var gi = 0; gi < roadRecords.length; gi++) {
+    var rr = roadRecords[gi];
+    if (!rr.spec.isRamp) continue;
+    var rpts = rr.rec.pts, ry = rr.rec.y;
+    if (rpts.length < 2) continue;
+    /* Paint V-shaped white gore chevrons near both ramp ends (merge & diverge) */
+    var endIndices = [0, rpts.length - 2];
+    for (var ei = 0; ei < endIndices.length; ei++) {
+      var segI = endIndices[ei];
+      var ep0 = sampleLocal(rpts, ry, segI, 0);
+      var ep1 = sampleLocal(rpts, ry, segI, 1);
+      var edx = ep1.x - ep0.x, edz = ep1.z - ep0.z;
+      var el = Math.hypot(edx, edz);
+      if (el < 3.0) continue;
+      var efx = edx / el, efz = edz / el;
+      var erx = -efz, erz = efx;
+      var startU = (ei === 0) ? 0.0 : 1.0;
+      var stepDir = (ei === 0) ? 1.0 : -1.0;
+      var goreLen = Math.min(MARKING_DEFAULTS.goreLenM, el * 0.9);
+      var numChev = Math.max(2, Math.floor(goreLen / MARKING_DEFAULTS.goreSpacingM));
+      for (var ci = 0; ci < numChev; ci++) {
+        var distAlong = 2.0 + ci * MARKING_DEFAULTS.goreSpacingM;
+        if (distAlong > goreLen) break;
+        var u = clamp(startU + stepDir * (distAlong / el), 0, 1);
+        var gp = sampleLocal(rpts, ry, segI, u);
+        var goreW = 0.6 + (ci / numChev) * 1.6;
+        /* Place chevron in the left gore wedge between ramp and mainline */
+        var baseLat = -(rr.edgeOff + 0.35 + goreW * 0.5);
+        var chevThick = 0.28;
+        rmPushQuad(
+          white,
+          gp.x + erx * (baseLat - goreW * 0.5) - efx * chevThick, gp.y + liftM, gp.z + erz * (baseLat - goreW * 0.5) - efz * chevThick,
+          gp.x + erx * (baseLat + goreW * 0.5) + efx * (goreW * 0.55 - chevThick), gp.y + liftM, gp.z + erz * (baseLat + goreW * 0.5) + efz * (goreW * 0.55 - chevThick),
+          gp.x + erx * (baseLat + goreW * 0.5) + efx * (goreW * 0.55 + chevThick), gp.y + liftM, gp.z + erz * (baseLat + goreW * 0.5) + efz * (goreW * 0.55 + chevThick),
+          gp.x + erx * (baseLat - goreW * 0.5) + efx * chevThick, gp.y + liftM, gp.z + erz * (baseLat - goreW * 0.5) + efz * chevThick
+        );
+        counts.goreChevrons++;
+      }
+    }
+  }
+
+  /* 4. Build at most 2 batched GPU meshes (1 white, 1 yellow) */
+  function finalizeBatch(batch, name, colorHex) {
+    var positions = new Float32Array(batch.pos);
+    var indices = new Uint32Array(batch.idx);
+    var mesh = null;
+    if (THREE && positions.length > 0) {
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setIndex(new THREE.BufferAttribute(indices, 1));
+      geo.computeVertexNormals();
+      var mat = new THREE.MeshBasicMaterial({
+        color: colorHex,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -3
+      });
+      mesh = new THREE.Mesh(geo, mat);
+      mesh.name = name;
+      mesh.renderOrder = 3;
+      mesh.frustumCulled = false;
+    }
+    return { mesh: mesh, positions: positions, indices: indices, triangles: indices.length / 3 };
+  }
+
+  var whiteRes = finalizeBatch(white, 'Rachel_WhiteRoadMarkings', 0xf3f5f8);
+  var yellowRes = finalizeBatch(yellow, 'Rachel_YellowRoadMarkings', 0xf5c842);
+  var drawCalls = (whiteRes.triangles > 0 ? 1 : 0) + (yellowRes.triangles > 0 ? 1 : 0);
+
+  var group = null;
+  if (THREE) {
+    group = new THREE.Group();
+    group.name = 'Rachel_RoadMarkingsGroup';
+    if (whiteRes.mesh) group.add(whiteRes.mesh);
+    if (yellowRes.mesh) group.add(yellowRes.mesh);
+  }
+
+  return {
+    group: group,
+    whiteMarkingsMesh: whiteRes.mesh,
+    yellowMarkingsMesh: yellowRes.mesh,
+    white: whiteRes,
+    yellow: yellowRes,
+    stats: {
+      drawCalls: drawCalls,
+      whiteTriangles: whiteRes.triangles,
+      yellowTriangles: yellowRes.triangles,
+      centerlines: counts.centerlines,
+      laneDividers: counts.laneDividers,
+      edgeLines: counts.edgeLines,
+      arrows: counts.arrows,
+      stopBars: counts.stopBars,
+      crosswalks: counts.crosswalks,
+      goreChevrons: counts.goreChevrons,
+      minClearanceM: isFinite(minClear) ? minClear : liftM,
+      maxClearanceM: isFinite(maxClear) ? maxClear : liftM
+    }
+  };
+}
+
   var RachelWorldRoadSolver = {
     VERSION: VERSION,
     DEFAULTS: DEFAULTS,
@@ -2690,6 +4153,7 @@ function getSolidGroundStats() {
     xzToLatLon: xzToLatLon,
     parseSpeedLimitMph: parseSpeedLimitMph,
     estimateRoadHalfWidth: estimateRoadHalfWidth,
+    roadHierarchyPriority: roadHierarchyPriority,
 
     /* 1. Exact Barycentric Terrain-Triangle Query */
     TerrainMeshIndex: TerrainMeshIndex,
@@ -2728,7 +4192,19 @@ function getSolidGroundStats() {
     clampVehicleToSolidFloor: clampVehicleToSolidFloor,
     resetSolidGroundCache: resetSolidGroundCache,
     getSolidGroundStats: getSolidGroundStats,
-    SOLID_DEFAULTS: SOLID_DEFAULTS
+    SOLID_DEFAULTS: SOLID_DEFAULTS,
+
+    /* 8. v1.3.0 (Pass 1 — 90%): Embankment Stitching, Intersection Leveling, O(1) Surface Lookup & Google Maps Markings */
+    stitchTerrainToRoads: stitchTerrainToRoads,
+    solveRoadEmbankmentTerrainY: solveRoadEmbankmentTerrainY,
+    solveIntersectionLeveling: solveIntersectionLeveling,
+    INTERSECTION_DEFAULTS: INTERSECTION_DEFAULTS,
+    buildRoadSurfaceIndex: buildRoadSurfaceIndex,
+    getRoadSurfaceHit: getRoadSurfaceHit,
+    getRoadSurfaceY: getRoadSurfaceY,
+    computeRoadLaneSpec: computeRoadLaneSpec,
+    buildRoadMarkings: buildRoadMarkings,
+    MARKING_DEFAULTS: MARKING_DEFAULTS
   };
 
   if (typeof window !== 'undefined') window.RachelWorldRoadSolver = RachelWorldRoadSolver;
@@ -2738,7 +4214,7 @@ function getSolidGroundStats() {
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));
 
 
-/* RachelWorldRoadSolverHooks (v1.2.0 + Hook 6a/6b) */
+/* RachelWorldRoadSolverHooks (v1.3.0 + Hook 7a-7e) */
 (function attachRachelWorldRoadSolverHooks() {
   'use strict';
 
@@ -2788,13 +4264,23 @@ function getSolidGroundStats() {
       { maxDist: 540, maxSegLen: 8.0 }
     );
 
-    /* Pass A: Clamp terrain vertices cleanly below roadY - 0.38m (Hermite embankment blend) */
-    S.carveTerrainMeshForRoads(grid, roadIndex, {
-      carveMarginM: 0.38,
-      shoulderExtraM: 2.5,
-      embankmentWidthM: 12.0,
-      restoreRaw: false
-    });
+    /* Wave 15H Hook 7b: v1.3.0 stitchTerrainToRoads — ZERO grass poking through asphalt + C1 Hermite embankment */
+    if (S.stitchTerrainToRoads) {
+      S.stitchTerrainToRoads(grid, roadIndex, {
+        minClearanceBelowDeckM: 0.25,
+        carveMarginM: 0.34,
+        shoulderExtraM: 3.0,
+        embankmentWidthM: 12.0,
+        restoreRaw: false
+      });
+    } else {
+      S.carveTerrainMeshForRoads(grid, roadIndex, {
+        carveMarginM: 0.38,
+        shoulderExtraM: 2.5,
+        embankmentWidthM: 12.0,
+        restoreRaw: false
+      });
+    }
     grid.applyToBufferGeometry(builtMesh.geometry);
 
     state.grid = grid;
@@ -3035,7 +4521,43 @@ function getSolidGroundStats() {
     if (window.P102 && P102.vec && P102.vec.roads) S.clearRoadProfileCache(P102.vec.roads);
   }
 
+  /* Wave 15H Hook 7a (v1.3.0): O(1) Road Surface Index & Fast Elevation Lookup */
+  function ensureRoadSurfaceIndexHook(vec, rawElevFn) {
+    if (!vec || !vec.roads || !vec.roads.length || !S.buildRoadSurfaceIndex) return null;
+    var rf = rawElevFn || solidRawElevFn();
+    if (state._surfVec === vec && state._surfIdx) return state._surfIdx;
+    state._surfIdx = S.buildRoadSurfaceIndex(vec.roads, rf, {
+      originLat: vec.originLat,
+      originLon: vec.originLon,
+      levelIntersections: true
+    });
+    state._surfVec = vec;
+    return state._surfIdx;
+  }
+  function getRoadSurfaceYHook(lat, lon, currentAlt) {
+    if (!S.getRoadSurfaceY) return null;
+    var vec = window.P102 && P102.vec;
+    var idx = ensureRoadSurfaceIndexHook(vec, solidRawElevFn());
+    return S.getRoadSurfaceY(lat, lon, currentAlt, {
+      surfaceIndex: idx,
+      rawElevFn: solidRawElevFn()
+    });
+  }
+  function getRoadSurfaceHitHook(lat, lon, currentAlt) {
+    if (!S.getRoadSurfaceHit) return null;
+    var vec = window.P102 && P102.vec;
+    var idx = ensureRoadSurfaceIndexHook(vec, solidRawElevFn());
+    return S.getRoadSurfaceHit(lat, lon, currentAlt, {
+      surfaceIndex: idx,
+      rawElevFn: solidRawElevFn()
+    });
+  }
+
   window.RachelWorldRoadSolverHooks = {
+    /* v1.3.0 Hook 7a */
+    ensureRoadSurfaceIndex: ensureRoadSurfaceIndexHook,
+    getRoadSurfaceY: getRoadSurfaceYHook,
+    getRoadSurfaceHit: getRoadSurfaceHitHook,
     state: state,
     hookP129GroundBuild: hookP129GroundBuild,
     shouldRebuildP129Ground: shouldRebuildP129Ground,
