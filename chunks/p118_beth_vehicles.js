@@ -1,4 +1,4 @@
-/* BethVehiclesRefined v1.0.0 — Sculpted Three.js r160 PBR Vehicles & 1st-Person Cockpits
+/* BethVehiclesRefined v1.1.0 — Sculpted Three.js r160 PBR Vehicles & 1st-Person Cockpits
    100% original commercial-use-safe procedural Three.js geometry & CanvasTextures. */
 (function(global){
 "use strict";
@@ -281,6 +281,182 @@ function makeWindowStripTexture(THREE, count, bgHex) {
 /**
  * Shared material library per THREE instance so we reuse materials & stay 60fps.
  */
+
+function makeOrbitalCeramicTexture(THREE) {
+  var c = createCanvas(512, 512);
+  var g = c.getContext('2d');
+  g.fillStyle = '#edf2f8';
+  g.fillRect(0, 0, 512, 512);
+
+  // Subtle ceramic thermal protection tiles (staggered micro-grid)
+  var rowH = 24;
+  var colW = 32;
+  for (var y = 0; y < 512; y += rowH) {
+    var odd = ((y / rowH) | 0) % 2;
+    var xOff = odd ? colW * 0.5 : 0;
+    for (var x = -colW; x < 512 + colW; x += colW) {
+      var hash = ((x * 37 + y * 91) ^ (x * 13)) & 31;
+      var v = 232 + (hash % 14);
+      g.fillStyle = 'rgb(' + v + ',' + (v + 3) + ',' + Math.min(255, v + 7) + ')';
+      g.fillRect(x + xOff + 1, y + 1, colW - 2, rowH - 2);
+      g.strokeStyle = 'rgba(130, 148, 172, 0.32)';
+      g.lineWidth = 1;
+      g.strokeRect(x + xOff + 0.5, y + 0.5, colW - 1, rowH - 1);
+    }
+  }
+
+  // Structural panel seams & access hatches
+  g.strokeStyle = 'rgba(72, 88, 110, 0.55)';
+  g.lineWidth = 2;
+  for (var py = 128; py < 512; py += 128) {
+    g.beginPath(); g.moveTo(0, py); g.lineTo(512, py); g.stroke();
+  }
+  for (var px = 128; px < 512; px += 128) {
+    g.beginPath(); g.moveTo(px, 0); g.lineTo(px, 512); g.stroke();
+  }
+
+  // Subtle access hatch frames & corner fasteners
+  g.strokeStyle = 'rgba(65, 82, 105, 0.48)';
+  g.lineWidth = 1.5;
+  var hatches = [[42, 40, 44, 32], [300, 164, 52, 36], [176, 304, 48, 34], [404, 412, 44, 32]];
+  for (var hi = 0; hi < hatches.length; hi++) {
+    var h = hatches[hi];
+    g.strokeRect(h[0], h[1], h[2], h[3]);
+    g.fillStyle = 'rgba(85, 100, 122, 0.65)';
+    g.fillRect(h[0] + 3, h[1] + 3, 2, 2);
+    g.fillRect(h[0] + h[2] - 5, h[1] + 3, 2, 2);
+    g.fillRect(h[0] + 3, h[1] + h[3] - 5, 2, 2);
+    g.fillRect(h[0] + h[2] - 5, h[1] + h[3] - 5, 2, 2);
+  }
+
+  var t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(2.5, 4.0);
+  if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function makeOrbitalCeramicBump(THREE) {
+  var c = createCanvas(512, 512);
+  var g = c.getContext('2d');
+  g.fillStyle = '#e0e0e0';
+  g.fillRect(0, 0, 512, 512);
+  var rowH = 24, colW = 32;
+  g.strokeStyle = '#606060';
+  g.lineWidth = 1.5;
+  for (var y = 0; y < 512; y += rowH) {
+    var xOff = (((y / rowH) | 0) % 2) ? colW * 0.5 : 0;
+    for (var x = -colW; x < 512 + colW; x += colW) {
+      g.strokeRect(x + xOff + 0.5, y + 0.5, colW - 1, rowH - 1);
+    }
+  }
+  g.strokeStyle = '#242424';
+  g.lineWidth = 2.5;
+  for (var p = 128; p < 512; p += 128) {
+    g.beginPath(); g.moveTo(0, p); g.lineTo(512, p); g.stroke();
+    g.beginPath(); g.moveTo(p, 0); g.lineTo(p, 512); g.stroke();
+  }
+  var t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(2.5, 4.0);
+  return t;
+}
+
+function makeRccHeatShieldTexture(THREE) {
+  var c = createCanvas(512, 512);
+  var g = c.getContext('2d');
+  g.fillStyle = '#151820';
+  g.fillRect(0, 0, 512, 512);
+
+  // Staggered hexagonal/brick Reinforced Carbon-Carbon (RCC) TPS tiles
+  var rowH = 22;
+  var colW = 28;
+  for (var y = 0; y < 512; y += rowH) {
+    var xOff = (((y / rowH) | 0) % 2) ? colW * 0.5 : 0;
+    for (var x = -colW; x < 512 + colW; x += colW) {
+      var h = ((x * 53 + y * 29) ^ (y * 17)) & 31;
+      var v = 26 + (h % 18);
+      g.fillStyle = 'rgb(' + v + ',' + (v + 2) + ',' + (v + 6) + ')';
+      g.fillRect(x + xOff + 1.5, y + 1.5, colW - 3, rowH - 3);
+      // Subtle sintered edge highlight
+      g.strokeStyle = 'rgba(78, 88, 106, 0.24)';
+      g.lineWidth = 1;
+      g.strokeRect(x + xOff + 2, y + 2, colW - 4, rowH - 4);
+      // Deep charcoal grout gap
+      g.strokeStyle = '#090b0f';
+      g.lineWidth = 1.6;
+      g.strokeRect(x + xOff + 0.5, y + 0.5, colW - 1, rowH - 1);
+    }
+  }
+
+  // Subtle longitudinal reentry thermal streaks
+  for (var si = 0; si < 32; si++) {
+    var sx = (si * 73) % 512;
+    var grad = g.createLinearGradient(sx, 0, sx, 512);
+    grad.addColorStop(0.0, 'rgba(90, 96, 112, 0.06)');
+    grad.addColorStop(0.5, 'rgba(20, 22, 28, 0.09)');
+    grad.addColorStop(1.0, 'rgba(65, 72, 86, 0.05)');
+    g.fillStyle = grad;
+    g.fillRect(sx, 0, 12, 512);
+  }
+
+  var t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(3.2, 5.2);
+  if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function makeRccHeatShieldBump(THREE) {
+  var c = createCanvas(512, 512);
+  var g = c.getContext('2d');
+  g.fillStyle = '#d4d4d4';
+  g.fillRect(0, 0, 512, 512);
+  var rowH = 22, colW = 28;
+  for (var y = 0; y < 512; y += rowH) {
+    var xOff = (((y / rowH) | 0) % 2) ? colW * 0.5 : 0;
+    for (var x = -colW; x < 512 + colW; x += colW) {
+      var h = ((x * 41 + y * 19) & 15) * 2;
+      g.fillStyle = 'rgb(' + (195 + h) + ',' + (195 + h) + ',' + (195 + h) + ')';
+      g.fillRect(x + xOff + 2, y + 2, colW - 4, rowH - 4);
+      g.strokeStyle = '#181818';
+      g.lineWidth = 2.2;
+      g.strokeRect(x + xOff + 0.5, y + 0.5, colW - 1, rowH - 1);
+    }
+  }
+  var t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(3.2, 5.2);
+  return t;
+}
+
+function makeOrbitalCallsignTexture(THREE, code, sub) {
+  var c = createCanvas(512, 128);
+  var g = c.getContext('2d');
+  g.clearRect(0, 0, 512, 128);
+  // Crisp cobalt & gold orbital livery bars + generic callsign (0 trademarks)
+  g.fillStyle = '#1d4ed8';
+  g.fillRect(14, 18, 484, 12);
+  g.fillStyle = '#eab308';
+  g.fillRect(14, 34, 484, 5);
+  g.fillStyle = '#0f172a';
+  g.font = '900 46px system-ui, -apple-system, sans-serif';
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  g.fillText(code || 'ORBITAL-01', 22, 78);
+  g.fillStyle = '#334155';
+  g.font = '700 20px system-ui, sans-serif';
+  g.textAlign = 'right';
+  g.fillText(sub || 'XV-01 // LEO', 490, 82);
+  var t = new THREE.CanvasTexture(c);
+  if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 function createMaterialLib(THREE) {
   var treadTex = makeTireTreadTexture(THREE);
   var carbonTex = makeCarbonTexture(THREE);
@@ -288,6 +464,11 @@ function createMaterialLib(THREE) {
   var whiteLetTex = makeWhiteLetterTexture(THREE);
   var leatherTex = makeLeatherTexture(THREE);
   var thermalTex = makeThermalTileTexture(THREE);
+  var orbitalCeramicTex = makeOrbitalCeramicTexture(THREE);
+  var orbitalCeramicBump = makeOrbitalCeramicBump(THREE);
+  var rccTex = makeRccHeatShieldTexture(THREE);
+  var rccBump = makeRccHeatShieldBump(THREE);
+  var orbitalCallsignTex = makeOrbitalCallsignTexture(THREE, 'ORBITAL-01', 'XV-01');
 
   var lib = {
     THREE: THREE,
@@ -297,7 +478,12 @@ function createMaterialLib(THREE) {
       shadow: shadowTex,
       whiteLetter: whiteLetTex,
       leather: leatherTex,
-      thermal: thermalTex
+      thermal: thermalTex,
+      orbitalCeramic: orbitalCeramicTex,
+      orbitalCeramicBump: orbitalCeramicBump,
+      rcc: rccTex,
+      rccBump: rccBump,
+      orbitalCallsign: orbitalCallsignTex
     },
     paint: function (hex, opts) {
       opts = opts || {};
@@ -374,6 +560,46 @@ function createMaterialLib(THREE) {
     leather: new THREE.MeshStandardMaterial({
       color: 0xffffff, map: leatherTex, metalness: 0.08, roughness: 0.68, envMapIntensity: 0.6
     }),
+    orbitalCeramic: THREE.MeshPhysicalMaterial ? new THREE.MeshPhysicalMaterial({
+      color: 0xffffff, map: orbitalCeramicTex, bumpMap: orbitalCeramicBump, bumpScale: 0.016,
+      metalness: 0.14, roughness: 0.22, clearcoat: 0.94, clearcoatRoughness: 0.07, envMapIntensity: 1.55
+    }) : new THREE.MeshStandardMaterial({
+      color: 0xffffff, map: orbitalCeramicTex, bumpMap: orbitalCeramicBump, bumpScale: 0.016,
+      metalness: 0.16, roughness: 0.28, envMapIntensity: 1.3
+    }),
+    orbitalRcc: new THREE.MeshStandardMaterial({
+      color: 0xffffff, map: rccTex, bumpMap: rccBump, bumpScale: 0.028,
+      metalness: 0.22, roughness: 0.80, envMapIntensity: 0.72
+    }),
+    goldCanopy: THREE.MeshPhysicalMaterial ? new THREE.MeshPhysicalMaterial({
+      color: 0xc89228, emissive: 0x4a2f06, emissiveIntensity: 0.34,
+      metalness: 0.78, roughness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.03,
+      transparent: true, opacity: 0.78, envMapIntensity: 2.4
+    }) : new THREE.MeshStandardMaterial({
+      color: 0x5c3e0d, metalness: 0.78, roughness: 0.08, transparent: true, opacity: 0.80
+    }),
+    titaniumDark: new THREE.MeshStandardMaterial({
+      color: 0x485263, metalness: 0.86, roughness: 0.28, envMapIntensity: 1.5
+    }),
+    nozzleInconel: new THREE.MeshStandardMaterial({
+      color: 0x363b46, metalness: 0.92, roughness: 0.22, envMapIntensity: 1.65
+    }),
+    orbitalBlue: THREE.MeshPhysicalMaterial ? new THREE.MeshPhysicalMaterial({
+      color: 0x1d4ed8, metalness: 0.45, roughness: 0.20, clearcoat: 0.9, clearcoatRoughness: 0.08, envMapIntensity: 1.5
+    }) : new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.45, roughness: 0.24 }),
+    orbitalGold: THREE.MeshPhysicalMaterial ? new THREE.MeshPhysicalMaterial({
+      color: 0xeab308, metalness: 0.78, roughness: 0.18, clearcoat: 0.85, clearcoatRoughness: 0.08, envMapIntensity: 1.6
+    }) : new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.78, roughness: 0.22 }),
+    plasmaMat: function (hex, opacity) {
+      return new THREE.MeshBasicMaterial({
+        color: new THREE.Color(hex || '#38bdf8'),
+        transparent: true,
+        opacity: opacity != null ? opacity : 0.78,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+    },
     thermalTiles: new THREE.MeshStandardMaterial({
       color: 0xffffff, map: thermalTex, metalness: 0.18, roughness: 0.66, envMapIntensity: 0.7
     }),
@@ -2806,97 +3032,645 @@ function buildReconJet(THREE, v, mats) {
 }
 
 /* ============================================================================
-   NEW AIRCRAFT 6: ORBITAL SPACEPLANE / SPACE JET (Reaches Outer Space!)
+   NEW AIRCRAFT 6: ORBITAL SPACEPLANE v1.1.0 (Hero Blended-Wing-Body Spacecraft)
+   100% original commercial-use-safe procedural PBR geometry & thermal textures.
    ============================================================================ */
+function loftOpenStrip(THREE, stations, uRepeat, vRepeat) {
+  var nS = stations.length;
+  var nP = stations[0].pts.length;
+  var positions = [];
+  var uvs = [];
+  var indices = [];
+  var uRep = uRepeat || 1;
+  var vRep = vRepeat || 1;
+
+  for (var s = 0; s < nS; s++) {
+    var st = stations[s];
+    var vCoord = (s / Math.max(1, nS - 1)) * vRep;
+    for (var p = 0; p < nP; p++) {
+      var pt = st.pts[p];
+      positions.push(pt[0], pt[1], st.z);
+      uvs.push((p / Math.max(1, nP - 1)) * uRep, vCoord);
+    }
+  }
+
+  for (var s = 0; s < nS - 1; s++) {
+    var row0 = s * nP;
+    var row1 = (s + 1) * nP;
+    for (var p = 0; p < nP - 1; p++) {
+      var a = row0 + p;
+      var b = row0 + p + 1;
+      var c = row1 + p + 1;
+      var d = row1 + p;
+      indices.push(a, b, c, a, c, d);
+    }
+  }
+
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildRocketBell(THREE, rThroat, rExit, len, segs) {
+  var pts = [];
+  var steps = 12;
+  for (var i = 0; i <= steps; i++) {
+    var t = i / steps;
+    // Parabolic Rao-style rocket bell contour
+    var r = rThroat + (rExit - rThroat) * Math.pow(t, 0.62);
+    var y = -t * len;
+    pts.push(new THREE.Vector2(r, y));
+  }
+  var geo = new THREE.LatheGeometry(pts, segs || 22);
+  // Rotate so throat is at z=0 and bell opens toward +Z
+  geo.rotateX(-Math.PI / 2);
+  return geo;
+}
+
+function buildOrbitalDeltaWing(THREE, side, mats) {
+  var grp = new THREE.Group();
+  // 6 spanwise ribs from blended fuselage chine out to wingtip (double-delta crank!)
+  var ribs = [
+    { x: 1.24, zLE: -3.20, zTE: 5.45, y: 1.28, tTop: 0.34, tBot: 0.22 },
+    { x: 2.18, zLE: -1.35, zTE: 5.45, y: 1.26, tTop: 0.26, tBot: 0.17 },
+    { x: 3.30, zLE:  0.15, zTE: 5.45, y: 1.30, tTop: 0.20, tBot: 0.13 },
+    { x: 4.65, zLE:  1.65, zTE: 5.45, y: 1.37, tTop: 0.145, tBot: 0.095 },
+    { x: 6.02, zLE:  3.08, zTE: 5.45, y: 1.46, tTop: 0.105, tBot: 0.068 },
+    { x: 7.18, zLE:  4.22, zTE: 5.45, y: 1.54, tTop: 0.072, tBot: 0.048 }
+  ];
+
+  // NACA-style chordwise stations (0 = LE, 1 = TE)
+  var cFrac = [0.00, 0.06, 0.16, 0.32, 0.52, 0.74, 0.90, 1.00];
+  var cProf = [0.00, 0.56, 0.88, 1.00, 0.84, 0.52, 0.24, 0.04];
+
+  function buildWingSurface(isTop) {
+    var nR = ribs.length;
+    var nC = cFrac.length;
+    var pos = [];
+    var uvs = [];
+    var idx = [];
+
+    for (var r = 0; r < nR; r++) {
+      var rb = ribs[r];
+      var chord = rb.zTE - rb.zLE;
+      var sx = side * rb.x;
+      for (var c = 0; c < nC; c++) {
+        var f = cFrac[c];
+        var z = rb.zLE + chord * f;
+        var dy = isTop ? (rb.tTop * cProf[c]) : (-rb.tBot * cProf[c]);
+        pos.push(sx, rb.y + dy, z);
+        uvs.push((r / (nR - 1)) * 1.4, f * 1.6);
+      }
+    }
+
+    for (var r = 0; r < nR - 1; r++) {
+      var row0 = r * nC;
+      var row1 = (r + 1) * nC;
+      for (var c = 0; c < nC - 1; c++) {
+        var a = row0 + c;
+        var b = row0 + c + 1;
+        var cc = row1 + c + 1;
+        var d = row1 + c;
+        // Outward normal orientation depending on side & top/bottom
+        var flip = (side > 0) ? !isTop : isTop;
+        if (!flip) idx.push(a, b, cc, a, cc, d);
+        else idx.push(a, cc, b, a, d, cc);
+      }
+    }
+
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  // Upper glossy ceramic tile wing skin + lower matte carbon-carbon RCC heat-shield belly!
+  grp.add(new THREE.Mesh(buildWingSurface(true), mats.orbitalCeramic));
+  grp.add(new THREE.Mesh(buildWingSurface(false), mats.orbitalRcc));
+
+  // Sculpted Matte Charcoal Carbon-Carbon Leading Edge Cap
+  var lePts = [];
+  for (var i = 0; i < ribs.length; i++) {
+    lePts.push([side * ribs[i].x, ribs[i].y + 0.01, ribs[i].zLE - 0.02]);
+  }
+  grp.add(buildTube(THREE, lePts, 0.095, 22, 10, mats.orbitalRcc));
+
+  // Trailing-Edge Split Elevons (inner + outer control surfaces with dark hinge seam)
+  var elevSpecs = [
+    { x0: 1.55, x1: 4.10, y0: 1.28, y1: 1.36 },
+    { x0: 4.22, x1: 6.75, y0: 1.36, y1: 1.52 }
+  ];
+  for (var ei = 0; ei < elevSpecs.length; ei++) {
+    var ev = elevSpecs[ei];
+    var w = ev.x1 - ev.x0;
+    var cx = side * (ev.x0 + w * 0.5);
+    var cy = (ev.y0 + ev.y1) * 0.5;
+    var roll = side * Math.atan2(ev.y1 - ev.y0, w);
+    var elevTop = new THREE.Mesh(new THREE.BoxGeometry(w, 0.055, 0.48), mats.orbitalCeramic);
+    elevTop.position.set(cx, cy + 0.02, 5.72);
+    elevTop.rotation.z = roll;
+    grp.add(elevTop);
+    var elevBot = new THREE.Mesh(new THREE.BoxGeometry(w, 0.045, 0.50), mats.orbitalRcc);
+    elevBot.position.set(cx, cy - 0.025, 5.72);
+    elevBot.rotation.z = roll;
+    grp.add(elevBot);
+    // Crisp dark hinge seam strip
+    var hinge = new THREE.Mesh(new THREE.BoxGeometry(w, 0.065, 0.05), mats.satinBlack);
+    hinge.position.set(cx, cy + 0.005, 5.46);
+    hinge.rotation.z = roll;
+    grp.add(hinge);
+  }
+
+  // Crisp Cobalt-Blue & Gold Orbital Wing Accent Stripes (upper surface)
+  var stripePtsB = [
+    [side * 2.45, 1.53, 1.35],
+    [side * 5.85, 1.59, 4.10]
+  ];
+  grp.add(buildTube(THREE, stripePtsB, 0.048, 8, 6, mats.orbitalBlue));
+  var stripePtsG = [
+    [side * 2.55, 1.53, 1.62],
+    [side * 5.78, 1.59, 4.30]
+  ];
+  grp.add(buildTube(THREE, stripePtsG, 0.024, 8, 6, mats.orbitalGold));
+
+  // Upturned Blended Winglet at Wingtip (canted outward ~22 deg)
+  var wlGrp = new THREE.Group();
+  wlGrp.position.set(side * 7.16, 1.53, 4.86);
+  wlGrp.rotation.z = -side * 0.36;
+
+  // Sculpted tapered winglet airfoil shape
+  var wlShape = new THREE.Shape();
+  wlShape.moveTo(-0.62, 0.0);
+  wlShape.lineTo(0.62, 0.0);
+  wlShape.lineTo(0.92, 1.36);
+  wlShape.lineTo(0.24, 1.42);
+  wlShape.closePath();
+  var wlGeo = new THREE.ExtrudeGeometry(wlShape, {
+    depth: 0.08, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.018, bevelSegments: 3
+  });
+  wlGeo.translate(0, 0, -0.04);
+  wlGeo.rotateY(-Math.PI / 2);
+  var wlMesh = new THREE.Mesh(wlGeo, mats.orbitalCeramic);
+  wlGrp.add(wlMesh);
+
+  // Winglet RCC dark leading edge + flush cobalt/gold tip band
+  wlGrp.add(buildTube(THREE, [[0, 0.02, -0.62], [0, 1.40, 0.24]], 0.052, 10, 8, mats.orbitalRcc));
+  var wlStripe = new THREE.Mesh(new THREE.BoxGeometry(0.132, 0.16, 0.66), mats.orbitalBlue);
+  wlStripe.position.set(0, 1.06, 0.42);
+  wlGrp.add(wlStripe);
+  var wlGold = new THREE.Mesh(new THREE.BoxGeometry(0.136, 0.048, 0.64), mats.orbitalGold);
+  wlGold.position.set(0, 0.95, 0.37);
+  wlGrp.add(wlGold);
+
+  // Wingtip Navigation Strobe Pod (Port = Red, Starboard = Green + White Aft Strobe)
+  var navCol = side < 0 ? '#ff2a3a' : '#22ff77';
+  var navLed = new THREE.Mesh(
+    new THREE.SphereGeometry(0.068, 10, 8),
+    mats.emissive(navCol, navCol, 2.8)
+  );
+  navLed.position.set(side * 0.05, 1.42, 0.26);
+  wlGrp.add(navLed);
+  var aftStrobe = new THREE.Mesh(
+    new THREE.SphereGeometry(0.052, 8, 8),
+    mats.emissive('#f8fafc', '#ffffff', 2.4)
+  );
+  aftStrobe.position.set(0, 1.37, 0.92);
+  wlGrp.add(aftStrobe);
+
+  grp.add(wlGrp);
+  return grp;
+}
+
 function buildSpaceplane(THREE, v, mats) {
   var root = new THREE.Group();
-  var ceramicMat = mats.paint((v && v.hood) || '#eef3f9', { metalness: 0.16, roughness: 0.22, clearcoat: 0.85 });
-  var tileMat = mats.thermalTiles;
   var afterburners = [];
+  var rcsThrusters = [];
 
-  addContactShadow(THREE, root, 10.2, 13.8, mats);
+  addContactShadow(THREE, root, 11.4, 15.2, mats);
 
-  // 1. Flat-bottomed Orbiter Fuselage (white ceramic upper + dark charcoal thermal tile belly)
-  var fuseStations = [
-    { z: -6.85, pts: ovalSection(1.42, 0.34, 0.30, 16, 0.45) }, // rounded carbon-carbon nosecap
-    { z: -5.20, pts: ovalSection(1.52, 1.05, 0.92, 16, 0.55) }, // forward flight deck
-    { z: -2.80, pts: ovalSection(1.72, 1.46, 1.32, 16, 0.62) }, // payload bay front
-    { z:  3.60, pts: ovalSection(1.72, 1.48, 1.34, 16, 0.62) }, // payload bay aft
-    { z:  5.85, pts: ovalSection(1.66, 1.38, 1.18, 16, 0.58) }  // aft engine bulkhead
+  // 1. SCULPTED BLENDED-WING-BODY FUSELAGE
+  //    Split cleanly along the chine into Upper Glossy Ceramic Hull + Lower Matte Carbon-Carbon RCC Belly!
+  var nArc = 13; // 13 points from chine to chine
+  function makeUpperPts(wChine, yChine, yCrown, shoulderExp) {
+    var pts = [];
+    var exp = shoulderExp || 0.78;
+    // Right chine (+X) -> over dorsal crown (+Y) -> Left chine (-X) for outward +Y normals
+    for (var i = 0; i < nArc; i++) {
+      var a = (i / (nArc - 1)) * Math.PI; // 0 (+X) -> PI (-X)
+      var ca = Math.cos(a);
+      var sa = Math.sin(a);
+      var x = ca * wChine;
+      var y = yChine + Math.pow(sa, exp) * (yCrown - yChine);
+      pts.push([x, y]);
+    }
+    return pts;
+  }
+  function makeLowerPts(wChine, yChine, yBelly) {
+    var pts = [];
+    // Left chine (-X) -> under heat-shield belly (-Y) -> Right chine (+X) for outward -Y normals
+    for (var i = 0; i < nArc; i++) {
+      var a = Math.PI + (i / (nArc - 1)) * Math.PI; // PI (-X) -> 2*PI (+X)
+      var ca = Math.cos(a);
+      var sa = -Math.sin(a); // 0 at chines, 1 at bottom center
+      var x = ca * wChine;
+      // Gently cambered flat heat-shield belly
+      var y = yChine - Math.pow(sa, 0.55) * (yChine - yBelly);
+      pts.push([x, y]);
+    }
+    return pts;
+  }
+
+  // Longitudinal loft stations: sleek pointed nose -> prominent cockpit brow -> broad payload bay -> aft bulkhead
+  var stationDefs = [
+    { z: -7.15, w: 0.36, yC: 1.38, yTop: 1.62, yBot: 1.18, exp: 0.85 },
+    { z: -6.45, w: 0.74, yC: 1.34, yTop: 1.84, yBot: 1.08, exp: 0.82 },
+    { z: -5.55, w: 1.12, yC: 1.30, yTop: 2.18, yBot: 1.00, exp: 0.80 },
+    { z: -4.55, w: 1.38, yC: 1.28, yTop: 2.66, yBot: 0.96, exp: 0.76 }, // cockpit brow peak
+    { z: -3.35, w: 1.56, yC: 1.28, yTop: 2.94, yBot: 0.94, exp: 0.74 }, // forward payload shoulder
+    { z: -2.00, w: 1.64, yC: 1.28, yTop: 2.98, yBot: 0.94, exp: 0.72 }, // payload bay front
+    { z:  0.80, w: 1.66, yC: 1.28, yTop: 2.98, yBot: 0.94, exp: 0.72 }, // payload bay mid
+    { z:  3.60, w: 1.64, yC: 1.28, yTop: 2.94, yBot: 0.95, exp: 0.72 }, // payload bay aft
+    { z:  4.95, w: 1.58, yC: 1.30, yTop: 2.82, yBot: 0.98, exp: 0.76 }, // aft engine shoulder
+    { z:  5.92, w: 1.48, yC: 1.34, yTop: 2.64, yBot: 1.02, exp: 0.80 }  // engine bulkhead
   ];
-  root.add(new THREE.Mesh(loftStations(THREE, fuseStations, true, true), ceramicMat));
 
-  // Dark thermal protection tile belly & nosecap!
-  var noseCap = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), tileMat);
-  noseCap.scale.set(1.0, 0.88, 1.45);
-  noseCap.position.set(0, 1.42, -6.72);
+  var upperStations = [];
+  var lowerStations = [];
+  for (var si = 0; si < stationDefs.length; si++) {
+    var sd = stationDefs[si];
+    upperStations.push({ z: sd.z, pts: makeUpperPts(sd.w, sd.yC, sd.yTop, sd.exp) });
+    lowerStations.push({ z: sd.z, pts: makeLowerPts(sd.w, sd.yC, sd.yBot) });
+  }
+
+  // Glossy white ceramic tile upper fuselage + matte charcoal carbon-carbon heat-shield belly!
+  root.add(new THREE.Mesh(loftOpenStrip(THREE, upperStations, 1.4, 2.2), mats.orbitalCeramic));
+  root.add(new THREE.Mesh(loftOpenStrip(THREE, lowerStations, 1.4, 2.4), mats.orbitalRcc));
+
+  // Smooth Matte Charcoal Carbon-Carbon Thermal Nosecap (z = -7.68 to -7.08)
+  var noseCapPts = [
+    new THREE.Vector2(0.001, 0.56),
+    new THREE.Vector2(0.14,  0.50),
+    new THREE.Vector2(0.28,  0.34),
+    new THREE.Vector2(0.36,  0.14),
+    new THREE.Vector2(0.40, -0.06)
+  ];
+  var noseCapGeo = new THREE.LatheGeometry(noseCapPts, 20);
+  noseCapGeo.rotateX(-Math.PI / 2);
+  var noseCap = new THREE.Mesh(noseCapGeo, mats.orbitalRcc);
+  noseCap.scale.set(0.95, 0.64, 1.05);
+  noseCap.position.set(0, 1.38, -7.12);
   root.add(noseCap);
-  var belly = new THREE.Mesh(new THREE.BoxGeometry(2.68, 0.18, 10.8), tileMat);
-  belly.position.set(0, 1.12, -0.35);
-  root.add(belly);
 
-  // Black-framed orbital cockpit windows + payload bay dorsal seam
-  var cockWin = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.34, 0.95), mats.satinBlack);
-  cockWin.position.set(0, 2.28, -4.62);
-  cockWin.rotation.x = 0.42;
-  root.add(cockWin);
-  for (var wi = -1; wi <= 1; wi++) {
-    var pane = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.06), mats.glass);
-    pane.position.set(wi * 0.44, 2.34, -5.06);
-    pane.rotation.x = 0.42;
-    root.add(pane);
+  // Forward Nose RCS Thruster Manifold (titanium shroud + recessed dark thruster ports)
+  var noseRcsBlock = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.10, 0.42), mats.titaniumDark);
+  noseRcsBlock.position.set(0, 1.72, -6.58);
+  noseRcsBlock.rotation.x = 0.24;
+  root.add(noseRcsBlock);
+  var noseRcsPorts = [
+    [0, 1.78, -6.62, 0, 0],
+    [-0.14, 1.77, -6.50, 0, 0],
+    [ 0.14, 1.77, -6.50, 0, 0],
+    [-0.56, 1.46, -6.48, 0, Math.PI / 2],
+    [ 0.56, 1.46, -6.48, 0, Math.PI / 2]
+  ];
+  for (var ri = 0; ri < noseRcsPorts.length; ri++) {
+    var rp = noseRcsPorts[ri];
+    var port = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.045, 0.07, 10), mats.matteDark);
+    port.position.set(rp[0], rp[1], rp[2]);
+    port.rotation.set(rp[3], 0, rp[4]);
+    root.add(port);
+    rcsThrusters.push(port);
   }
-  var baySeam = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 6.45), mats.satinBlack);
-  baySeam.position.set(0, 3.06, 0.40);
-  root.add(baySeam);
 
-  // 2. Double-Delta Thermal-Shielded Orbital Wings + Leading-Edge Carbon Tiles
+  // Chine Accent Striping (sleek cobalt-blue + warm gold orbital speed bands along both flanks)
   for (var s = -1; s <= 1; s += 2) {
-    root.add(buildAirfoilWing(THREE, {
-      side: s, halfSpan: 6.45, rootChord: 7.80, tipChord: 1.65,
-      rootThick: 0.46, tipThick: 0.14, sweep: 3.10, dihedral: 0.16,
-      rootX: 1.15, rootY: 1.32, rootZ: 0.45
-    }, ceramicMat));
-    // Dark thermal leading-edge strip
-    root.add(buildTube(THREE, [[s * 1.25, 1.34, -3.15], [s * 6.42, 1.48, 2.65]], 0.12, 8, 8, tileMat));
-    // Aft OMS Orbital Maneuvering Pods
-    var oms = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.72, 2.35), ceramicMat);
-    oms.position.set(s * 1.12, 2.42, 4.95);
-    root.add(oms);
+    var blueBand = [];
+    var goldBand = [];
+    for (var bi = 1; bi < stationDefs.length; bi++) {
+      var stB = stationDefs[bi];
+      blueBand.push([s * (stB.w * 0.985), stB.yC + 0.14, stB.z]);
+      goldBand.push([s * (stB.w * 0.992), stB.yC + 0.05, stB.z]);
+    }
+    root.add(buildTube(THREE, blueBand, 0.042, 24, 6, mats.orbitalBlue));
+    root.add(buildTube(THREE, goldBand, 0.020, 24, 6, mats.orbitalGold));
   }
 
-  // 3. Tall Swept Dorsal Vertical Stabilizer
-  var vFin = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.45, 2.85), ceramicMat);
-  vFin.position.set(0, 4.35, 4.65);
-  vFin.rotation.x = -0.45;
-  root.add(vFin);
-  var finEdge = new THREE.Mesh(new THREE.BoxGeometry(0.26, 3.45, 0.24), tileMat);
-  finEdge.position.set(0, 4.35, 3.28);
-  finEdge.rotation.x = -0.45;
-  root.add(finEdge);
+  // Commercial-use-safe ORBITAL-01 Callsign Decal on Dorsal Forward Spine
+  var callsignMat = new THREE.MeshStandardMaterial({
+    map: mats.tex.orbitalCallsign, transparent: true, roughness: 0.25, metalness: 0.15, depthWrite: false
+  });
+  var dorsalCallsign = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 0.48), callsignMat);
+  dorsalCallsign.rotation.x = -Math.PI / 2;
+  dorsalCallsign.rotation.z = -0.35;
+  dorsalCallsign.position.set(3.45, 1.56, 3.35);
+  root.add(dorsalCallsign);
 
-  // 4. Tri-Nozzle Main Rocket Engines + Glowing Plasma Plumes!
-  var nozCoords = [[0, 2.02], [-0.62, 1.34], [0.62, 1.34]];
-  for (var ni = 0; ni < nozCoords.length; ni++) {
-    var nx = nozCoords[ni][0], ny = nozCoords[ni][1];
-    var bell = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, 0.92, 16, 1, true), mats.satinBlack);
-    bell.rotation.x = Math.PI / 2;
-    bell.position.set(nx, ny, 6.28);
-    root.add(bell);
-    var plasma = new THREE.Mesh(new THREE.ConeGeometry(0.38, 2.95, 14), mats.afterburnerMat('#38bdf8'));
-    plasma.rotation.x = Math.PI / 2;
-    plasma.position.set(nx, ny, 7.95);
-    root.add(plasma);
-    var core = new THREE.Mesh(new THREE.ConeGeometry(0.20, 2.05, 12), mats.afterburnerMat('#f0f9ff'));
-    core.rotation.x = Math.PI / 2;
-    core.position.set(nx, ny, 7.50);
-    root.add(core);
-    afterburners.push(plasma, core);
+  // 2. SLEEK SCULPTED FLUSH COCKPIT WITH REFLECTIVE GOLD THERMAL GLASS & GLOWING INTERIOR FLIGHT DECK
+  var cockGrp = new THREE.Group();
+  var canStations = [
+    { z: -5.45, pts: makeUpperPts(0.48, 2.18, 2.28, 0.85) },
+    { z: -5.05, pts: makeUpperPts(0.76, 2.28, 2.56, 0.78) },
+    { z: -4.45, pts: makeUpperPts(0.86, 2.38, 2.76, 0.75) },
+    { z: -3.80, pts: makeUpperPts(0.74, 2.58, 2.86, 0.78) }
+  ];
+  var shroudStations = [
+    { z: -5.52, pts: makeUpperPts(0.52, 2.15, 2.24, 0.85) },
+    { z: -5.05, pts: makeUpperPts(0.82, 2.24, 2.52, 0.78) },
+    { z: -4.45, pts: makeUpperPts(0.92, 2.34, 2.72, 0.75) },
+    { z: -3.72, pts: makeUpperPts(0.78, 2.55, 2.83, 0.78) }
+  ];
+  cockGrp.add(new THREE.Mesh(loftOpenStrip(THREE, shroudStations, 1, 1), mats.satinBlack));
+  cockGrp.add(new THREE.Mesh(loftOpenStrip(THREE, canStations, 1, 1), mats.goldCanopy));
+
+  var mfdGlowC = new THREE.Mesh(
+    new THREE.BoxGeometry(0.86, 0.10, 0.16),
+    mats.emissive('#38bdf8', '#0ea5e9', 2.8)
+  );
+  mfdGlowC.position.set(0, 2.36, -5.02);
+  mfdGlowC.rotation.x = 0.42;
+  cockGrp.add(mfdGlowC);
+  var mfdGlowA = new THREE.Mesh(
+    new THREE.BoxGeometry(0.28, 0.07, 0.12),
+    mats.emissive('#fbbf24', '#f59e0b', 2.4)
+  );
+  mfdGlowA.position.set(0, 2.42, -4.90);
+  mfdGlowA.rotation.x = 0.35;
+  cockGrp.add(mfdGlowA);
+
+  cockGrp.add(buildTube(THREE, [[0, 2.26, -5.45], [0, 2.58, -5.02], [0, 2.78, -4.45], [0, 2.86, -3.80]], 0.032, 12, 6, mats.titaniumDark));
+  for (var ms = -1; ms <= 1; ms += 2) {
+    cockGrp.add(buildTube(THREE, [[ms * 0.44, 2.24, -5.38], [ms * 0.62, 2.48, -4.96], [ms * 0.56, 2.72, -4.38]], 0.028, 10, 6, mats.titaniumDark));
+    cockGrp.add(buildTube(THREE, [[ms * 0.78, 2.28, -5.02], [ms * 0.88, 2.38, -4.45], [ms * 0.74, 2.58, -3.80]], 0.026, 10, 6, mats.titaniumDark));
+  }
+  root.add(cockGrp);
+
+  // 3. DORSAL ORBITAL HARDWARE: PAYLOAD BAY DOORS, RADIATORS & DOCKING COLLAR RING
+  // Centerline payload bay split seam + forward/aft transverse seams
+  var bayCenterSeam = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.025, 5.55), mats.satinBlack);
+  bayCenterSeam.position.set(0, 2.985, 0.95);
+  root.add(bayCenterSeam);
+  var bayFrontSeam = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.03, 0.045), mats.satinBlack);
+  bayFrontSeam.position.set(0, 2.86, -1.82);
+  root.add(bayFrontSeam);
+  var bayAftSeam = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.03, 0.045), mats.satinBlack);
+  bayAftSeam.position.set(0, 2.82, 3.72);
+  root.add(bayAftSeam);
+
+  // Longitudinal Payload Bay Hinge Fairings & Silver-Blue Thermal Radiator Strips
+  for (var hs = -1; hs <= 1; hs += 2) {
+    var hingeLine = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.055, 5.45), mats.titaniumDark);
+    hingeLine.position.set(hs * 1.08, 2.74, 0.95);
+    hingeLine.rotation.z = -hs * 0.48;
+    root.add(hingeLine);
+    // Metallic thermal radiator panel inlay
+    var radPanel = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.028, 4.65), mats.brushedAlum);
+    radPanel.position.set(hs * 0.56, 2.92, 1.05);
+    radPanel.rotation.z = -hs * 0.20;
+    root.add(radPanel);
+  }
+
+  // Dorsal Circular Docking Collar Ring (machined titanium ring + 4 alignment petals + status beacons)
+  var dockGrp = new THREE.Group();
+  dockGrp.position.set(0, 2.95, -2.55);
+  var dockBase = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.62, 0.14, 24), mats.titaniumDark);
+  dockGrp.add(dockBase);
+  var dockRing = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.055, 10, 24), mats.brushedAlum);
+  dockRing.rotation.x = Math.PI / 2;
+  dockRing.position.y = 0.09;
+  dockGrp.add(dockRing);
+  var dockHatch = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 20), mats.matteDark);
+  dockHatch.position.y = 0.05;
+  dockGrp.add(dockHatch);
+  // 4 Androgynous alignment guide petals + cyan status LEDs
+  for (var dp = 0; dp < 4; dp++) {
+    var ang = (dp / 4) * Math.PI * 2 + Math.PI * 0.25;
+    var petal = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.045), mats.alloy);
+    petal.position.set(Math.cos(ang) * 0.45, 0.13, Math.sin(ang) * 0.45);
+    petal.rotation.y = -ang + Math.PI / 2;
+    petal.rotation.x = -0.35;
+    dockGrp.add(petal);
+    var dLed = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), mats.emissive('#38bdf8', '#0ea5e9', 2.4));
+    dLed.position.set(Math.cos(ang) * 0.56, 0.08, Math.sin(ang) * 0.56);
+    dockGrp.add(dLed);
+  }
+  root.add(dockGrp);
+
+  // 4. SWEPT DOUBLE-DELTA BLENDED WINGS + UPTURNED WINGLETS + ELEVONS
+  root.add(buildOrbitalDeltaWing(THREE, -1, mats));
+  root.add(buildOrbitalDeltaWing(THREE,  1, mats));
+
+  // Aft Carbon-Carbon Thermal Body Flap (under main rocket bells)
+  var bodyFlap = new THREE.Mesh(new THREE.BoxGeometry(2.58, 0.12, 1.05), mats.orbitalRcc);
+  bodyFlap.position.set(0, 0.99, 6.32);
+  bodyFlap.rotation.x = 0.04;
+  root.add(bodyFlap);
+
+  // Underside Flush-Scribed Landing Gear Bay Doors & Ventral Sensor Blister
+  var noseDoor = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.018, 1.38), mats.matteDark);
+  noseDoor.position.set(0, 0.97, -5.05);
+  root.add(noseDoor);
+  for (var gs = -1; gs <= 1; gs += 2) {
+    var mainDoor = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.018, 1.75), mats.matteDark);
+    mainDoor.position.set(gs * 1.18, 0.96, 1.45);
+    root.add(mainDoor);
+  }
+  var starTracker = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8), mats.titaniumDark);
+  starTracker.scale.set(1.0, 0.45, 1.8);
+  starTracker.position.set(0, 0.95, -3.15);
+  root.add(starTracker);
+
+  // 5. TWIN CANTED VERTICAL STABILIZERS (OUTWARD-ANGLED V-TAIL) + AFT OMS/RCS PODS
+  for (var s = -1; s <= 1; s += 2) {
+    // Sculpted Aft OMS / RCS Thruster Pod
+    var podStations = [
+      { z: 3.45, pts: ovalSection(0, 0.14, 0.14, 12, 0.1) },
+      { z: 4.15, pts: ovalSection(0, 0.36, 0.34, 12, 0.15) },
+      { z: 5.35, pts: ovalSection(0, 0.38, 0.36, 12, 0.15) },
+      { z: 5.95, pts: ovalSection(0, 0.30, 0.28, 12, 0.12) }
+    ];
+    var podMesh = new THREE.Mesh(loftStations(THREE, podStations, true, true), mats.orbitalCeramic);
+    podMesh.position.set(s * 1.38, 2.02, 0);
+    root.add(podMesh);
+
+    // Recessed Aft RCS Thruster Cluster Ports on each OMS Pod
+    var aftRcsOffsets = [
+      [s * 1.68, 2.05, 5.20, 0, Math.PI / 2],
+      [s * 1.68, 2.05, 5.45, 0, Math.PI / 2],
+      [s * 1.42, 2.38, 5.32, 0, 0]
+    ];
+    for (var ar = 0; ar < aftRcsOffsets.length; ar++) {
+      var ao = aftRcsOffsets[ar];
+      var aPort = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.052, 0.08, 10), mats.matteDark);
+      aPort.position.set(ao[0], ao[1], ao[2]);
+      aPort.rotation.set(ao[3], 0, ao[4]);
+      root.add(aPort);
+      rcsThrusters.push(aPort);
+    }
+
+    // Twin Outward-Canted Swept Vertical Stabilizer Fin (airfoil extruded, not boxy!)
+    var finGrp = new THREE.Group();
+    finGrp.position.set(s * 1.24, 2.32, 4.45);
+    finGrp.rotation.z = -s * 0.42; // sleek outward cant (~24 deg)!
+
+    var finShape = new THREE.Shape();
+    finShape.moveTo(-1.30, 0.0);
+    finShape.lineTo(1.20, 0.0);
+    finShape.lineTo(2.05, 2.52);
+    finShape.lineTo(0.95, 2.62);
+    finShape.closePath();
+    var finGeo = new THREE.ExtrudeGeometry(finShape, {
+      depth: 0.12, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.02, bevelSegments: 3
+    });
+    finGeo.translate(0, 0, -0.06);
+    finGeo.rotateY(-Math.PI / 2);
+    var finMesh = new THREE.Mesh(finGeo, mats.orbitalCeramic);
+    finGrp.add(finMesh);
+
+    finGrp.add(buildTube(THREE, [[0, 0.02, -1.30], [0, 2.60, 0.95]], 0.082, 12, 8, mats.orbitalRcc));
+
+    var rudSeam = new THREE.Mesh(new THREE.BoxGeometry(0.195, 2.35, 0.035), mats.satinBlack);
+    rudSeam.position.set(0, 1.24, 1.22);
+    rudSeam.rotation.x = 0.30;
+    finGrp.add(rudSeam);
+    var finStripeB = new THREE.Mesh(new THREE.BoxGeometry(0.196, 0.24, 1.24), mats.orbitalBlue);
+    finStripeB.position.set(0, 2.08, 1.25);
+    finGrp.add(finStripeB);
+    var finStripeG = new THREE.Mesh(new THREE.BoxGeometry(0.200, 0.075, 1.28), mats.orbitalGold);
+    finStripeG.position.set(0, 1.91, 1.18);
+    finGrp.add(finStripeG);
+
+    var tailStrobe = new THREE.Mesh(
+      new THREE.SphereGeometry(0.062, 10, 8),
+      mats.emissive('#f8fafc', '#ffffff', 2.6)
+    );
+    tailStrobe.position.set(0, 2.64, 1.50);
+    finGrp.add(tailStrobe);
+
+    root.add(finGrp);
+  }
+
+  // 6. RECESSED ENGINE BULKHEAD + TRIPLE MAIN BELL ROCKET ENGINES + TWIN OMS BELLS + MACH-DIAMOND PLASMA PLUMES
+  var bulkhead = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.26, 0.16, 20), mats.matteDark);
+  bulkhead.rotation.x = Math.PI / 2;
+  bulkhead.scale.set(1.18, 1.0, 0.72);
+  bulkhead.position.set(0, 1.78, 5.90);
+  root.add(bulkhead);
+
+  // Outer titanium thrust frame rim
+  var thrustRim = new THREE.Mesh(new THREE.TorusGeometry(1.06, 0.07, 10, 24), mats.titaniumDark);
+  thrustRim.scale.set(1.24, 0.74, 1.0);
+  thrustRim.position.set(0, 1.78, 5.96);
+  root.add(thrustRim);
+
+  // 3 Main Regeneratively-Cooled Bell Rocket Nozzles (triangular SSME cluster!)
+  var mainNozCoords = [[0, 2.16], [-0.66, 1.44], [0.66, 1.44]];
+  var bellOuterGeo = buildRocketBell(THREE, 0.19, 0.44, 0.98, 22);
+  var bellInnerGeo = buildRocketBell(THREE, 0.16, 0.40, 0.94, 18);
+
+  for (var ni = 0; ni < mainNozCoords.length; ni++) {
+    var nx = mainNozCoords[ni][0];
+    var ny = mainNozCoords[ni][1];
+    var nz = 5.92;
+
+    var bellOuter = new THREE.Mesh(bellOuterGeo, mats.nozzleInconel);
+    bellOuter.position.set(nx, ny, nz);
+    root.add(bellOuter);
+
+    // Glowing hot incandescent inner nozzle lining (orange-white throat / blue-violet combustion glow)
+    var innerMat = new THREE.MeshBasicMaterial({
+      color: 0xffd7a8, side: THREE.BackSide
+    });
+    var bellInner = new THREE.Mesh(bellInnerGeo, innerMat);
+    bellInner.position.set(nx, ny, nz + 0.01);
+    root.add(bellInner);
+
+    // Blazing throat core disc inside nozzle
+    var throatGlow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.22, 16),
+      new THREE.MeshBasicMaterial({ color: 0xffffff })
+    );
+    throatGlow.position.set(nx, ny, nz + 0.22);
+    root.add(throatGlow);
+
+    // 3 Raised Titanium Regenerative Cooling / Stiffening Hoops around each bell
+    var hoopSpecs = [[0.28, 0.24], [0.36, 0.54], [0.43, 0.86]];
+    for (var hi = 0; hi < hoopSpecs.length; hi++) {
+      var hoop = new THREE.Mesh(new THREE.TorusGeometry(hoopSpecs[hi][0], 0.018, 8, 20), mats.brushedAlum);
+      hoop.position.set(nx, ny, nz + hoopSpecs[hi][1]);
+      root.add(hoop);
+    }
+
+    // Vibrant Layered Mach-Diamond / Blue-Violet Orbital Plasma Exhaust Plumes!
+    var plumeBaseZ = nz + 0.92;
+
+    // Layer 1: Deep Violet-Indigo Outer Orbital Plasma Sheath
+    var pOuter = new THREE.Mesh(new THREE.ConeGeometry(0.48, 4.65, 18, 1, true), mats.plasmaMat('#6d28d9', 0.28));
+    pOuter.rotation.x = Math.PI / 2;
+    pOuter.position.set(nx, ny, plumeBaseZ + 2.32);
+    root.add(pOuter);
+
+    // Layer 2: Electric Cobalt-Blue Supersonic Mid Sheath
+    var pMid = new THREE.Mesh(new THREE.ConeGeometry(0.32, 3.75, 16, 1, true), mats.plasmaMat('#2563eb', 0.38));
+    pMid.rotation.x = Math.PI / 2;
+    pMid.position.set(nx, ny, plumeBaseZ + 1.88);
+    root.add(pMid);
+
+    // Layer 3: Focused Translucent Cyan Inner Jet Core (so Mach diamonds read crisply!)
+    var pCore = new THREE.Mesh(new THREE.ConeGeometry(0.14, 2.30, 14), mats.plasmaMat('#38bdf8', 0.42));
+    pCore.rotation.x = Math.PI / 2;
+    pCore.position.set(nx, ny, plumeBaseZ + 1.15);
+    root.add(pCore);
+
+    afterburners.push(pOuter, pMid, pCore);
+
+    // Layer 4: 4 Crisp Luminous Mach Shock-Diamond Nodes spaced down the plasma exhaust!
+    for (var md = 0; md < 4; md++) {
+      var dScale = 1.0 - md * 0.17;
+      var dZ = plumeBaseZ + 0.56 + md * 0.82;
+      var dRad = 0.21 * dScale;
+      var dLen = 0.34 * dScale;
+      var diamondMat = mats.plasmaMat(md === 0 ? '#f0f9ff' : (md === 1 ? '#7dd3fc' : '#a5b4fc'), 0.94 - md * 0.12);
+
+      var dFront = new THREE.Mesh(new THREE.ConeGeometry(dRad, dLen, 10), diamondMat);
+      dFront.rotation.x = -Math.PI / 2;
+      dFront.position.set(nx, ny, dZ - dLen * 0.48);
+      root.add(dFront);
+
+      var dRear = new THREE.Mesh(new THREE.ConeGeometry(dRad, dLen, 10), diamondMat);
+      dRear.rotation.x = Math.PI / 2;
+      dRear.position.set(nx, ny, dZ + dLen * 0.48);
+      root.add(dRear);
+
+      afterburners.push(dFront, dRear);
+    }
+  }
+
+  // 2 Flanking OMS Orbital Maneuvering Bell Nozzles
+  var omsBellGeo = buildRocketBell(THREE, 0.09, 0.21, 0.54, 16);
+  for (var os = -1; os <= 1; os += 2) {
+    var ox = os * 1.38, oy = 2.02, oz = 5.92;
+    var omsBell = new THREE.Mesh(omsBellGeo, mats.nozzleInconel);
+    omsBell.position.set(ox, oy, oz);
+    root.add(omsBell);
+    var omsHoop = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.012, 6, 16), mats.brushedAlum);
+    omsHoop.position.set(ox, oy, oz + 0.36);
+    root.add(omsHoop);
+    var omsPlume = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.55, 12), mats.plasmaMat('#60a5fa', 0.65));
+    omsPlume.rotation.x = Math.PI / 2;
+    omsPlume.position.set(ox, oy, oz + 1.25);
+    root.add(omsPlume);
+    afterburners.push(omsPlume);
   }
 
   root.userData.wheels = [];
   root.userData.wheelR = 0.40;
   root.userData.afterburners = afterburners;
+  root.userData.rcsThrusters = rcsThrusters;
   return root;
 }
 
@@ -3411,8 +4185,511 @@ function buildBoatCockpit(THREE, spec, mats) {
   return root;
 }
 
+
+/* ============================================================================
+   2B. ORBITAL SPACEPLANE 1ST-PERSON COCKPIT (v1.1.0)
+   Triple-glass orbital MFDs, holographic HUD combiner, gold-edge titanium canopy,
+   illuminated side-stick & dual-rail orbital throttle.
+   ============================================================================ */
+function makeOrbitalMfdLeftTex(THREE) {
+  var c = document.createElement('canvas');
+  c.width = 512; c.height = 384;
+  var g = c.getContext('2d');
+  g.fillStyle = '#050b16';
+  g.fillRect(0, 0, 512, 384);
+
+  // Subtle tactical grid
+  g.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+  g.lineWidth = 1;
+  for (var x = 32; x < 512; x += 48) { g.beginPath(); g.moveTo(x, 42); g.lineTo(x, 330); g.stroke(); }
+  for (var y = 48; y < 336; y += 48) { g.beginPath(); g.moveTo(16, y); g.lineTo(496, y); g.stroke(); }
+
+  // Header bar
+  g.fillStyle = '#0b1e38';
+  g.fillRect(0, 0, 512, 38);
+  g.fillStyle = '#38bdf8';
+  g.font = '800 18px system-ui, monospace';
+  g.fillText('ORBITAL TRAJECTORY // LEO', 16, 25);
+  g.fillStyle = '#4ade80';
+  g.textAlign = 'right';
+  g.fillText('GUIDANCE: AUTO', 496, 25);
+  g.textAlign = 'left';
+
+  // Earth curvature + glowing atmospheric limb
+  g.save();
+  var earthGrad = g.createRadialGradient(256, 390, 150, 256, 390, 250);
+  earthGrad.addColorStop(0.0, '#0c4a6e');
+  earthGrad.addColorStop(0.72, '#0284c7');
+  earthGrad.addColorStop(0.86, '#38bdf8');
+  earthGrad.addColorStop(0.94, 'rgba(56,189,248,0.18)');
+  earthGrad.addColorStop(1.0, 'rgba(5,11,22,0)');
+  g.fillStyle = earthGrad;
+  g.beginPath(); g.arc(256, 390, 245, Math.PI, Math.PI * 2); g.fill();
+  g.restore();
+
+  // Elliptical orbit trajectory arc
+  g.strokeStyle = '#38bdf8';
+  g.lineWidth = 3;
+  g.setLineDash([10, 6]);
+  g.beginPath();
+  g.ellipse(256, 360, 230, 248, 0, Math.PI * 1.08, Math.PI * 1.92);
+  g.stroke();
+  g.setLineDash([]);
+
+  // Active vehicle marker & prograde vector
+  g.fillStyle = '#facc15';
+  g.beginPath(); g.arc(256, 112, 7, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#facc15';
+  g.lineWidth = 2;
+  g.beginPath(); g.moveTo(266, 112); g.lineTo(318, 118); g.stroke();
+
+  // Apogee / Perigee callouts
+  g.fillStyle = '#e0f2fe';
+  g.font = '700 17px monospace';
+  g.fillText('APOGEE   412.4 KM', 20, 74);
+  g.fillText('PERIGEE  398.1 KM', 20, 98);
+  g.fillStyle = '#7dd3fc';
+  g.fillText('INCLIN    51.6 DEG', 20, 122);
+
+  g.textAlign = 'right';
+  g.fillStyle = '#34d399';
+  g.font = '800 20px monospace';
+  g.fillText('VEL 7.68 KM/S', 494, 74);
+  g.fillStyle = '#fbbf24';
+  g.font = '700 17px monospace';
+  g.fillText('MACH 22.4', 494, 100);
+  g.textAlign = 'left';
+
+  // Footer status bar
+  g.fillStyle = '#0b192e';
+  g.fillRect(0, 342, 512, 42);
+  g.fillStyle = '#94a3b8';
+  g.font = '700 15px monospace';
+  g.fillText('NODE: T+00:14:22', 16, 368);
+  g.fillStyle = '#38bdf8';
+  g.fillText('DELTA-V REM: 1,420 M/S', 265, 368);
+
+  var t = new THREE.CanvasTexture(c);
+  if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function makeOrbitalMfdRightTex(THREE) {
+  var c = document.createElement('canvas');
+  c.width = 512; c.height = 384;
+  var g = c.getContext('2d');
+  g.fillStyle = '#050b16';
+  g.fillRect(0, 0, 512, 384);
+
+  g.fillStyle = '#0b1e38';
+  g.fillRect(0, 0, 512, 38);
+  g.fillStyle = '#38bdf8';
+  g.font = '800 18px system-ui, monospace';
+  g.fillText('PROPULSION & TPS THERMAL', 16, 25);
+  g.fillStyle = '#4ade80';
+  g.textAlign = 'right';
+  g.fillText('NOMINAL', 496, 25);
+  g.textAlign = 'left';
+
+  // 3 Main Rocket Engine vertical chamber bars
+  var engLabels = ['ME-1', 'ME-2', 'ME-3'];
+  var engVals = [0.96, 0.94, 0.95];
+  for (var i = 0; i < 3; i++) {
+    var bx = 26 + i * 74;
+    g.fillStyle = '#11223a';
+    g.fillRect(bx, 68, 48, 150);
+    var h = Math.round(142 * engVals[i]);
+    var gr = g.createLinearGradient(bx, 218, bx, 72);
+    gr.addColorStop(0, '#0284c7');
+    gr.addColorStop(0.7, '#38bdf8');
+    gr.addColorStop(1, '#a78bfa');
+    g.fillStyle = gr;
+    g.fillRect(bx + 4, 214 - h, 40, h);
+    g.fillStyle = '#e0f2fe';
+    g.font = '700 15px monospace';
+    g.fillText(engLabels[i], bx + 4, 240);
+    g.fillStyle = '#4ade80';
+    g.fillText('104%', bx + 4, 260);
+  }
+
+  // Propellant horizontal gauges (LOX / CH4 / RCS)
+  var props = [
+    { name: 'LOX TANK', pct: 0.78, col: '#38bdf8' },
+    { name: 'CH4 FUEL', pct: 0.74, col: '#a78bfa' },
+    { name: 'RCS N2H4', pct: 0.92, col: '#34d399' }
+  ];
+  for (var pi = 0; pi < props.length; pi++) {
+    var py = 74 + pi * 58;
+    g.fillStyle = '#cbd5e1';
+    g.font = '700 15px monospace';
+    g.fillText(props[pi].name, 266, py);
+    g.fillStyle = '#11223a';
+    g.fillRect(266, py + 8, 224, 22);
+    g.fillStyle = props[pi].col;
+    g.fillRect(268, py + 10, Math.round(220 * props[pi].pct), 18);
+    g.fillStyle = '#f8fafc';
+    g.textAlign = 'right';
+    g.fillText(Math.round(props[pi].pct * 100) + '%', 488, py);
+    g.textAlign = 'left';
+  }
+
+  // Hull TPS Thermal Status readout
+  g.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+  g.strokeRect(20, 276, 472, 86);
+  g.fillStyle = '#38bdf8';
+  g.font = '700 15px monospace';
+  g.fillText('RCC NOSECAP:  242 C  [COOL]', 34, 304);
+  g.fillText('WING LEADING: 198 C  [COOL]', 34, 330);
+  g.fillStyle = '#4ade80';
+  g.fillText('CABIN: 14.7 PSI', 320, 304);
+  g.fillText('RCS: ARMED', 320, 330);
+
+  var t = new THREE.CanvasTexture(c);
+  if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function makeOrbitalPfdBgTex(THREE) {
+  var c = document.createElement('canvas');
+  c.width = 512; c.height = 384;
+  var g = c.getContext('2d');
+  g.fillStyle = '#040a14';
+  g.fillRect(0, 0, 512, 384);
+
+  // Speed tape left
+  g.fillStyle = '#0a182c';
+  g.fillRect(10, 40, 88, 290);
+  g.strokeStyle = '#38bdf8';
+  g.lineWidth = 2;
+  g.strokeRect(10, 40, 88, 290);
+  g.fillStyle = '#7dd3fc';
+  g.font = '700 15px monospace';
+  g.fillText('KM/S', 28, 30);
+  for (var i = 0; i < 6; i++) {
+    g.fillStyle = '#94a3b8';
+    g.fillText((8.2 - i * 0.2).toFixed(1), 22, 68 + i * 48);
+  }
+  g.fillStyle = '#0284c7';
+  g.fillRect(12, 168, 84, 34);
+  g.fillStyle = '#ffffff';
+  g.font = '800 20px monospace';
+  g.fillText('7.68', 24, 192);
+
+  // Altitude tape right
+  g.fillStyle = '#0a182c';
+  g.fillRect(414, 40, 88, 290);
+  g.strokeStyle = '#4ade80';
+  g.strokeRect(414, 40, 88, 290);
+  g.fillStyle = '#4ade80';
+  g.font = '700 15px monospace';
+  g.fillText('ALT KM', 426, 30);
+  for (var j = 0; j < 6; j++) {
+    g.fillStyle = '#94a3b8';
+    g.fillText(String(420 - j * 5), 430, 68 + j * 48);
+  }
+  g.fillStyle = '#15803d';
+  g.fillRect(416, 168, 84, 34);
+  g.fillStyle = '#ffffff';
+  g.font = '800 20px monospace';
+  g.fillText('408', 432, 192);
+
+  // Top heading ribbon
+  g.fillStyle = '#0a182c';
+  g.fillRect(114, 10, 284, 36);
+  g.strokeStyle = '#38bdf8';
+  g.strokeRect(114, 10, 284, 36);
+  g.fillStyle = '#e0f2fe';
+  g.font = '800 18px monospace';
+  g.textAlign = 'center';
+  g.fillText('075   085   [090 E]   095   105', 256, 34);
+
+  // Bottom mode annunciator
+  g.fillStyle = '#34d399';
+  g.font = '800 17px monospace';
+  g.fillText('ORBITAL FLIGHT // PROGRADE LOCK', 256, 362);
+
+  var t = new THREE.CanvasTexture(c);
+  if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function makeOrbitalHudTex(THREE) {
+  var c = document.createElement('canvas');
+  c.width = 512; c.height = 320;
+  var g = c.getContext('2d');
+  g.clearRect(0, 0, 512, 320);
+
+  g.strokeStyle = 'rgba(52, 211, 153, 0.92)';
+  g.fillStyle = 'rgba(52, 211, 153, 0.95)';
+  g.lineWidth = 2.5;
+
+  // Heading tape across top
+  g.beginPath(); g.moveTo(116, 38); g.lineTo(396, 38); g.stroke();
+  for (var x = 136; x <= 376; x += 40) {
+    g.beginPath(); g.moveTo(x, 38); g.lineTo(x, 28); g.stroke();
+  }
+  g.font = '800 18px monospace';
+  g.textAlign = 'center';
+  g.fillText('090 E', 256, 22);
+
+  // Pitch ladder & horizon line
+  g.beginPath();
+  g.moveTo(140, 160); g.lineTo(220, 160);
+  g.moveTo(292, 160); g.lineTo(372, 160);
+  g.stroke();
+  // +10 / -10 pitch rungs
+  g.beginPath();
+  g.moveTo(188, 108); g.lineTo(224, 108); g.lineTo(224, 118);
+  g.moveTo(324, 108); g.lineTo(288, 108); g.lineTo(288, 118);
+  g.moveTo(188, 212); g.lineTo(224, 212); g.lineTo(224, 202);
+  g.moveTo(324, 212); g.lineTo(288, 212); g.lineTo(288, 202);
+  g.stroke();
+
+  // Center velocity vector (prograde flight-path marker)
+  g.beginPath(); g.arc(256, 160, 14, 0, Math.PI * 2); g.stroke();
+  g.beginPath();
+  g.moveTo(226, 160); g.lineTo(242, 160);
+  g.moveTo(270, 160); g.lineTo(286, 160);
+  g.moveTo(256, 146); g.lineTo(256, 134);
+  g.stroke();
+
+  // Left velocity & Mach / Right altitude & apogee callouts
+  g.textAlign = 'left';
+  g.font = '800 20px monospace';
+  g.fillText('M 22.4', 24, 152);
+  g.font = '700 16px monospace';
+  g.fillText('7.68 KM/S', 24, 178);
+
+  g.textAlign = 'right';
+  g.font = '800 20px monospace';
+  g.fillText('408 KM', 488, 152);
+  g.font = '700 16px monospace';
+  g.fillText('AP 412 KM', 488, 178);
+
+  g.textAlign = 'center';
+  g.font = '700 15px monospace';
+  g.fillStyle = 'rgba(125, 211, 252, 0.92)';
+  g.fillText('ORBITAL-01 // PROGRADE', 256, 294);
+
+  var t = new THREE.CanvasTexture(c);
+  if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function buildSpaceplaneCockpit(THREE, spec, mats) {
+  var root = new THREE.Group();
+
+  // 1. Sculpted Dark-Titanium & Matte-Carbon Glare Shield + Main Console Tub
+  var glare = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.055, 0.44), mats.matteDark);
+  glare.position.set(0, -0.115, -0.68);
+  root.add(glare);
+
+  // Subtle chamfered metallic glare lip
+  var glareTrim = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.014, 0.03), mats.titaniumDark);
+  glareTrim.position.set(0, -0.092, -0.47);
+  root.add(glareTrim);
+
+  // Angled main avionics console face
+  var consoleFace = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.36, 0.07), mats.satinBlack);
+  consoleFace.position.set(0, -0.31, -0.62);
+  consoleFace.rotation.x = -0.16;
+  root.add(consoleFace);
+
+  // Lower center pedestal with illuminated annunciator strip
+  var pedestal = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.42), mats.matteDark);
+  pedestal.position.set(0, -0.48, -0.48);
+  root.add(pedestal);
+
+  // Backlit Advisory Annunciator Pills under glare shield
+  var pills = [
+    [-0.22, '#34d399'], [-0.08, '#38bdf8'], [0.08, '#38bdf8'], [0.22, '#facc15']
+  ];
+  for (var pi = 0; pi < pills.length; pi++) {
+    var pill = new THREE.Mesh(
+      new THREE.BoxGeometry(0.085, 0.016, 0.012),
+      mats.emissive(pills[pi][1], pills[pi][1], 1.8)
+    );
+    pill.position.set(pills[pi][0], -0.135, -0.585);
+    root.add(pill);
+  }
+
+  // 2. TRIPLE-GLASS ORBITAL MFD COCKPIT DISPLAYS
+  function addMfd(x, y, z, rotY, w, h, tex) {
+    var grp = new THREE.Group();
+    grp.position.set(x, y, z);
+    grp.rotation.set(-0.16, rotY, 0);
+    var bezel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.024, h + 0.024, 0.018), mats.titaniumDark);
+    grp.add(bezel);
+    var screen = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ map: tex })
+    );
+    screen.position.z = 0.011;
+    grp.add(screen);
+    root.add(grp);
+    return grp;
+  }
+
+  // Left MFD: Orbital Trajectory / Apogee / Perigee
+  addMfd(-0.37, -0.285, -0.575,  0.16, 0.30, 0.22, makeOrbitalMfdLeftTex(THREE));
+  // Center PFD: Speed/Altitude Tapes + Live Orbital Artificial Horizon Ball
+  var centerMfd = addMfd(0.00, -0.285, -0.585, 0.00, 0.32, 0.22, makeOrbitalPfdBgTex(THREE));
+  // Right MFD: Rocket Propulsion & TPS Heat-Shield Thermal Status
+  addMfd( 0.37, -0.285, -0.575, -0.16, 0.30, 0.22, makeOrbitalMfdRightTex(THREE));
+
+  // Live Pitch/Roll Artificial Horizon Ball mounted inside Center PFD!
+  var attGrp = new THREE.Group();
+  attGrp.position.set(0, 0.002, 0.014);
+  var attBall = new THREE.Mesh(
+    new THREE.CircleGeometry(0.072, 24),
+    new THREE.MeshBasicMaterial({ map: makeAttitudeTex(THREE) })
+  );
+  attGrp.add(attBall);
+  var attBezel = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.004, 8, 24), mats.emissive('#38bdf8', '#0ea5e9', 1.2));
+  attBezel.position.z = 0.002;
+  attGrp.add(attBezel);
+  var refW = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.006, 0.004), mats.emissive('#f97316', '#ff6600', 1.8));
+  refW.position.z = 0.005;
+  attGrp.add(refW);
+  centerMfd.add(attGrp);
+
+  // 3. HOLOGRAPHIC ORBITAL HUD COMBINER GLASS (above glare shield, crisp green-cyan reticle)
+  var hudBase = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.018, 0.06), mats.titaniumDark);
+  hudBase.position.set(0, -0.082, -0.60);
+  root.add(hudBase);
+  for (var hs = -1; hs <= 1; hs += 2) {
+    var strut = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.14, 0.014), mats.titaniumDark);
+    strut.position.set(hs * 0.155, -0.015, -0.585);
+    strut.rotation.x = -0.26;
+    root.add(strut);
+  }
+  var hudGlass = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.30, 0.19),
+    new THREE.MeshBasicMaterial({
+      map: makeOrbitalHudTex(THREE),
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    })
+  );
+  hudGlass.position.set(0, 0.025, -0.565);
+  hudGlass.rotation.x = -0.26;
+  root.add(hudGlass);
+
+  // Subtle green-cyan combiner glass tint backing
+  var hudTint = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.30, 0.19),
+    new THREE.MeshBasicMaterial({
+      color: '#10b981', transparent: true, opacity: 0.06, depthWrite: false, side: THREE.DoubleSide
+    })
+  );
+  hudTint.position.set(0, 0.025, -0.567);
+  hudTint.rotation.x = -0.26;
+  root.add(hudTint);
+
+  // 4. DUAL ILLUMINATED SIDE-STICK (RIGHT) & ORBITAL THROTTLE LEVER (LEFT)
+  // Right Spacecraft Side-Stick Controller (wired to u.yokeHandle for live pitch/roll!)
+  var stickBase = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.078, 0.07, 14), mats.titaniumDark);
+  stickBase.position.set(0.46, -0.46, -0.36);
+  root.add(stickBase);
+  var stickPivot = new THREE.Group();
+  stickPivot.position.set(0.46, -0.43, -0.36);
+  var stickShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.16, 12), mats.satinBlack);
+  stickShaft.position.y = 0.08;
+  stickShaft.rotation.x = 0.12;
+  stickPivot.add(stickShaft);
+  var stickHead = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.055, 0.048), mats.matteDark);
+  stickHead.position.set(0, 0.16, 0.012);
+  stickPivot.add(stickHead);
+  var trimHat = new THREE.Mesh(new THREE.TorusGeometry(0.013, 0.004, 6, 12), mats.emissive('#38bdf8', '#0ea5e9', 2.0));
+  trimHat.position.set(0, 0.175, 0.036);
+  stickPivot.add(trimHat);
+  root.add(stickPivot);
+
+  // Left Dual-Rail Orbital Main Engine Throttle (wired to u.throttle!)
+  var thrBase = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.12, 0.22), mats.titaniumDark);
+  thrBase.position.set(-0.46, -0.45, -0.38);
+  root.add(thrBase);
+  var thrGlowTrack = new THREE.Mesh(
+    new THREE.BoxGeometry(0.014, 0.008, 0.18),
+    mats.emissive('#38bdf8', '#0ea5e9', 1.8)
+  );
+  thrGlowTrack.position.set(-0.46, -0.388, -0.38);
+  root.add(thrGlowTrack);
+  var thrPivot = new THREE.Group();
+  thrPivot.position.set(-0.46, -0.40, -0.38);
+  var thrArm = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.012, 0.13, 10), mats.brushedAlum);
+  thrArm.position.y = 0.065;
+  thrPivot.add(thrArm);
+  var thrGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.095, 14), mats.satinBlack);
+  thrGrip.rotation.z = Math.PI / 2;
+  thrGrip.position.y = 0.13;
+  thrPivot.add(thrGrip);
+  var thrLed = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.009, 0.012), mats.emissive('#f59e0b', '#f59e0b', 2.0));
+  thrLed.position.set(0, 0.145, 0.020);
+  thrPivot.add(thrLed);
+  root.add(thrPivot);
+
+  // 5. ANGLED DARK-TITANIUM SPACECRAFT CANOPY FRAME WITH GOLD THERMAL GLASS EDGE REFLECTION
+  // Unobstructed panoramic upper arch + faceted side mullions
+  root.add(buildTube(THREE, [
+    [-0.68, -0.14, -0.70],
+    [-0.60,  0.34, -0.44],
+    [-0.28,  0.45, -0.34],
+    [ 0.28,  0.45, -0.34],
+    [ 0.60,  0.34, -0.44],
+    [ 0.68, -0.14, -0.70]
+  ], 0.028, 20, 8, mats.titaniumDark));
+
+  // Secondary lower angled side canopy sills
+  for (var s = -1; s <= 1; s += 2) {
+    root.add(buildTube(THREE, [
+      [s * 0.68, -0.14, -0.70],
+      [s * 0.72, -0.18, -0.18]
+    ], 0.026, 8, 8, mats.titaniumDark));
+    // Subtle gold-tinted thermal glass edge-reflection strips along the inner canopy mullions!
+    var goldEdge = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.055, 0.56),
+      new THREE.MeshBasicMaterial({
+        color: '#f59e0b', transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+      })
+    );
+    goldEdge.position.set(s * 0.60, 0.11, -0.57);
+    goldEdge.rotation.set(0, -s * 0.55, -s * 0.18);
+    root.add(goldEdge);
+  }
+
+  // Visible Sculpted Ceramic & RCC Nose Ridge ahead of windshield sill
+  var noseStations = [
+    { z: -2.65, pts: carSection(0.24, 0.28, 0.26, 0.18, -0.36, -0.28, -0.23, -0.21) },
+    { z: -1.65, pts: carSection(0.58, 0.64, 0.62, 0.50, -0.36, -0.27, -0.21, -0.185) },
+    { z: -0.92, pts: carSection(0.76, 0.82, 0.80, 0.68, -0.36, -0.26, -0.19, -0.17) }
+  ];
+  root.add(new THREE.Mesh(loftStations(THREE, noseStations, true, true), mats.orbitalCeramic));
+  // Carbon-carbon nosecap tip visible at far end
+  var noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), mats.orbitalRcc);
+  noseTip.scale.set(1.0, 0.55, 1.5);
+  noseTip.position.set(0, -0.26, -2.72);
+  root.add(noseTip);
+
+  root.userData.cockpitType = 'plane';
+  root.userData.isOrbital = true;
+  root.userData.attBall = attBall;
+  root.userData.yoke = null;
+  root.userData.yokeHandle = stickPivot;
+  root.userData.throttle = thrPivot;
+  root.userData.iasNeedle = null;
+  root.userData.altNeedle = null;
+  root.userData.hdgNeedle = null;
+  return root;
+}
+
 function _buildCockpit(THREE, spec, mats) {
   var kind = (spec && spec.kind) || 'car';
+  var st = (spec && spec.style) || '';
+  if (st === 'spaceplane' || (spec && spec.orbital)) return buildSpaceplaneCockpit(THREE, spec, mats);
   if (kind === 'plane' || kind === 'aircraft') return buildAircraftCockpit(THREE, spec, mats);
   if (kind === 'boat' || kind === 'watercraft') return buildBoatCockpit(THREE, spec, mats);
   return buildCarCockpit(THREE, spec, mats);
@@ -3468,7 +4745,7 @@ function updateCockpit(cockpit, t) {
 }
 
 /* === core.js === */
-/* BethVehiclesRefined v1.0.0 — Main Entrypoint & Public API
+/* BethVehiclesRefined v1.1.0 — Main Entrypoint & Public API
    Drop-in Three.js r160 PBR vehicle & 1st-person cockpit builder for Space Explorer (p109_vehicles3d.js).
    100% original procedural geometry & CanvasTextures (commercial-use safe, zero external files). */
 
@@ -3477,7 +4754,7 @@ function updateCockpit(cockpit, t) {
 
 
 
-var VERSION = '1.0.0';
+var VERSION = '1.1.0';
 
 /**
  * Suggested catalog spec entries for the 3 NEW high-altitude aircraft

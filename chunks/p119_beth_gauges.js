@@ -1,8 +1,8 @@
-/* BethHudGauges v1.0.0 — Global IIFE build (exposes window.BethHudGauges) */
+/* BethHudGauges v1.1.0 — Global IIFE build (exposes window.BethHudGauges) */
 (function (root) {
   'use strict';
 /**
- * BethHudGauges v1.0.0 — Refined Physical Vehicle Instrument Cluster HUD
+ * BethHudGauges v1.1.0 — Refined Physical Vehicle Instrument Cluster HUD
  * Modes: Automotive (Car / Muscle / Plum Shaker / Indy / Truck),
  *        Aviation (Prop / Glider / Business Jet / Airliner / Mach 3+ Recon / Spaceplane),
  *        Marine (Offshore Speedboat / Jet Ski / Ocean Ships).
@@ -18,12 +18,15 @@ const MPS_PER_KT = 0.514444;
 const SPEED_OF_SOUND_KT_SL = 661.47;
 const SPEED_OF_SOUND_KT_STRAT = 573.6;
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
+const FT_PER_M = 3.28084;
+const FT_PER_KM = 3280.84;
+const KARMAN_FT = 328084; // ~100 km
 
 const userData = Object.freeze({
   illustrative: true,
   honestyNote: 'Procedural instrument cluster artwork inspired by automotive, aviation, and marine gauges; readouts reflect in-game telemetry.',
-  sources: ['BethHudGauges v1.0.0 Original Procedural Canvas 2D Engine (commercial-OK)'],
+  sources: ['BethHudGauges v1.1.0 Original Procedural Canvas 2D Engine (commercial-OK)'],
   estimated: false
 });
 
@@ -591,6 +594,311 @@ function headingToCardinal(deg) {
   return dirs[idx];
 }
 
+/**
+ * Resolve altitude in feet from state (altFt preferred; altM / altitudeM meters accepted as fallback).
+ */
+function resolveAltFt(state) {
+  if (state.altFt != null && isFinite(Number(state.altFt))) return Math.max(0, Number(state.altFt));
+  const m = state.altM != null ? state.altM : state.altitudeM;
+  if (m != null && isFinite(Number(m))) return Math.max(0, Number(m) * FT_PER_M);
+  return 0;
+}
+
+function commaInt(n) {
+  return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+/**
+ * Three-pod Aviation layout: Airspeed/Mach | Artificial Horizon | 3-pointer Altimeter.
+ * Equal pods in a balanced cockpit strip that fits any canvas aspect (wide, compact, mobile).
+ */
+function computeAviationLayout(W, H) {
+  const aspect = W / Math.max(1, H);
+  const mx = W * 0.030;          // side margin for housing flange
+  const gap = W * 0.014;         // gap between pods
+  const rW = (W - mx * 2 - gap * 2) / 6;
+  const rH = H * 0.455;
+  const R = Math.min(rW, rH);
+  const totalW = R * 6 + gap * 2;
+  const x0 = (W - totalW) * 0.5 + R;
+  const y = H * 0.505;
+  const step = R * 2 + gap;
+  return {
+    c1: { x: x0, y, r: R },
+    c2: { x: x0 + step, y, r: R },
+    c3: { x: x0 + step * 2, y, r: R },
+    compact: aspect < 1.55,
+    triple: true
+  };
+}
+
+/**
+ * Sculpted three-pod avionics binnacle housing (rounded cockpit strip with flange).
+ */
+function drawTripleHousing(g, c1, c3, W, H, night) {
+  g.save();
+  const pad = Math.max(4, Math.min(W, H) * 0.030);
+  const x = c1.x - c1.r - pad;
+  const right = c3.x + c3.r + pad;
+  const top = Math.min(c1.y - c1.r, c3.y - c3.r) - pad;
+  const bot = Math.max(c1.y + c1.r, c3.y + c3.r) + pad;
+  const w = right - x, h = bot - top;
+  roundRectPath(g, x, top, w, h, Math.min(h * 0.5, (c1.r + pad)));
+  g.shadowColor = 'rgba(0,0,0,0.72)';
+  g.shadowBlur = Math.max(8, H * 0.055);
+  g.shadowOffsetY = Math.max(3, H * 0.02);
+  g.fillStyle = night ? '#080b12' : '#121721';
+  g.fill();
+  g.shadowColor = 'transparent';
+
+  g.save();
+  g.clip();
+  fillCarbonWeave(g, 0, 0, W, H, night);
+  const rimGrad = g.createLinearGradient(0, top, 0, bot);
+  rimGrad.addColorStop(0, night ? 'rgba(130,170,255,0.14)' : 'rgba(255,255,255,0.16)');
+  rimGrad.addColorStop(0.28, 'rgba(0,0,0,0)');
+  rimGrad.addColorStop(1, 'rgba(0,0,0,0.55)');
+  g.fillStyle = rimGrad;
+  g.fillRect(0, 0, W, H);
+  g.restore();
+
+  g.lineWidth = Math.max(1.5, H * 0.006);
+  g.strokeStyle = night ? 'rgba(111,160,255,0.35)' : 'rgba(185,205,230,0.38)';
+  g.stroke();
+
+  // Inner machined flange groove
+  const inset = Math.max(2, pad * 0.32);
+  roundRectPath(g, x + inset, top + inset, w - inset * 2, h - inset * 2, Math.min(h * 0.5, c1.r + pad) - inset);
+  g.lineWidth = Math.max(0.8, H * 0.003);
+  g.strokeStyle = night ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.10)';
+  g.stroke();
+  g.restore();
+}
+
+/**
+ * Static altimeter dial face: 0–9 scale, 50 minor ticks, luminous triangle index marks,
+ * ALT / x100 FT legend, and Kollsman barometric window.
+ */
+function drawAltimeterFace(g, cx, cy, innerR, night, baro) {
+  g.save();
+  const top = -Math.PI * 0.5;
+
+  // Ticks: 10 major (numbered), 5 minor per major (20 ft each)
+  for (let i = 0; i < 50; i++) {
+    const ang = top + (i / 50) * Math.PI * 2;
+    const major = i % 5 === 0;
+    const rO = innerR * 0.925;
+    const rI = major ? innerR * 0.755 : innerR * 0.835;
+    g.beginPath();
+    g.moveTo(cx + Math.cos(ang) * rI, cy + Math.sin(ang) * rI);
+    g.lineTo(cx + Math.cos(ang) * rO, cy + Math.sin(ang) * rO);
+    g.strokeStyle = major ? (night ? '#e6f6ff' : '#f2f8ff') : 'rgba(196,224,244,0.58)';
+    g.lineWidth = major ? Math.max(1.6, innerR * 0.030) : Math.max(0.8, innerR * 0.013);
+    g.lineCap = 'butt';
+    g.stroke();
+  }
+
+  // Numerals 0–9
+  const fontPx = Math.max(8, Math.round(innerR * 0.205));
+  g.font = `800 ${fontPx}px "Segoe UI", system-ui, -apple-system, sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const rNum = innerR * 0.665;
+  for (let n = 0; n < 10; n++) {
+    const ang = top + (n / 10) * Math.PI * 2;
+    g.save();
+    if (night) {
+      g.shadowColor = 'rgba(150,230,255,0.6)';
+      g.shadowBlur = Math.max(2, innerR * 0.06);
+    }
+    g.fillStyle = night ? '#e8fbff' : '#f6fbff';
+    g.fillText(String(n), cx + Math.cos(ang) * rNum, cy + Math.sin(ang) * rNum);
+    g.restore();
+  }
+
+  // Luminous reference triangle at 0 (top), small ticks-triangles at 3/6/9 classic indices
+  g.save();
+  const triR = innerR * 0.955;
+  g.translate(cx, cy - triR);
+  g.beginPath();
+  g.moveTo(0, innerR * 0.075);
+  g.lineTo(-innerR * 0.06, -innerR * 0.02);
+  g.lineTo(innerR * 0.06, -innerR * 0.02);
+  g.closePath();
+  g.fillStyle = night ? '#7dffd8' : '#d8fff1';
+  if (night) { g.shadowColor = 'rgba(94,234,212,0.9)'; g.shadowBlur = innerR * 0.08; }
+  g.fill();
+  g.restore();
+
+  // Legends
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = night ? '#5eead4' : '#7dd3fc';
+  g.font = `800 ${Math.max(6, Math.round(innerR * 0.115))}px "Segoe UI", system-ui, sans-serif`;
+  g.fillText('ALT', cx, cy - innerR * 0.33);
+  g.fillStyle = 'rgba(196,224,244,0.78)';
+  g.font = `700 ${Math.max(5, Math.round(innerR * 0.078))}px "Segoe UI", system-ui, sans-serif`;
+  g.fillText('×100 FT', cx + innerR * 0.25, cy - innerR * 0.27);
+
+  // Kollsman barometric window (right side, ~3 o'clock, inside the numeral ring)
+  const kW = innerR * 0.36, kH = innerR * 0.155;
+  const kX = cx + innerR * 0.15, kY = cy - innerR * 0.20;
+  g.save();
+  roundRectPath(g, kX - 1.2, kY - 1.2, kW + 2.4, kH + 2.4, kH * 0.22);
+  g.fillStyle = night ? '#9aa6b6' : '#c9d3df';
+  g.fill();
+  roundRectPath(g, kX, kY, kW, kH, kH * 0.18);
+  g.fillStyle = '#05080d';
+  g.fill();
+  g.clip();
+  // subtle vertical drum shading
+  const kg = g.createLinearGradient(kX, kY, kX, kY + kH);
+  kg.addColorStop(0, 'rgba(0,0,0,0.7)');
+  kg.addColorStop(0.5, 'rgba(255,255,255,0.05)');
+  kg.addColorStop(1, 'rgba(0,0,0,0.7)');
+  g.fillStyle = kg;
+  g.fillRect(kX, kY, kW, kH);
+  g.fillStyle = '#f4f7fb';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = `700 ${Math.max(5, Math.round(kH * 0.66))}px ui-monospace, "Cascadia Mono", monospace`;
+  g.fillText(Number(baro).toFixed(2), kX + kW * 0.5, kY + kH * 0.54);
+  g.restore();
+
+
+  g.restore();
+}
+
+/**
+ * Altimeter pointer. kind: 'hundred' (long slender), 'thousand' (short broad), 'tenk' (thin, hollow triangle tip).
+ */
+function drawAltimeterHand(g, cx, cy, innerR, angle, kind, night) {
+  g.save();
+  g.translate(cx, cy);
+  g.rotate(angle);
+  const tail = innerR * 0.16;
+
+  const shadow = (draw) => {
+    g.save();
+    g.translate(Math.max(1, innerR * 0.022), Math.max(1.4, innerR * 0.03));
+    g.fillStyle = 'rgba(0,0,0,0.55)';
+    g.strokeStyle = 'rgba(0,0,0,0.55)';
+    draw(true);
+    g.restore();
+  };
+
+  if (kind === 'hundred') {
+    const tip = innerR * 0.88;
+    const bw = Math.max(1.6, innerR * 0.030);
+    const shape = () => {
+      g.beginPath();
+      g.moveTo(-tail, -bw * 0.7);
+      g.lineTo(tip * 0.55, -bw * 0.55);
+      g.lineTo(tip, -bw * 0.18);
+      g.lineTo(tip + bw * 0.9, 0);
+      g.lineTo(tip, bw * 0.18);
+      g.lineTo(tip * 0.55, bw * 0.55);
+      g.lineTo(-tail, bw * 0.7);
+      g.closePath();
+    };
+    shadow(() => { shape(); g.fill(); });
+    shape();
+    g.fillStyle = night ? '#f4fbff' : '#ffffff';
+    if (night) { g.shadowColor = 'rgba(170,230,255,0.8)'; g.shadowBlur = innerR * 0.07; }
+    g.fill();
+    g.shadowColor = 'transparent';
+    // luminous tip band
+    g.beginPath();
+    g.moveTo(tip * 0.62, 0);
+    g.lineTo(tip * 0.95, 0);
+    g.strokeStyle = night ? '#7dffd8' : '#b8f7e4';
+    g.lineWidth = Math.max(0.9, bw * 0.42);
+    g.stroke();
+  } else if (kind === 'thousand') {
+    const tip = innerR * 0.64;
+    const bw = Math.max(2.6, innerR * 0.062);
+    const shape = () => {
+      g.beginPath();
+      g.moveTo(-tail * 1.1, -bw * 0.62);
+      g.lineTo(tip * 0.62, -bw * 0.62);
+      g.lineTo(tip, 0);
+      g.lineTo(tip * 0.62, bw * 0.62);
+      g.lineTo(-tail * 1.1, bw * 0.62);
+      g.closePath();
+    };
+    shadow(() => { shape(); g.fill(); });
+    shape();
+    const grd = g.createLinearGradient(0, -bw, 0, bw);
+    grd.addColorStop(0, '#ffffff');
+    grd.addColorStop(0.5, night ? '#dfe9f3' : '#eef3f8');
+    grd.addColorStop(1, '#a9b6c6');
+    g.fillStyle = grd;
+    g.fill();
+    g.strokeStyle = 'rgba(20,28,40,0.65)';
+    g.lineWidth = Math.max(0.6, innerR * 0.008);
+    g.stroke();
+    // luminous center stripe
+    g.beginPath();
+    g.moveTo(innerR * 0.05, 0);
+    g.lineTo(tip * 0.6, 0);
+    g.strokeStyle = night ? '#7dffd8' : '#9ff0da';
+    g.lineWidth = Math.max(1, bw * 0.26);
+    g.stroke();
+  } else {
+    // 10,000 ft: thin pointer with hollow triangle tip
+    const triBase = innerR * 0.50;
+    const triTip = innerR * 0.74;
+    const triHalf = Math.max(2.4, innerR * 0.075);
+    const lw = Math.max(1.1, innerR * 0.022);
+    const draw = () => {
+      g.beginPath();
+      g.moveTo(-tail, 0);
+      g.lineTo(triBase, 0);
+      g.stroke();
+      g.beginPath();
+      g.moveTo(triBase, -triHalf);
+      g.lineTo(triTip, 0);
+      g.lineTo(triBase, triHalf);
+      g.closePath();
+      g.stroke();
+    };
+    g.lineJoin = 'round';
+    g.save();
+    g.translate(Math.max(1, innerR * 0.022), Math.max(1.4, innerR * 0.03));
+    g.strokeStyle = 'rgba(0,0,0,0.55)';
+    g.lineWidth = lw * 1.6;
+    draw();
+    g.restore();
+    g.strokeStyle = night ? '#ffd27a' : '#ffe2a3';
+    if (night) { g.shadowColor = 'rgba(255,200,110,0.8)'; g.shadowBlur = innerR * 0.07; }
+    g.lineWidth = lw;
+    draw();
+  }
+  g.restore();
+}
+
+function drawAltimeterHub(g, cx, cy, innerR, night) {
+  const capR = Math.max(3.6, innerR * 0.105);
+  g.save();
+  g.beginPath();
+  g.arc(cx, cy, capR + 1.4, 0, Math.PI * 2);
+  g.fillStyle = 'rgba(0,0,0,0.68)';
+  g.fill();
+  g.beginPath();
+  g.arc(cx, cy, capR, 0, Math.PI * 2);
+  g.fillStyle = makeBrushedMetalFill(g, cx, cy, capR, 'chrome', night);
+  g.fill();
+  const ic = g.createRadialGradient(cx - capR * 0.3, cy - capR * 0.3, capR * 0.08, cx, cy, capR * 0.72);
+  ic.addColorStop(0, night ? '#5d697a' : '#96a5b8');
+  ic.addColorStop(0.65, '#1b2029');
+  ic.addColorStop(1, '#0b0e14');
+  g.beginPath();
+  g.arc(cx, cy, capR * 0.66, 0, Math.PI * 2);
+  g.fillStyle = ic;
+  g.fill();
+  g.restore();
+}
+
 class HudGaugeCluster {
   constructor(options = {}) {
     this.options = options;
@@ -612,6 +920,8 @@ class HudGaugeCluster {
     this._odometerMi = typeof options.startOdometerMi === 'number' ? options.startOdometerMi : 1482.6;
     this._lastTimeMs = 0;
     this._shiftPulse = 0;
+    this._alt = 0;
+    this._innerR3 = 0;
   }
 
   dispose() {
@@ -655,6 +965,11 @@ class HudGaugeCluster {
     if (dh < -180) dh += 360;
     this._hdg = ((this._hdg + dh * clamp(h * 10, 0, 1)) % 360 + 360) % 360;
 
+    // Altimeter smoothing (hands glide like a real aneroid movement)
+    const targetAlt = resolveAltFt(state);
+    this._alt = lerp(this._alt, targetAlt, clamp(h * 6, 0, 1));
+    if (Math.abs(targetAlt - this._alt) < 0.5) this._alt = targetAlt;
+
     // Odometer accumulation
     if (typeof state.odometerMi === 'number' && isFinite(state.odometerMi)) {
       this._odometerMi = state.odometerMi;
@@ -682,18 +997,32 @@ class HudGaugeCluster {
     const bg = this._bgCanvas.getContext('2d');
     const gl = this._glassCanvas.getContext('2d');
 
-    const layout = computeLayout(W, H);
+    const layout = mode === 'plane' ? computeAviationLayout(W, H) : computeLayout(W, H);
     this._layout = layout;
     const { c1, c2 } = layout;
 
-    // Outer binocular binnacle housing
-    drawBinocularHousing(bg, c1, c2, W, H, mode === 'boat' ? 'marine' : theme, night);
-
-    // Subtle recessed fasteners on housing flange
     const screwR = Math.max(2.2, H * 0.014);
-    const bridgeX = c1.x + c1.r * 0.86;
-    drawScrew(bg, bridgeX, c1.y - c1.r * 0.72, screwR, night);
-    drawScrew(bg, bridgeX, c1.y + c1.r * 0.78, screwR, night);
+    if (mode === 'plane') {
+      // Outer three-pod avionics binnacle housing
+      drawTripleHousing(bg, c1, layout.c3, W, H, night);
+      // Recessed flange fasteners at the four housing corners
+      const hp = Math.max(4, Math.min(W, H) * 0.030);
+      const fx0 = c1.x - c1.r - hp * 0.5, fx1 = layout.c3.x + layout.c3.r + hp * 0.5;
+      const fyT = c1.y - c1.r - hp * 0.5, fyB = c1.y + c1.r + hp * 0.5;
+      const sr3 = Math.max(1.6, H * 0.011);
+      drawScrew(bg, fx0, fyT, sr3, night);
+      drawScrew(bg, fx1, fyT, sr3, night);
+      drawScrew(bg, fx0, fyB, sr3, night);
+      drawScrew(bg, fx1, fyB, sr3, night);
+    } else {
+      // Outer binocular binnacle housing
+      drawBinocularHousing(bg, c1, c2, W, H, mode === 'boat' ? 'marine' : theme, night);
+
+      // Subtle recessed fasteners on housing flange
+      const bridgeX = c1.x + c1.r * 0.86;
+      drawScrew(bg, bridgeX, c1.y - c1.r * 0.72, screwR, night);
+      drawScrew(bg, bridgeX, c1.y + c1.r * 0.78, screwR, night);
+    }
 
     if (mode === 'car') {
       const isPlum = theme === 'plum';
@@ -876,8 +1205,29 @@ class HudGaugeCluster {
       bg.fillText(avProfile.useMach ? 'STRAT / ORBIT' : 'KNOTS', c1.x, c1.y - r1In * 0.16);
       bg.restore();
 
+      // Right-most dial: dedicated 3-pointer Altimeter
+      const c3 = layout.c3;
+      const r3In = drawMachinedBezelAndFace(bg, c3.x, c3.y, c3.r, {
+        metalStyle: 'titanium',
+        faceColorTop: night ? '#0d1622' : '#17202c',
+        faceColorBot: '#05080d',
+        accentHalo: avHalo,
+        night,
+        innerGrooves: true
+      });
+      this._innerR3 = r3In;
+      drawAltimeterFace(bg, c3.x, c3.y, r3In, night, 29.92);
+      // Bezel screw rivets (instrument-panel mounting screws at 45 diagonals)
+      const rivR = Math.max(1.3, c3.r * 0.040);
+      const rivD = (c3.r + r3In) * 0.5;
+      for (let k = 0; k < 4; k++) {
+        const a = Math.PI * (0.25 + k * 0.5);
+        drawScrew(bg, c3.x + Math.cos(a) * rivD, c3.y + Math.sin(a) * rivD, rivR, night);
+      }
+
       drawGlassLensOverlay(gl, c2.x, c2.y, r2In, night);
       drawGlassLensOverlay(gl, c1.x, c1.y, r1In, night);
+      drawGlassLensOverlay(gl, c3.x, c3.y, r3In, night);
 
     } else {
       // MARINE CLUSTER (Offshore Speedboat / Jet Ski / Ships)
@@ -1317,6 +1667,88 @@ class HudGaugeCluster {
         night
       });
 
+      // --- RIGHT-MOST DIAL: 3-POINTER ANALOG ALTIMETER + DIGITAL READOUT ---
+      const c3 = this._layout.c3;
+      const r3 = this._innerR3;
+      if (c3 && r3 > 0) {
+        const alt = Math.max(0, this._alt);
+        const TAU = Math.PI * 2;
+        const topA = -Math.PI * 0.5;
+        const aTen = topA + ((alt % 100000) / 100000) * TAU;
+        const aThou = topA + ((alt % 10000) / 10000) * TAU;
+        const aHund = topA + ((alt % 1000) / 1000) * TAU;
+        // Draw order: 10,000-ft (lowest), 1,000-ft, 100-ft (top), hub
+        drawAltimeterHand(g, c3.x, c3.y, r3, aTen, 'tenk', night);
+        drawAltimeterHand(g, c3.x, c3.y, r3, aThou, 'thousand', night);
+        drawAltimeterHand(g, c3.x, c3.y, r3, aHund, 'hundred', night);
+        drawAltimeterHub(g, c3.x, c3.y, r3, night);
+
+        // Digital altitude cutout (lower-left of dial face, crisp & always readable)
+        const altShown = Math.max(0, resolveAltFt(state));
+        const km = altShown / FT_PER_KM;
+        const isOrbit = altShown >= KARMAN_FT;
+        const isStrat = !isOrbit && altShown >= 50000;
+        const dW = r3 * 0.94, dH = r3 * (isOrbit ? 0.46 : (isStrat ? 0.38 : 0.27));
+        const dX = c3.x - dW * 0.5, dY = c3.y + r3 * (isOrbit ? 0.10 : 0.17);
+        g.save();
+        // keep the cutout inside the dial face
+        g.beginPath();
+        g.arc(c3.x, c3.y, r3 * 0.985, 0, Math.PI * 2);
+        g.clip();
+        drawLcdBox(g, dX, dY, dW, dH, isOrbit ? 'rgba(192,132,252,0.62)' : 'rgba(56,214,255,0.52)', night);
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        const dcx = dX + dW * 0.5;
+        const fit = (txt, px, weight, maxW) => {
+          let f = px;
+          g.font = [weight, f].join(' ') + 'px ui-monospace, "Cascadia Mono", monospace';
+          while (f > 5 && g.measureText(txt).width > maxW) {
+            f -= 0.5;
+            g.font = [weight, f].join(' ') + 'px ui-monospace, "Cascadia Mono", monospace';
+          }
+        };
+        if (night) {
+          g.shadowColor = isOrbit ? 'rgba(192,132,252,0.7)' : 'rgba(56,214,255,0.6)';
+          g.shadowBlur = 4;
+        }
+        if (isOrbit) {
+          // Header row: ORBITAL / SPACE badge
+          g.shadowColor = 'transparent';
+          const bTxt = altShown < 2000000 ? 'ORBITAL' : 'SPACE';
+          const bW = dW * 0.62, bH = dH * 0.27;
+          roundRectPath(g, dcx - bW * 0.5, dY + dH * 0.05, bW, bH, bH * 0.45);
+          g.fillStyle = 'rgba(109,40,217,0.90)';
+          g.fill();
+          g.fillStyle = '#ffffff';
+          g.font = '800 ' + Math.max(5, Math.round(bH * 0.66)) + 'px "Segoe UI", system-ui, sans-serif';
+          g.fillText(bTxt, dcx, dY + dH * 0.05 + bH * 0.56);
+          const main = km.toFixed(1) + ' KM';
+          fit(main, Math.max(8, dH * 0.34), 800, dW * 0.88);
+          g.fillStyle = '#ffffff';
+          g.fillText(main, dcx, dY + dH * 0.54);
+          const sub = commaInt(altShown) + ' FT';
+          fit(sub, Math.max(6, dH * 0.22), 700, dW * 0.88);
+          g.fillStyle = '#d8b4fe';
+          g.fillText(sub, dcx, dY + dH * 0.83);
+        } else if (isStrat) {
+          const main = commaInt(altShown) + ' FT';
+          fit(main, Math.max(8, dH * 0.40), 800, dW * 0.88);
+          g.fillStyle = '#ffffff';
+          g.fillText(main, dcx, dY + dH * 0.30);
+          g.shadowColor = 'transparent';
+          const sub = km.toFixed(1) + ' KM';
+          fit(sub, Math.max(6, dH * 0.28), 700, dW * 0.88);
+          g.fillStyle = '#5eead4';
+          g.fillText(sub, dcx, dY + dH * 0.73);
+        } else {
+          const main = commaInt(altShown) + ' FT';
+          fit(main, Math.max(8, dH * 0.56), 800, dW * 0.88);
+          g.fillStyle = '#ffffff';
+          g.fillText(main, dcx, dY + dH * 0.53);
+        }
+        g.restore();
+      }
+
     } else {
       // --- MARINE MODE ---
       // Right dial: Marine RPM + Live Rotating Compass Rose / Depth LCD
@@ -1446,7 +1878,7 @@ class HudGaugeCluster {
       rpmRatio,
       throttle: fl.throttle != null ? fl.throttle : rpmRatio,
       gear: gearTxt,
-      altFt: fl.altFt || 0,
+      altFt: fl.altFt != null ? fl.altFt : (fl.altM != null ? fl.altM * FT_PER_M : 0),
       climbFpm: fl.climbFpm || 0,
       pitchDeg: fl.pitchDeg || 0,
       rollDeg: fl.rollDeg || 0,
