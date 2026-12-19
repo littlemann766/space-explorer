@@ -1071,6 +1071,85 @@ function rayRayIntersect(p1e, p1n, d1e, d1n, p2e, p2n, d2e, d2n) {
  * side = +1 if outward is to the RIGHT of curve direction (right road edge or CCW fillet),
  * side = -1 if outward is to the LEFT of curve direction (left road edge).
  */
+
+/* Wave 15E: Fast 2D spatial grid of ALL road segments so inner/overlapping curbs,
+   sidewalks & grass verges on dual-carriageway streets (e.g. N Gettysburg Ave) NEVER
+   cut down the middle of driving lanes! */
+function buildAllRoadsGrid(allRoads, opts) {
+  if (!allRoads || !allRoads.length) return null;
+  var oLat = opts.originLat, oLon = opts.originLon;
+  var mLat = 111132, mLon = 111320 * Math.cos((oLat || 0) * Math.PI / 180);
+  var CELL = 24;
+  var cells = Object.create(null);
+  function addSeg(ae, an, be, bn, hw, roadIdx) {
+    var minX = Math.floor((Math.min(ae, be) - hw - 5) / CELL);
+    var maxX = Math.floor((Math.max(ae, be) + hw + 5) / CELL);
+    var minY = Math.floor((Math.min(an, bn) - hw - 5) / CELL);
+    var maxY = Math.floor((Math.max(an, bn) + hw + 5) / CELL);
+    var seg = { ae: ae, an: an, be: be, bn: bn, hw: hw, r: roadIdx };
+    for (var gx = minX; gx <= maxX; gx++) {
+      for (var gy = minY; gy <= maxY; gy++) {
+        var k = gx + ',' + gy;
+        (cells[k] || (cells[k] = [])).push(seg);
+      }
+    }
+  }
+  for (var ri = 0; ri < allRoads.length; ri++) {
+    var rd = allRoads[ri];
+    if (!rd || !rd.pts || rd.pts.length < 2) continue;
+    var hw = (rd.w && rd.w > 1) ? (rd.w * 0.5) : ((rd.tier === 3 ? 11 : rd.tier === 2 ? 9 : rd.tier === 1 ? 6.6 : 4.2) * 0.5);
+    var prevE = null, prevN = null;
+    for (var pi = 0; pi < rd.pts.length; pi++) {
+      var pt = rd.pts[pi];
+      var e, n;
+      if (oLat != null && oLon != null) {
+        var la = Array.isArray(pt) ? pt[0] : pt.lat;
+        var lo = Array.isArray(pt) ? pt[1] : pt.lon;
+        e = (lo - oLon) * mLon;
+        n = (la - oLat) * mLat;
+      } else {
+        e = pt[0]; n = pt[1];
+      }
+      if (prevE !== null && Math.hypot(e - prevE, n - prevN) > 0.25) {
+        addSeg(prevE, prevN, e, n, hw, ri);
+      }
+      prevE = e; prevN = n;
+    }
+  }
+  return {
+    CELL: CELL,
+    cells: cells,
+    isBlockedByOtherRoad: function(px, py, edgeA, edgeB, edgeHW) {
+      var gx = Math.floor(px / CELL), gy = Math.floor(py / CELL);
+      var list = cells[gx + ',' + gy];
+      if (!list) return false;
+      var ex = edgeB.e - edgeA.e, ey = edgeB.n - edgeA.n;
+      var elen = Math.hypot(ex, ey) || 1;
+      var ux = ex / elen, uy = ey / elen;
+      for (var i = 0; i < list.length; i++) {
+        var s = list[i];
+        /* Skip if this segment IS the current road edge itself (midpoint very close to our own centerline) */
+        var vx = s.be - s.ae, vy = s.bn - s.an, l2 = vx * vx + vy * vy;
+        if (l2 < 1e-4) continue;
+        /* Distance from our own edge midpoint to candidate segment */
+        var omx = (edgeA.e + edgeB.e) * 0.5, omy = (edgeA.n + edgeB.n) * 0.5;
+        var to = Math.max(0, Math.min(1, ((omx - s.ae) * vx + (omy - s.an) * vy) / l2));
+        var dOwn = Math.hypot(omx - (s.ae + vx * to), omy - (s.an + vy * to));
+        /* If candidate segment runs along our own centerline (within 1.8m of our curb edge + halfW? Wait: edgeA/B is already ON the road curb, at distance edgeHW from our centerline!) */
+        var slen = Math.sqrt(l2);
+        var dot = Math.abs(ux * (vx / slen) + uy * (vy / slen));
+        if (dot > 0.92 && Math.abs(dOwn - edgeHW) < 1.35) continue; /* Same road! */
+        /* Distance from outward sidewalk sample point (px, py) to candidate segment */
+        var t = Math.max(0, Math.min(1, ((px - s.ae) * vx + (py - s.an) * vy) / l2));
+        var d = Math.hypot(px - (s.ae + vx * t), py - (s.an + vy * t));
+        /* If the outward point falls inside or within 2.0m of another road's asphalt, suppress sidewalk! */
+        if (d < s.hw + 2.0) return true;
+      }
+      return false;
+    }
+  };
+}
+
 function appendCurbSidewalkVerge(buckets, curve, elevFn, opts) {
   var hasCurb = opts.curb;
   var hasSidewalk = opts.sidewalk;
@@ -1086,6 +1165,17 @@ function appendCurbSidewalkVerge(buckets, curve, elevFn, opts) {
 
     var oeA = a.oe, onA = a.on;
     var oeB = b.oe, onB = b.on;
+    if (opts.roadGrid) {
+      var _me = (a.e + b.e) * 0.5, _mn = (a.n + b.n) * 0.5;
+      var _oe = (oeA + oeB) * 0.5, _on = (onA + onB) * 0.5;
+      var _ol = Math.hypot(_oe, _on) || 1;
+      _oe /= _ol; _on /= _ol;
+      if (opts.roadGrid.isBlockedByOtherRoad(_me + _oe * 1.35, _mn + _on * 1.35, a, b, opts.edgeHW || 4.5) ||
+          opts.roadGrid.isBlockedByOtherRoad(_me + _oe * 2.85, _mn + _on * 2.85, a, b, opts.edgeHW || 4.5)) {
+        sAcc += dl;
+        continue;
+      }
+    }
 
     var yA = elevFn(a.e, a.n);
     var yB = elevFn(b.e, b.n);
@@ -1415,6 +1505,7 @@ function buildIntersectionApron(buckets, node, elevFn) {
 function buildRoadMeshes(THREE, graph, opts) {
   opts = opts || {};
   var elevFn = typeof opts.elevFn === 'function' ? opts.elevFn : function() { return 0; };
+  var roadGrid = buildAllRoadsGrid(opts.allRoads || opts._rawRoads, opts);
   var maxSegLen = opts.maxSegLen || 8.0;
   var mats = createRoadMaterials(THREE, opts);
 
@@ -1474,10 +1565,10 @@ function buildRoadMeshes(THREE, graph, opts) {
     }
 
     appendCurbSidewalkVerge(buckets, rightEdgeCurve, elevFn, {
-      curb: prof.curb, sidewalk: prof.sidewalk, sidewalkW: prof.sidewalkW, side: +1
+      curb: prof.curb, sidewalk: prof.sidewalk, sidewalkW: prof.sidewalkW, side: +1, roadGrid: roadGrid, edgeHW: hw
     });
     appendCurbSidewalkVerge(buckets, leftEdgeCurve, elevFn, {
-      curb: prof.curb, sidewalk: prof.sidewalk, sidewalkW: prof.sidewalkW, side: -1
+      curb: prof.curb, sidewalk: prof.sidewalk, sidewalkW: prof.sidewalkW, side: -1, roadGrid: roadGrid, edgeHW: hw
     });
 
     if (ed.crosswalkA) {
@@ -1572,6 +1663,7 @@ var VERSION = '1.0.0';
  */
 function buildRoads(THREE, roads, opts) {
   opts = opts || {};
+  opts._rawRoads = roads;
   var graph = buildRoadGraph(roads, opts);
   var group = buildRoadMeshes(THREE, graph, opts);
   group.userData.graphStats = graph.stats;
