@@ -1,4 +1,4 @@
-/* RachelGaragePartsPack v1.0.0 — Real Engines & Parts Swap Catalog, Weight/CoG/Rollover/Burnout Physics, Part Wear & Ship Flooding/Sinking Math, and Interactive Mechanic Repair Procedures.
+/* RachelGaragePartsPack v1.1.0 — Real Engines & 14-Slot Parts Swap Catalog, Live Dyno Curve API (5,252 RPM Crossover), Weight/CoG/Rollover/Aero/Burnout Physics, Part Wear & Ship Flooding/Sinking Math, and Interactive Mechanic Repair Procedures.
    100% original commercial-use-safe pure JavaScript (zero external runtime dependencies, browser & Node compatible, 60 fps zero-allocation wear/flooding hot path). */
 (function(global){
 "use strict";
@@ -1192,6 +1192,457 @@ function getPartRemovalRule(slot) {
   };
 }
 
+/* === parts_v11.js === */
+// v1.1.0 Expansion: 7 Additional Real Performance Part Slots (Total: 14 Slots)
+PARTS.camshaft = {
+  cam_stock: {
+    id: 'cam_stock',
+    slot: 'camshaft',
+    name: 'Stock Factory Camshaft',
+    weightLbs: 0,
+    weightKg: 0,
+    redlineBonusRpm: 0,
+    peakShiftRpm: 0,
+    lowEndMult: 1.00,
+    midRangeMult: 1.00,
+    topEndMult: 1.00,
+    extraCoolingLoadKw: 0,
+    wearRateMult: 1.00,
+    idleLopeBonus: 0.0,
+    description: 'Factory cam profile tuned for smooth street idle and broad everyday drivability.'
+  },
+  cam_street: {
+    id: 'cam_street',
+    slot: 'camshaft',
+    name: 'Street Performance Camshaft (+500 RPM)',
+    weightLbs: 0,
+    weightKg: 0,
+    redlineBonusRpm: 500,
+    peakShiftRpm: 420,
+    lowEndMult: 0.96,
+    midRangeMult: 1.06,
+    topEndMult: 1.10,
+    extraCoolingLoadKw: 12,
+    wearRateMult: 1.12,
+    idleLopeBonus: 0.22,
+    description: 'Modest low-end trade for stronger mid-range and top-end pull, +500 RPM redline, and a crisp lopey idle.'
+  },
+  cam_race: {
+    id: 'cam_race',
+    slot: 'camshaft',
+    name: 'High-RPM Solid-Roller Race Cam (+1,100 RPM)',
+    weightLbs: -2,
+    weightKg: -0.9,
+    redlineBonusRpm: 1100,
+    peakShiftRpm: 880,
+    lowEndMult: 0.88,
+    midRangeMult: 1.05,
+    topEndMult: 1.20,
+    extraCoolingLoadKw: 28,
+    wearRateMult: 1.35,
+    idleLopeBonus: 0.45,
+    description: 'Aggressive long-duration race cam shifting torque peak high into the RPM band with +1,100 RPM redline and heavy top-end breathing.'
+  }
+};
+
+PARTS.intake = {
+  intake_stock: {
+    id: 'intake_stock',
+    slot: 'intake',
+    name: 'Stock Factory Airbox & Manifold',
+    weightLbs: 0,
+    weightKg: 0,
+    midMult: 1.00,
+    topEndMult: 1.00,
+    throttleResponseMult: 1.00,
+    description: 'Quiet OEM airbox and intake plenum.'
+  },
+  intake_cai: {
+    id: 'intake_cai',
+    slot: 'intake',
+    name: 'Cold-Air Intake (CAI)',
+    weightLbs: -6,
+    weightKg: -2.7,
+    midMult: 1.02,
+    topEndMult: 1.04,
+    throttleResponseMult: 1.08,
+    description: 'Low-restriction cold-air ducting for crisper throttle and +4% high-RPM breathing.'
+  },
+  intake_itb: {
+    id: 'intake_itb',
+    slot: 'intake',
+    name: 'Individual Throttle Bodies (ITBs)',
+    weightLbs: -4,
+    weightKg: -1.8,
+    midMult: 1.04,
+    topEndMult: 1.08,
+    throttleResponseMult: 1.20,
+    description: 'Dedicated butterfly per cylinder for razor-sharp response, +8% top-end breathing, and an iconic induction bark.'
+  },
+  intake_shaker: {
+    id: 'intake_shaker',
+    slot: 'intake',
+    name: 'Big-Block Shaker Hood Scoop (Ram-Air)',
+    weightLbs: 8,
+    weightKg: 3.6,
+    midMult: 1.05,
+    topEndMult: 1.07,
+    throttleResponseMult: 1.12,
+    description: "Engine-mounted ram-air shaker scoop delivering +7% mid/top-end breathing and iconic 1970 Hemi 'Cuda style."
+  }
+};
+
+PARTS.exhaust = {
+  exhaust_stock: {
+    id: 'exhaust_stock',
+    slot: 'exhaust',
+    name: 'Stock Muffler & Catalytic Converters',
+    weightLbs: 0,
+    weightKg: 0,
+    torqueMult: 1.00,
+    topEndMult: 1.00,
+    extraCoolingLoadKw: 0,
+    wearRateMult: 1.00,
+    description: 'Factory emissions-compliant exhaust system.'
+  },
+  exhaust_catback: {
+    id: 'exhaust_catback',
+    slot: 'exhaust',
+    name: 'Stainless Performance Cat-Back (-18 lbs)',
+    weightLbs: -18,
+    weightKg: -8.2,
+    torqueMult: 1.03,
+    topEndMult: 1.04,
+    extraCoolingLoadKw: 4,
+    wearRateMult: 1.02,
+    description: 'Mandrel-bent free-flow cat-back saving 18 lbs and unlocking +4% power.'
+  },
+  exhaust_headers: {
+    id: 'exhaust_headers',
+    slot: 'exhaust',
+    name: 'Equal-Length Long-Tube Headers (-25 lbs)',
+    weightLbs: -25,
+    weightKg: -11.3,
+    torqueMult: 1.07,
+    topEndMult: 1.07,
+    extraCoolingLoadKw: 10,
+    wearRateMult: 1.06,
+    description: 'Tuned long-tube headers improving exhaust scavenging for +7% torque and horsepower.'
+  },
+  exhaust_ti_straight: {
+    id: 'exhaust_ti_straight',
+    slot: 'exhaust',
+    name: 'Titanium Straight-Pipe Race Exhaust (-48 lbs)',
+    weightLbs: -48,
+    weightKg: -21.8,
+    torqueMult: 1.06,
+    topEndMult: 1.10,
+    extraCoolingLoadKw: 18,
+    wearRateMult: 1.14,
+    description: 'Featherweight titanium straight-through race exhaust shedding 48 lbs with +10% top-end flow and deafening race acoustics.'
+  },
+  none: {
+    id: 'none',
+    slot: 'exhaust',
+    name: 'REMOVED (Open Headers / No Exhaust)',
+    weightLbs: -62,
+    weightKg: -28.1,
+    torqueMult: 1.02,
+    topEndMult: 1.06,
+    extraCoolingLoadKw: 24,
+    wearRateMult: 1.25,
+    removed: true,
+    description: 'Exhaust system removed! Extreme noise, underbody exhaust heat, and carbon monoxide fumes.'
+  }
+};
+
+PARTS.fuel_tune = {
+  fuel_91: {
+    id: 'fuel_91',
+    slot: 'fuel_tune',
+    name: '91 Octane Pump Gas Tune',
+    weightLbs: 0,
+    weightKg: 0,
+    powerMultNA: 1.00,
+    powerMultBoosted: 1.00,
+    nitrousWhp: 0,
+    nitrousMinRpm: 0,
+    extraCoolingLoadKw: 0,
+    wearRateMult: 1.00,
+    fuelConsumptionMult: 1.00,
+    description: 'Baseline street pump-gas calibration.'
+  },
+  fuel_e85: {
+    id: 'fuel_e85',
+    slot: 'fuel_tune',
+    name: 'E85 Flex-Fuel Performance Tune (+12% Boosted)',
+    weightLbs: 0,
+    weightKg: 0,
+    powerMultNA: 1.05,
+    powerMultBoosted: 1.12,
+    nitrousWhp: 0,
+    nitrousMinRpm: 0,
+    extraCoolingLoadKw: -12,
+    wearRateMult: 0.96,
+    fuelConsumptionMult: 1.28,
+    description: 'High-octane ethanol blend delivering cooler combustion, knock resistance, and +12% power on boosted builds.'
+  },
+  fuel_110_race: {
+    id: 'fuel_110_race',
+    slot: 'fuel_tune',
+    name: '110 Octane Leaded Race Fuel (+18% Boosted)',
+    weightLbs: 0,
+    weightKg: 0,
+    powerMultNA: 1.09,
+    powerMultBoosted: 1.18,
+    nitrousWhp: 0,
+    nitrousMinRpm: 0,
+    extraCoolingLoadKw: 22,
+    wearRateMult: 1.18,
+    fuelConsumptionMult: 1.15,
+    description: 'Track-only 110 octane race fuel unlocking aggressive ignition timing and +18% boosted headroom.'
+  },
+  fuel_nitrous_150: {
+    id: 'fuel_nitrous_150',
+    slot: 'fuel_tune',
+    name: '+150 HP Wet Nitrous Oxide Shot (+28 lbs bottle)',
+    weightLbs: 28,
+    weightKg: 12.7,
+    powerMultNA: 1.00,
+    powerMultBoosted: 1.00,
+    nitrousWhp: 150,
+    nitrousMinRpm: 3200,
+    extraCoolingLoadKw: 48,
+    wearRateMult: 1.45,
+    fuelConsumptionMult: 1.20,
+    description: 'Wet nitrous oxide system injecting a flat +150 WHP surge above 3,200 RPM with elevated thermal and engine wear.'
+  }
+};
+
+PARTS.ecu_boost = {
+  ecu_stock: {
+    id: 'ecu_stock',
+    slot: 'ecu_boost',
+    name: 'Stock ECU & Factory Boost Calibration',
+    weightLbs: 0,
+    weightKg: 0,
+    powerMultNA: 1.00,
+    powerMultBoosted: 1.00,
+    redlineBonusRpm: 0,
+    shiftTimeMult: 1.00,
+    extraCoolingLoadKw: 0,
+    wearRateMult: 1.00,
+    description: 'Factory engine control mapping with conservative safety margins.'
+  },
+  ecu_stage1: {
+    id: 'ecu_stage1',
+    slot: 'ecu_boost',
+    name: 'Stage 1 Street ECU Flash (+8%, +250 RPM)',
+    weightLbs: 0,
+    weightKg: 0,
+    powerMultNA: 1.06,
+    powerMultBoosted: 1.08,
+    redlineBonusRpm: 250,
+    shiftTimeMult: 0.88,
+    extraCoolingLoadKw: 15,
+    wearRateMult: 1.10,
+    description: 'Safe street flash adding +8% power, +250 RPM redline, and sharper shift points.'
+  },
+  ecu_stage2: {
+    id: 'ecu_stage2',
+    slot: 'ecu_boost',
+    name: 'Stage 2 Aggressive Tune (+16%, +450 RPM)',
+    weightLbs: 0,
+    weightKg: 0,
+    powerMultNA: 1.10,
+    powerMultBoosted: 1.16,
+    redlineBonusRpm: 450,
+    shiftTimeMult: 0.80,
+    extraCoolingLoadKw: 35,
+    wearRateMult: 1.28,
+    description: 'High-boost Stage 2 calibration delivering +16% power and +450 RPM redline — upgraded radiator recommended.'
+  },
+  ecu_kill_mode: {
+    id: 'ecu_kill_mode',
+    slot: 'ecu_boost',
+    name: 'Kill-Mode High-Boost Race Calibration (+28% Boosted, +700 RPM)',
+    weightLbs: 0,
+    weightKg: 0,
+    powerMultNA: 1.14,
+    powerMultBoosted: 1.28,
+    redlineBonusRpm: 700,
+    shiftTimeMult: 0.72,
+    extraCoolingLoadKw: 68,
+    wearRateMult: 1.65,
+    description: 'Maximum-effort kill-mode boost map (+28% boosted / +14% NA, +700 RPM) with heavy heat load and accelerated engine wear!'
+  }
+};
+
+PARTS.differential = {
+  diff_open: {
+    id: 'diff_open',
+    slot: 'differential',
+    name: 'Stock Open Differential',
+    weightLbs: 0,
+    weightKg: 0,
+    finalDriveOverride: null,
+    launchTractionMult: 1.00,
+    cornerExitMult: 1.00,
+    burnoutBias: 1.00,
+    donutBonus: false,
+    description: 'Baseline open differential; inside wheel unloads easily under hard throttle.'
+  },
+  diff_lsd: {
+    id: 'diff_lsd',
+    slot: 'differential',
+    name: '2-Way Mechanical Limited-Slip Diff (LSD)',
+    weightLbs: 8,
+    weightKg: 3.6,
+    finalDriveOverride: null,
+    launchTractionMult: 1.12,
+    cornerExitMult: 1.12,
+    burnoutBias: 1.10,
+    donutBonus: true,
+    description: 'Clutch-type limited-slip differential locking both drive wheels under power for +12% launch and corner-exit grip.'
+  },
+  diff_welded_drift: {
+    id: 'diff_welded_drift',
+    slot: 'differential',
+    name: 'Welded Spool Drift Differential',
+    weightLbs: 4,
+    weightKg: 1.8,
+    finalDriveOverride: null,
+    launchTractionMult: 1.04,
+    cornerExitMult: 0.96,
+    burnoutBias: 1.38,
+    donutBonus: true,
+    description: 'Permanently locked axles for instant twin-tire smoke and effortless donuts, with tight-turn tire scrub.'
+  },
+  diff_drag_410: {
+    id: 'diff_drag_410',
+    slot: 'differential',
+    name: 'Short 4.10:1 Drag Racing Ring & Pinion + Spool',
+    weightLbs: 10,
+    weightKg: 4.5,
+    finalDriveOverride: 4.10,
+    launchTractionMult: 1.18,
+    cornerExitMult: 1.05,
+    burnoutBias: 1.16,
+    donutBonus: true,
+    description: 'Short 4.10 final drive multiplying wheel torque for blistering 0–60 and 1/4-mile ETs at the cost of top speed.'
+  },
+  diff_topspeed_273: {
+    id: 'diff_topspeed_273',
+    slot: 'differential',
+    name: 'Tall 2.73:1 Autobahn Top-Speed Gears',
+    weightLbs: 6,
+    weightKg: 2.7,
+    finalDriveOverride: 2.73,
+    launchTractionMult: 0.94,
+    cornerExitMult: 1.02,
+    burnoutBias: 0.88,
+    donutBonus: false,
+    description: 'Tall 2.73 final drive stretching every gear for higher top speed and relaxed highway RPMs.'
+  }
+};
+
+PARTS.aero = {
+  aero_stock: {
+    id: 'aero_stock',
+    slot: 'aero',
+    name: 'Stock Factory Body Aero',
+    weightLbs: 0,
+    weightKg: 0,
+    corneringGBonus: 0.00,
+    dragCdDelta: 0.00,
+    description: 'Clean factory body lines with baseline aerodynamic drag.'
+  },
+  aero_splitter: {
+    id: 'aero_splitter',
+    slot: 'aero',
+    name: 'Carbon-Fiber Front Splitter (+0.08 G)',
+    weightLbs: 12,
+    weightKg: 5.4,
+    corneringGBonus: 0.08,
+    dragCdDelta: 0.02,
+    description: 'Chassis-mounted front splitter sharpening high-speed turn-in (+0.08 G) for minimal drag (+0.02 Cd).'
+  },
+  aero_wing: {
+    id: 'aero_wing',
+    slot: 'aero',
+    name: 'Carbon Rear GT Wing (+0.16 G)',
+    weightLbs: 18,
+    weightKg: 8.2,
+    corneringGBonus: 0.16,
+    dragCdDelta: 0.05,
+    description: 'Adjustable rear airfoil planting the rear axle at speed (+0.16 G cornering, +0.05 Cd drag).'
+  },
+  aero_ground_effect: {
+    id: 'aero_ground_effect',
+    slot: 'aero',
+    name: 'Full Ground-Effect Downforce Kit (+0.28 G)',
+    weightLbs: 38,
+    weightKg: 17.2,
+    corneringGBonus: 0.28,
+    dragCdDelta: 0.09,
+    description: 'Front splitter, underbody Venturi diffuser, and swan-neck rear wing adding +0.28 G cornering grip while trading top speed (+0.09 Cd drag).'
+  }
+};
+
+// Removal rules for new removable performance slots
+PART_REMOVAL_RULES.exhaust = {
+  slot: 'exhaust',
+  partName: 'Exhaust System',
+  critical: false,
+  confirmTitle: 'Are you sure you want to remove the Exhaust?',
+  warning: 'Are you sure? Running open headers without an exhaust system creates deafening noise, vents scorching exhaust gases and carbon monoxide under the cabin, and increases underbody heat stress.',
+  consequences: {
+    extraCoolingLoadKw: 24,
+    wearRateMult: 1.25,
+    riskLevel: 'moderate'
+  },
+  recommendedAlternatives: ['exhaust_ti_straight', 'exhaust_headers', 'exhaust_catback']
+};
+
+PART_REMOVAL_RULES.intake = {
+  slot: 'intake',
+  partName: 'Intake / Air Filter',
+  critical: true,
+  confirmTitle: 'Are you sure you want to remove the Air Intake?',
+  warning: 'Are you sure? Running without an intake or air filter sucks unfiltered dust and debris straight into the cylinders, rapidly scoring piston rings and ruining the engine.',
+  consequences: {
+    engineWearMultiplier: 5.0,
+    riskLevel: 'critical'
+  },
+  recommendedAlternatives: ['intake_cai', 'intake_itb', 'intake_shaker']
+};
+
+PART_REMOVAL_RULES.aero = {
+  slot: 'aero',
+  partName: 'Aerodynamic Wing / Splitter',
+  critical: false,
+  confirmTitle: 'Remove aftermarket aero kit?',
+  warning: 'Are you sure? Removing downforce aero reduces high-speed cornering stability, though it lowers drag and slightly improves straight-line top speed.',
+  consequences: {
+    corneringGBonus: 0.0,
+    dragCdDelta: 0.0,
+    riskLevel: 'low'
+  },
+  recommendedAlternatives: ['aero_stock', 'aero_splitter']
+};
+
+PART_REMOVAL_RULES.fuel_tune = {
+  slot: 'fuel_tune',
+  partName: 'Fuel System / Nitrous Bottle',
+  critical: false,
+  confirmTitle: 'Reset fuel tune to 91 octane pump gas?',
+  warning: 'Are you sure? Dropping back to 91 octane pump gas removes nitrous/E85/race-fuel power headroom, so avoid Kill-Mode boost without matching octane.',
+  consequences: {
+    riskLevel: 'low'
+  },
+  recommendedAlternatives: ['fuel_91', 'fuel_e85']
+};
+
 /* === vehicles.js === */
 // Space Explorer Base Vehicles Registry & Swap Compatibility Checker
 var VEHICLE_ALIASES = {
@@ -1791,7 +2242,7 @@ function checkSwapCompatibility(vehicleId, partSlot, partId, opts) {
 }
 
 /* === physics.js === */
-// Real Weight, CoG, Rollover, Traction, Cooling & Burnout/Donut Physics Helper
+// Real Weight, CoG, Rollover, Traction, Cooling, Aero & Burnout/Donut Physics Helper (v1.1.0 — 14 Part Slots)
 var G_ACCEL = 9.80665;
 var MPS_TO_MPH = 2.23693629;
 
@@ -1811,8 +2262,21 @@ function resolveInstalledParts(veh, installedParts) {
     brakes: inp.brakes !== undefined ? inp.brakes : def.brakes,
     suspension: inp.suspension !== undefined ? inp.suspension : def.suspension,
     tires: inp.tires !== undefined ? inp.tires : def.tires,
-    weight_reduction: inp.weight_reduction !== undefined ? inp.weight_reduction : def.weight_reduction
+    weight_reduction: inp.weight_reduction !== undefined ? inp.weight_reduction : def.weight_reduction,
+    camshaft: inp.camshaft !== undefined ? inp.camshaft : (def.camshaft || 'cam_stock'),
+    intake: inp.intake !== undefined ? inp.intake : (def.intake || 'intake_stock'),
+    exhaust: inp.exhaust !== undefined ? inp.exhaust : (def.exhaust || 'exhaust_stock'),
+    fuel_tune: inp.fuel_tune !== undefined ? inp.fuel_tune : (def.fuel_tune || 'fuel_91'),
+    ecu_boost: inp.ecu_boost !== undefined ? inp.ecu_boost : (def.ecu_boost || 'ecu_stock'),
+    differential: inp.differential !== undefined ? inp.differential : (def.differential || 'diff_open'),
+    aero: inp.aero !== undefined ? inp.aero : (def.aero || 'aero_stock')
   };
+}
+
+function isEngineBoosted(eng, fi) {
+  if (!eng) return false;
+  if (fi && fi.id !== 'na_stock') return true;
+  return /turbo|supercharg|boost/i.test(eng.aspiration || '');
 }
 
 function computeBuildStats(vehicleId, installedParts) {
@@ -1827,6 +2291,15 @@ function computeBuildStats(vehicleId, installedParts) {
   var brk = (sel.brakes === 'none' || sel.brakes === null) ? PARTS.brakes.none : (PARTS.brakes[sel.brakes] || PARTS.brakes.brakes_stock);
   var susp = PARTS.suspension[sel.suspension] || PARTS.suspension.susp_stock;
   var tire = PARTS.tires[sel.tires] || PARTS.tires.tires_street;
+
+  // New v1.1.0 slots (default to stock / zero-delta for 100% v1.0.0 backwards compatibility)
+  var cam = PARTS.camshaft[sel.camshaft] || PARTS.camshaft.cam_stock;
+  var intake = PARTS.intake[sel.intake] || PARTS.intake.intake_stock;
+  var exhaust = (sel.exhaust === 'none' || sel.exhaust === null) ? PARTS.exhaust.none : (PARTS.exhaust[sel.exhaust] || PARTS.exhaust.exhaust_stock);
+  var fuel = PARTS.fuel_tune[sel.fuel_tune] || PARTS.fuel_tune.fuel_91;
+  var ecu = PARTS.ecu_boost[sel.ecu_boost] || PARTS.ecu_boost.ecu_stock;
+  var diff = PARTS.differential[sel.differential] || PARTS.differential.diff_open;
+  var aero = PARTS.aero[sel.aero] || PARTS.aero.aero_stock;
 
   // Weight reduction supports single ID or array of IDs
   var wrIds = Array.isArray(sel.weight_reduction) ? sel.weight_reduction : [sel.weight_reduction || 'wr_none'];
@@ -1864,15 +2337,26 @@ function computeBuildStats(vehicleId, installedParts) {
     brk.weightKg +
     susp.weightKg +
     tire.weightKg +
+    cam.weightKg +
+    intake.weightKg +
+    exhaust.weightKg +
+    fuel.weightKg +
+    ecu.weightKg +
+    diff.weightKg +
+    aero.weightKg +
     wrWeightKg;
 
   var curbWeightKg = Math.max(120, veh.chassisWeightKg + partsWeightKg);
   var totalWeightKg = curbWeightKg + cargoWeightKg + trailerWeightKg;
   var weightLbs = Math.round(totalWeightKg * KG_TO_LB);
 
-  // Power & Torque calculation
+  // Power, Torque & Redline calculation across all 14 slots
   var peakWhp = 0;
   var peakTorqueLbFt = 0;
+  var effectiveRedlineRpm = 0;
+  var boosted = isEngineBoosted(eng, fi);
+  var isPistonLike = !!(eng && eng.fuelType !== 'electric' && eng.category !== 'aviation');
+
   if (eng) {
     var fiMultWhp = fi.whpMultiplier;
     var fiMultTq = fi.torqueMultiplier;
@@ -1880,16 +2364,39 @@ function computeBuildStats(vehicleId, installedParts) {
       fiMultWhp = eng.forcedInductionScaling[fi.id];
       fiMultTq = 1.0 + (fiMultWhp - 1.0) * 0.92;
     } else if (eng.aspiration === 'twin_turbo_built' && fi.id !== 'na_stock') {
-      // Already built twin-turbo (e.g. hemi_426_tt at 1,550 WHP); extra race boost scales moderately up to maxUpgradeWhp
       fiMultWhp = 1.0 + (fi.whpMultiplier - 1.0) * 0.35;
       fiMultTq = 1.0 + (fi.torqueMultiplier - 1.0) * 0.30;
-    } else if (eng.fuelType === 'electric' || eng.category === 'aviation') {
-      // Electric motors and jet turbines don't use piston-engine turbo kits
+    } else if (!isPistonLike) {
       fiMultWhp = 1.0;
       fiMultTq = 1.0;
     }
-    peakWhp = Math.min(eng.maxUpgradeWhp, eng.peakWhp * fiMultWhp);
-    peakTorqueLbFt = eng.peakTorqueLbFt * fiMultTq;
+
+    var camWhpMult = isPistonLike ? cam.topEndMult : 1.0;
+    var camTqMult = isPistonLike ? cam.midRangeMult : 1.0;
+    var intakeWhpMult = isPistonLike ? intake.topEndMult : 1.0;
+    var intakeTqMult = isPistonLike ? intake.midMult : 1.0;
+    var exhaustWhpMult = isPistonLike ? exhaust.topEndMult : 1.0;
+    var exhaustTqMult = isPistonLike ? exhaust.torqueMult : 1.0;
+    var fuelMult = isPistonLike ? (boosted ? fuel.powerMultBoosted : fuel.powerMultNA) : 1.0;
+    var ecuMult = (eng.fuelType === 'electric')
+      ? (1.0 + (ecu.powerMultNA - 1.0) * 0.65)
+      : (boosted ? ecu.powerMultBoosted : ecu.powerMultNA);
+    var nitrousBonusWhp = isPistonLike ? fuel.nitrousWhp : 0;
+
+    var rawWhp = eng.peakWhp * fiMultWhp * camWhpMult * intakeWhpMult * exhaustWhpMult * fuelMult * ecuMult + nitrousBonusWhp;
+    var hardCapWhp = eng.maxUpgradeWhp * 1.45;
+    peakWhp = Math.min(hardCapWhp, rawWhp);
+
+    var nitrousTqBonus = (nitrousBonusWhp > 0 && eng.peakPowerRpm > 500)
+      ? (nitrousBonusWhp * 5252 / Math.max(3200, eng.peakTorqueRpm)) * 0.72
+      : 0;
+    peakTorqueLbFt = eng.peakTorqueLbFt * fiMultTq * camTqMult * intakeTqMult * exhaustTqMult * fuelMult * ecuMult + nitrousTqBonus;
+
+    var redlineBonus = isPistonLike ? (cam.redlineBonusRpm + ecu.redlineBonusRpm) : Math.round(ecu.redlineBonusRpm * 0.5);
+    if (eng.fuelType === 'diesel' || eng.fuelType === 'marine_diesel') {
+      redlineBonus = Math.round(redlineBonus * 0.35);
+    }
+    effectiveRedlineRpm = eng.redlineRpm + redlineBonus;
   }
   var peakTorqueNm = peakTorqueLbFt * LBFT_TO_NM;
 
@@ -1899,10 +2406,8 @@ function computeBuildStats(vehicleId, installedParts) {
   var lbsPerHp = peakWhp > 0 ? (weightLbs / peakWhp) : 9999;
   var kgPerHp = peakWhp > 0 ? (totalWeightKg / peakWhp) : 9999;
 
-  // Center of Gravity height (m) — accounts for engine mass shift, suspension, weight reduction, and high cargo/trailer loads
+  // Center of Gravity height (m)
   var baseCog = veh.baseCogHeightM;
-  var engCogHeight = baseCog * 1.12;
-  if (eng && eng.fuelType === 'electric') engCogHeight = baseCog * 0.72; // Underfloor battery lowers CoG
   var engMassShift = eng ? ((eng.weightKg - 220) / Math.max(400, curbWeightKg)) * 0.14 : -0.04;
   var curbCogM = clampNum(baseCog + engMassShift + susp.cogDeltaM + wrCogDeltaM, 0.24, 20.0);
 
@@ -1913,7 +2418,7 @@ function computeBuildStats(vehicleId, installedParts) {
   var totalCogM = (curbWeightKg * curbCogM + (cargoWeightKg + trailerWeightKg) * cargoCogM) / Math.max(1, totalWeightKg);
   totalCogM = clampNum(totalCogM, 0.24, 22.0);
 
-  // Static Stability Factor (NHTSA SSF) & Rollover Lateral-G threshold
+  // Static Stability Factor & Rollover Lateral-G threshold
   var ssf = veh.trackWidthM / (2 * totalCogM);
   var rolloverLateralG = clampNum(ssf * (0.86 + 0.14 * susp.rollStiffnessMult), 0.20, 2.60);
 
@@ -1927,8 +2432,18 @@ function computeBuildStats(vehicleId, installedParts) {
     gravel: Math.round(tire.grip.gravel * awdLowMu * (0.9 + 0.15 * susp.offroadCompliance) * 1000) / 1000
   };
 
-  // Cooling margin & overheat timing
-  var coolingLoadKw = (eng ? eng.coolingLoadKw : 0) + (eng && eng.fuelType !== 'electric' ? fi.extraCoolingLoadKw : 0);
+  // High-speed cornering lateral G (tire grip + suspension stiffness + aero downforce)
+  var corneringG = clampNum(
+    traction.dry * (0.84 + 0.12 * susp.rollStiffnessMult) * (0.94 + 0.06 * diff.cornerExitMult) + aero.corneringGBonus,
+    0.30,
+    2.80
+  );
+
+  // Cooling margin, wear multiplier & overheat timing
+  var extraHeatKw = isPistonLike
+    ? (fi.extraCoolingLoadKw + cam.extraCoolingLoadKw + exhaust.extraCoolingLoadKw + fuel.extraCoolingLoadKw + ecu.extraCoolingLoadKw)
+    : (ecu.extraCoolingLoadKw * 0.4);
+  var coolingLoadKw = Math.max(15, (eng ? eng.coolingLoadKw : 0) + extraHeatKw);
   var coolingCapacityKw = cool.coolingCapacityKw;
   var coolingMarginKw = coolingCapacityKw - coolingLoadKw;
   var missingRadiator = !!cool.removed;
@@ -1945,6 +2460,10 @@ function computeBuildStats(vehicleId, installedParts) {
     estimatedOverheatSec = Math.round(clampNum(300 + coolingMarginKw * 2, 120, 280));
   }
 
+  var engineWearRateMult = Math.round(
+    (isPistonLike ? (cam.wearRateMult * exhaust.wearRateMult * fuel.wearRateMult * ecu.wearRateMult) : ecu.wearRateMult) * 1000
+  ) / 1000;
+
   // Braking G
   var missingBrakes = !!brk.removed;
   var massBrakePenalty = clampNum(Math.pow(1700 / Math.max(800, totalWeightKg), 0.16), 0.58, 1.15);
@@ -1953,40 +2472,65 @@ function computeBuildStats(vehicleId, installedParts) {
     ? 0.06
     : clampNum((brk.brakingG * Math.min(1.18, traction.dry) * massBrakePenalty) + regenBonus, 0.25, 1.85);
 
-  // Burnout / Donut Torque-over-Grip physics
-  var firstGear = trans ? (trans.gearRatios[0] * trans.finalDrive) : 0;
+  // Effective Final Drive & Burnout / Donut Torque-over-Grip physics
+  var effectiveFinalDrive = trans
+    ? (diff.finalDriveOverride !== null ? diff.finalDriveOverride : trans.finalDrive)
+    : 0;
+  var firstGear = trans ? (trans.gearRatios[0] * effectiveFinalDrive) : 0;
   var driveEff = trans ? (1.0 - trans.drivetrainLossPct) : 0;
   var wheelRadiusM = veh.category === 'semi' ? 0.51 : (veh.category === 'truck' ? 0.42 : 0.34);
   var drivenWeightShare = veh.drive === 'AWD' ? 1.0 : (veh.drive === 'RWD' ? 0.54 : 0.56);
   var peakWheelForceN = (firstGear > 0 && eng) ? ((peakTorqueNm * firstGear * driveEff) / wheelRadiusM) : 0;
   var maxDryGripForceN = Math.max(500, totalWeightKg * G_ACCEL * drivenWeightShare * traction.dry);
-  var wheelTorqueOverGripRatio = peakWheelForceN / maxDryGripForceN;
+  var wheelTorqueOverGripRatio = (peakWheelForceN / maxDryGripForceN) * diff.burnoutBias;
   var burnoutThresholdThrottle = clampNum((tire.burnoutSlipThreshold / Math.max(0.25, wheelTorqueOverGripRatio)), 0.14, 1.0);
   var canDoDonuts = !!(eng && trans && (
-    (veh.drive === 'RWD' && (wheelTorqueOverGripRatio >= 0.85 || tire.id === 'tires_drift')) ||
+    (veh.drive === 'RWD' && (wheelTorqueOverGripRatio >= 0.85 || tire.id === 'tires_drift' || diff.donutBonus)) ||
     (veh.drive === 'AWD' && wheelTorqueOverGripRatio >= 1.40)
   ));
 
-  // Estimated 0-60 mph, 1/4 mile ET, and Top Speed
+  // Estimated 0-60 mph, 1/4 mile ET, 1/4 mile trap speed, and Top Speed (aero + gearing limited)
   var propulsionOk = !!(eng && trans);
-  var launchMult = (trans ? trans.launchBonus : 1.0) * susp.launchSquatBonus * Math.min(1.25, traction.dry);
+  var gearLaunchFactor = (trans && trans.finalDrive > 0)
+    ? clampNum(Math.pow(effectiveFinalDrive / trans.finalDrive, 0.42), 0.82, 1.24)
+    : 1.0;
+  var launchMult = (trans ? trans.launchBonus : 1.0) * susp.launchSquatBonus * diff.launchTractionMult * gearLaunchFactor * Math.min(1.25, traction.dry);
   var zeroToSixtySec = propulsionOk
-    ? clampNum(Math.pow(lbsPerHp, 0.72) * (1.26 / Math.sqrt(Math.max(0.5, launchMult))), 1.45, 38.0)
+    ? clampNum(Math.pow(lbsPerHp, 0.72) * (1.26 / Math.sqrt(Math.max(0.5, launchMult))), 1.35, 38.0)
     : null;
   var quarterMileSec = propulsionOk
-    ? clampNum(5.825 * Math.pow(Math.max(1.2, lbsPerHp), 1 / 3) * (1.04 / Math.pow(Math.max(0.6, launchMult), 0.18)), 6.9, 45.0)
+    ? clampNum(5.825 * Math.pow(Math.max(1.0, lbsPerHp), 1 / 3) * (1.04 / Math.pow(Math.max(0.6, launchMult), 0.18)), 6.4, 45.0)
     : null;
-  var aeroFactor = Math.max(0.4, veh.dragCd * veh.frontalAreaM2);
-  var topSpeedMph = propulsionOk
-    ? Math.round(clampNum(Math.pow((peakWhp * 745.7) / (0.6125 * aeroFactor), 1 / 3) * MPS_TO_MPH, 35, 340))
+
+  var effectiveDragCd = veh.dragCd + aero.dragCdDelta;
+  var aeroFactor = Math.max(0.4, effectiveDragCd * veh.frontalAreaM2);
+  var aeroTopSpeedMph = propulsionOk
+    ? Math.pow((peakWhp * 745.7) / (0.6125 * aeroFactor), 1 / 3) * MPS_TO_MPH
+    : 0;
+  var topSpeedMph = aeroTopSpeedMph;
+  if (propulsionOk && diff.finalDriveOverride !== null && trans) {
+    var rawTopGear = trans.gearRatios[trans.gearRatios.length - 1];
+    var pullGear = Math.max(0.74, rawTopGear);
+    var gearLimitMph = ((effectiveRedlineRpm / (pullGear * effectiveFinalDrive)) * (2 * Math.PI * wheelRadiusM) / 60) * MPS_TO_MPH;
+    var fdFactor = clampNum(Math.pow(trans.finalDrive / effectiveFinalDrive, 0.16), 0.86, 1.12);
+    topSpeedMph = Math.min(aeroTopSpeedMph * fdFactor, gearLimitMph);
+  }
+  topSpeedMph = propulsionOk ? Math.round(clampNum(topSpeedMph, 35, 360)) : 0;
+
+  var quarterMileTrapMph = propulsionOk
+    ? Math.round(clampNum(234 * Math.pow(peakWhp / Math.max(400, weightLbs), 1 / 3) * Math.pow(veh.dragCd / Math.max(0.18, effectiveDragCd), 0.14), 45, Math.min(265, topSpeedMph + 15)) * 10) / 10
     : 0;
 
   // Warnings & Swap Notes
   var warnings = [];
   if (missingRadiator) warnings.push(PART_REMOVAL_RULES.cooling.warning);
   if (missingBrakes) warnings.push(PART_REMOVAL_RULES.brakes.warning);
+  if (exhaust.removed) warnings.push(PART_REMOVAL_RULES.exhaust.warning);
   if (!eng) warnings.push(PART_REMOVAL_RULES.engine.warning);
   if (!trans) warnings.push(PART_REMOVAL_RULES.transmission.warning);
+  if (ecu.id === 'ecu_kill_mode') {
+    warnings.push('Kill-Mode ECU active: heavy cooling load and elevated engine wear (' + engineWearRateMult + 'x). Upgrade radiator and use E85/110 race fuel!');
+  }
   if (eng && trans && peakTorqueLbFt > trans.maxTorqueLbFt) {
     warnings.push('Over-torque warning: ' + Math.round(peakTorqueLbFt) + ' lb-ft exceeds ' + trans.name + ' rating (' + trans.maxTorqueLbFt + ' lb-ft). Accelerated transmission wear!');
   }
@@ -2012,13 +2556,17 @@ function computeBuildStats(vehicleId, installedParts) {
     peakWhp: Math.round(peakWhp * 10) / 10,
     peakTorqueLbFt: Math.round(peakTorqueLbFt * 10) / 10,
     peakTorqueNm: Math.round(peakTorqueNm * 10) / 10,
-    redlineRpm: eng ? eng.redlineRpm : 0,
+    redlineRpm: effectiveRedlineRpm,
+    effectiveFinalDrive: Math.round(effectiveFinalDrive * 100) / 100,
+    effectiveDragCd: Math.round(effectiveDragCd * 1000) / 1000,
     hpPerTon: Math.round(hpPerTon * 10) / 10,
     lbsPerHp: Math.round(lbsPerHp * 100) / 100,
     kgPerHp: Math.round(kgPerHp * 100) / 100,
     zeroToSixtySec: zeroToSixtySec !== null ? Math.round(zeroToSixtySec * 100) / 100 : null,
     quarterMileSec: quarterMileSec !== null ? Math.round(quarterMileSec * 100) / 100 : null,
+    quarterMileTrapMph: quarterMileTrapMph,
     topSpeedMph: topSpeedMph,
+    corneringG: Math.round(corneringG * 1000) / 1000,
     cogHeightM: Math.round(totalCogM * 1000) / 1000,
     staticStabilityFactor: Math.round(ssf * 1000) / 1000,
     rolloverLateralG: Math.round(rolloverLateralG * 1000) / 1000,
@@ -2033,6 +2581,7 @@ function computeBuildStats(vehicleId, installedParts) {
     coolingMarginKw: Math.round(coolingMarginKw * 10) / 10,
     overheatRisk: overheatRisk,
     estimatedOverheatSec: estimatedOverheatSec,
+    engineWearRateMult: engineWearRateMult,
     missingRadiator: missingRadiator,
     missingBrakes: missingBrakes,
     crashProtectionMult: crashProtectionMult,
@@ -2057,6 +2606,202 @@ function computeBuildStats(vehicleId, installedParts) {
       };
     },
     warnings: warnings
+  };
+}
+
+/* === dyno.js === */
+// Live Dyno Curve API (v1.1.0) — Enforces WHP(rpm) = Torque(rpm) * rpm / 5252 at every sample point!
+var DYNO_CROSSOVER_RPM = 5252;
+
+function buildDynoRpmGrid(idleRpm, redlineRpm, sampleCount) {
+  var n = Math.round(clampNum(sampleCount || 32, 25, 40));
+  var lo = Math.max(0, Math.round(idleRpm || 0));
+  var hi = Math.max(lo + 500, Math.round(redlineRpm || 6500));
+  var pts = [];
+  for (var i = 0; i < n; i++) {
+    var rpm = Math.round(lo + ((hi - lo) * i) / (n - 1));
+    pts.push(rpm);
+  }
+  // Guarantee exact 5,252 RPM sample point whenever the rev range spans 5,252 RPM
+  if (lo < DYNO_CROSSOVER_RPM && hi > DYNO_CROSSOVER_RPM) {
+    var bestIdx = -1;
+    var bestDist = Infinity;
+    for (var j = 1; j < n - 1; j++) {
+      var d = Math.abs(pts[j] - DYNO_CROSSOVER_RPM);
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = j;
+      }
+    }
+    if (bestIdx > 0 && pts[bestIdx - 1] < DYNO_CROSSOVER_RPM && pts[bestIdx + 1] > DYNO_CROSSOVER_RPM) {
+      pts[bestIdx] = DYNO_CROSSOVER_RPM;
+    }
+  }
+  return pts;
+}
+
+function evalBuildTorqueProfile(stats, rpmPoints) {
+  var sel = stats.installedParts;
+  var eng = (sel.engine && sel.engine !== 'none') ? (ENGINES[sel.engine] || ENGINES.ls_v8) : null;
+  if (!eng) {
+    return {
+      whp: rpmPoints.map(function () { return 0; }),
+      torqueLbFt: rpmPoints.map(function () { return 0; }),
+      peakWhp: 0,
+      peakWhpRpm: 0,
+      peakTorque: 0,
+      peakTorqueRpm: 0
+    };
+  }
+
+  var cam = PARTS.camshaft[sel.camshaft] || PARTS.camshaft.cam_stock;
+  var intake = PARTS.intake[sel.intake] || PARTS.intake.intake_stock;
+  var exhaust = (sel.exhaust === 'none' || sel.exhaust === null) ? PARTS.exhaust.none : (PARTS.exhaust[sel.exhaust] || PARTS.exhaust.exhaust_stock);
+  var fuel = PARTS.fuel_tune[sel.fuel_tune] || PARTS.fuel_tune.fuel_91;
+  var fi = PARTS.forced_induction[sel.forced_induction] || PARTS.forced_induction.na_stock;
+  var isPistonLike = (eng.fuelType !== 'electric' && eng.category !== 'aviation');
+
+  var effRedline = stats.redlineRpm || eng.redlineRpm;
+  var rpmSpan = Math.max(500, effRedline - eng.idleRpm);
+  var peakShift = isPistonLike ? cam.peakShiftRpm : 0;
+
+  // Step 1: Evaluate raw relative torque shape across RPM points
+  var rawTq = [];
+  var rawPeakWhp = 0;
+  for (var i = 0; i < rpmPoints.length; i++) {
+    var rpm = rpmPoints[i];
+    if (rpm > effRedline + 50) {
+      rawTq.push(null);
+      continue;
+    }
+    // Map current RPM back onto the base engine curve accounting for cam peak shift & redline extension
+    var normPos = clampNum((rpm - eng.idleRpm) / rpmSpan, 0, 1);
+    var mappedRpm = eng.idleRpm + normPos * (eng.redlineRpm - eng.idleRpm) - peakShift * (1.0 - normPos * 0.45);
+    mappedRpm = clampNum(mappedRpm, eng.idleRpm, eng.redlineRpm);
+
+    var baseSample = sampleTorqueCurve(eng.id, mappedRpm, 1.0);
+    var tq = baseSample.torqueLbFt;
+
+    if (isPistonLike) {
+      // Smooth RPM-band weighting for cam, intake, and exhaust breathing
+      var lowW = clampNum(1.0 - normPos * 2.2, 0, 1);
+      var topW = clampNum((normPos - 0.45) / 0.55, 0, 1);
+      var midW = clampNum(1.0 - lowW - topW, 0, 1);
+      var camBand = cam.lowEndMult * lowW + cam.midRangeMult * midW + cam.topEndMult * topW;
+      var intakeBand = 1.0 * lowW + intake.midMult * midW + intake.topEndMult * topW;
+      var exhaustBand = exhaust.torqueMult * (lowW + midW) + exhaust.topEndMult * topW;
+      // Turbo spool ramp for aftermarket turbo kits
+      var spoolMult = 1.0;
+      if (fi.spoolLagSec > 0.25 && normPos < 0.35) {
+        spoolMult = 0.86 + 0.14 * (normPos / 0.35);
+      }
+      tq = tq * camBand * intakeBand * exhaustBand * spoolMult;
+    }
+
+    rawTq.push(tq);
+    var candidateWhp = (tq * rpm) / DYNO_CROSSOVER_RPM;
+    if (candidateWhp > rawPeakWhp) rawPeakWhp = candidateWhp;
+  }
+
+  // Step 2: Normalize so peak WHP matches build's non-nitrous peakWhp, then add exact nitrous flat WHP shot above nitrousMinRpm
+  var nitrousWhp = isPistonLike ? fuel.nitrousWhp : 0;
+  var targetNonNitrousWhp = Math.max(1, stats.peakWhp - nitrousWhp);
+  var scale = rawPeakWhp > 0 ? (targetNonNitrousWhp / rawPeakWhp) : 1.0;
+
+  var whpArr = [];
+  var tqArr = [];
+  var peakWhp = 0;
+  var peakWhpRpm = rpmPoints[0] || 0;
+  var peakTorque = 0;
+  var peakTorqueRpm = rpmPoints[0] || 0;
+
+  for (var j = 0; j < rpmPoints.length; j++) {
+    var r = rpmPoints[j];
+    if (rawTq[j] === null) {
+      whpArr.push(null);
+      tqArr.push(null);
+      continue;
+    }
+    var finalTq = rawTq[j] * scale;
+    if (nitrousWhp > 0 && r >= fuel.nitrousMinRpm) {
+      // Smooth ramp over 300 RPM window, then exact flat +150 WHP converted via 5252
+      var nRamp = clampNum((r - fuel.nitrousMinRpm) / 300, 0, 1);
+      finalTq += (nitrousWhp * nRamp * DYNO_CROSSOVER_RPM) / Math.max(1, r);
+    }
+
+    // Round torque to 2 decimals, then derive WHP strictly from WHP = Torque * RPM / 5252
+    // so the 5,252 RPM crossover is mathematically exact!
+    var tqOut = Math.round(finalTq * 100) / 100;
+    var whpOut = (r === DYNO_CROSSOVER_RPM)
+      ? tqOut
+      : Math.round(((tqOut * r) / DYNO_CROSSOVER_RPM) * 100) / 100;
+
+    tqArr.push(tqOut);
+    whpArr.push(whpOut);
+
+    if (whpOut > peakWhp) {
+      peakWhp = whpOut;
+      peakWhpRpm = r;
+    }
+    if (tqOut > peakTorque) {
+      peakTorque = tqOut;
+      peakTorqueRpm = r;
+    }
+  }
+
+  return {
+    whp: whpArr,
+    torqueLbFt: tqArr,
+    peakWhp: Math.round(peakWhp * 10) / 10,
+    peakWhpRpm: peakWhpRpm,
+    peakTorque: Math.round(peakTorque * 10) / 10,
+    peakTorqueRpm: peakTorqueRpm
+  };
+}
+
+function computeDynoCurve(vehicleId, installedParts, opts) {
+  var options = opts || {};
+  var veh = getBaseVehicle(vehicleId);
+  var modStats = computeBuildStats(veh.id, installedParts || {});
+  var baseStats = computeBuildStats(veh.id, {}); // Stock vehicle baseline
+
+  var modEng = (modStats.installedParts.engine && modStats.installedParts.engine !== 'none')
+    ? (ENGINES[modStats.installedParts.engine] || ENGINES.ls_v8)
+    : ENGINES.ls_v8;
+  var baseEng = (baseStats.installedParts.engine && baseStats.installedParts.engine !== 'none')
+    ? (ENGINES[baseStats.installedParts.engine] || ENGINES.ls_v8)
+    : ENGINES.ls_v8;
+
+  var idleRpm = modEng.idleRpm;
+  var maxRedline = modStats.redlineRpm || modEng.redlineRpm;
+  var rpmPoints = buildDynoRpmGrid(idleRpm, maxRedline, options.samples || 32);
+
+  var modCurve = evalBuildTorqueProfile(modStats, rpmPoints);
+  var baseCurve = evalBuildTorqueProfile(baseStats, rpmPoints);
+
+  return {
+    vehicleId: veh.id,
+    engineId: modStats.installedParts.engine,
+    rpmPoints: rpmPoints,
+    whp: modCurve.whp,
+    torqueLbFt: modCurve.torqueLbFt,
+    baselineWhp: baseCurve.whp,
+    baselineTorqueLbFt: baseCurve.torqueLbFt,
+    peakWhp: modCurve.peakWhp,
+    peakWhpRpm: modCurve.peakWhpRpm,
+    peakTorque: modCurve.peakTorque,
+    peakTorqueRpm: modCurve.peakTorqueRpm,
+    redlineRpm: modStats.redlineRpm,
+    baselineRedlineRpm: baseStats.redlineRpm,
+    deltaWhp: Math.round((modCurve.peakWhp - baseCurve.peakWhp) * 10) / 10,
+    deltaTorque: Math.round((modCurve.peakTorque - baseCurve.peakTorque) * 10) / 10,
+    zeroToSixtySec: modStats.zeroToSixtySec,
+    quarterMileSec: modStats.quarterMileSec,
+    quarterMileTrapMph: modStats.quarterMileTrapMph,
+    topSpeedMph: modStats.topSpeedMph,
+    curbWeightLbs: modStats.curbWeightLbs,
+    hpPerTon: modStats.hpPerTon,
+    corneringG: modStats.corneringG
   };
 }
 
@@ -2754,7 +3499,7 @@ function validateRepairStep(procedureId, stepIndex, actionId) {
 }
 
 /* === core.js === */
-// Public API Assembly for RachelGaragePartsPack v1.0.0
+// Public API Assembly for RachelGaragePartsPack v1.1.0
 function getEngine(id) {
   return ENGINES[id] || null;
 }
@@ -2802,9 +3547,10 @@ function getCatalog() {
     partSlots[s] = Object.keys(PARTS[s]);
   }
   return {
-    version: '1.0.0',
+    version: '1.1.0',
     engineCount: engineList.length,
     engines: engineList,
+    partSlotCount: slots.length,
     partSlots: partSlots,
     vehicleCount: Object.keys(BASE_VEHICLES).length,
     vehicles: Object.keys(BASE_VEHICLES),
@@ -2814,7 +3560,7 @@ function getCatalog() {
 }
 
 var RachelGaragePartsPack = {
-  VERSION: '1.0.0',
+  VERSION: '1.1.0',
   ENGINES: ENGINES,
   PARTS: PARTS,
   BASE_VEHICLES: BASE_VEHICLES,
@@ -2831,6 +3577,7 @@ var RachelGaragePartsPack = {
   evaluatePartRemoval: evaluatePartRemoval,
   sampleTorqueCurve: sampleTorqueCurve,
   computeBuildStats: computeBuildStats,
+  computeDynoCurve: computeDynoCurve,
   createInitialWearState: createInitialWearState,
   getWearBand: getWearBand,
   stepWearAndFlooding: stepWearAndFlooding,

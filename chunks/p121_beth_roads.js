@@ -750,7 +750,10 @@ function buildRoadGraph(roads, opts) {
   rebuildNodeArms(finalEdges);
 
   // Step 5: Compute exact intersection setback (apronDist) and marking trim (markTrimDist)
+  // Wave 14S: Restrict zebra crosswalks to ONLY real major street intersections (skip driveways,
+  // parking aisles, service roads, and same-street continuation splits) AND enforce >= 50 m spacing!
   var intersectionCount = 0;
+  var cwClusters = [];
   for (var nk = 0; nk < nodes.length; nk++) {
     var node = nodes[nk];
     var m = node.arms.length;
@@ -760,6 +763,34 @@ function buildRoadGraph(roads, opts) {
     }
     node.isIntersection = true;
     intersectionCount++;
+
+    // Determine whether this node is a genuine major street intersection eligible for crosswalks
+    var cwMajorArms = 0;
+    var cwStreetNames = {};
+    var cwNamedCount = 0;
+    var cwWideArms = 0;
+    for (var ci = 0; ci < m; ci++) {
+      var ca = node.arms[ci];
+      var cRoad = ca.edge && ca.edge.road;
+      var cCls = String((cRoad && (cRoad.cls || cRoad.class || cRoad.highway)) || '').toLowerCase();
+      var isMinor = !!(cRoad && cRoad.crosswalk === false) || /service|driveway|parking|alley|track|path|footway|cycleway/.test(cCls) || ca.halfW < 3.1;
+      if (!isMinor) {
+        cwWideArms++;
+        if (ca.prof && ca.prof.crosswalk) cwMajorArms++;
+        var cNm = String((cRoad && cRoad.name) || '').trim().toLowerCase();
+        if (cNm && !cwStreetNames[cNm]) { cwStreetNames[cNm] = true; cwNamedCount++; }
+      }
+    }
+    var nodeCanHaveCW = (cwMajorArms >= 3 && (cwNamedCount >= 2 || (cwNamedCount === 0 && cwWideArms >= 3)));
+    if (nodeCanHaveCW) {
+      for (var cci = 0; cci < cwClusters.length; cci++) {
+        if (Math.hypot(node.x - cwClusters[cci][0], node.z - cwClusters[cci][1]) < 50) {
+          nodeCanHaveCW = false;
+          break;
+        }
+      }
+      if (nodeCanHaveCW) cwClusters.push([node.x, node.z]);
+    }
 
     // Find widest arm at this intersection
     var maxHW = 0;
@@ -781,7 +812,7 @@ function buildRoadGraph(roads, opts) {
       var maxAllowed = Math.min(arm.edge.length * 0.44, maxHW * 2.5 + 4.8);
       var apronDist = Math.max(1.6, Math.min(rawApron, maxAllowed));
 
-      var hasCW = arm.prof.crosswalk && (arm.edge.length - apronDist > 6.5);
+      var hasCW = nodeCanHaveCW && arm.prof.crosswalk && (arm.edge.length - apronDist > 10.0) && arm.halfW >= 3.2;
       // Crosswalk sits from apronDist + 0.35 to apronDist + 2.65; Stop bar at apronDist + 3.25
       var markTrimDist = hasCW ? Math.min(arm.edge.length * 0.48, apronDist + 3.85) : Math.min(arm.edge.length * 0.48, apronDist + 0.55);
 
