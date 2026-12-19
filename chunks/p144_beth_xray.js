@@ -1,5 +1,5 @@
-/* BethMechanicalXRayPack v1.0.0 — Three.js r160 Clearcoat PBR Automotive Hero & 3D X-Ray Mechanical Internals Pack
-   Hero 1970 Plum Crazy Purple 1,500+ WHP Muscle Coupe, 7 swappable 3D engines, 10 vehicle classes, zero-alloc wear ramp.
+/* BethMechanicalXRayPack v1.1.0 — Three.js r160 Clearcoat PBR Automotive Hero & Deep 59-Part 3D X-Ray Mechanical Internals Pack
+   Hero 1970 Plum Crazy Purple 1,500+ WHP Muscle Coupe, 7 swappable 3D engines, 10 vehicle classes, clickable PART_CATALOG, zero-alloc wear ramp.
    100% commercial-use-safe generic styling — zero brand trademarks. */
 (function(global){
 "use strict";
@@ -403,6 +403,327 @@ function addTube(parent, THREE, pts, radius, segs, radSegs, mat) {
   var m = new THREE.Mesh(geo, mat);
   parent.add(m);
   return m;
+}
+
+/* === part_catalog.js === */
+/* BethMechanicalXRayPack v1.1.0 — Clickable Diagnostic Part Catalog (Land, Water & Air)
+   Every partId carries beginner-friendly mechanic metadata: { id, name, system, symptom, fixHint }.
+   100% commercial-use-safe generic automotive, marine & aviation engineering copy. */
+
+var PART_CATALOG = {
+  // === 1. ENGINE & ELECTRICAL (14) ===
+  engine: {
+    id: 'engine',
+    name: 'Engine Block & Valvetrain',
+    system: 'Engine & Electrical',
+    symptom: 'Knocking, loss of power, overheating, rough idle, or blue/white exhaust smoke.',
+    fixHint: 'Check oil & coolant levels, run a compression test, inspect timing and gaskets, or rebuild/swap the block.'
+  },
+  radiator: {
+    id: 'radiator',
+    name: 'Radiator & Cooling Fans',
+    system: 'Engine & Electrical',
+    symptom: 'Engine temperature gauge climbing in traffic, steam under hood, or sweet-smelling coolant puddle.',
+    fixHint: 'Pressure-test the cooling system, check fan relay operation, flush clogged core, or replace leaking radiator.'
+  },
+  battery: {
+    id: 'battery',
+    name: '12V Starter Battery',
+    system: 'Engine & Electrical',
+    symptom: 'Slow cranking, rapid clicking on key turn, dim interior lights, or no-start in cold weather.',
+    fixHint: 'Load-test battery (healthy resting voltage is 12.6V), clean corroded terminals, or install a fresh battery.'
+  },
+  alternator: {
+    id: 'alternator',
+    name: 'Alternator',
+    system: 'Engine & Electrical',
+    symptom: 'Dimming headlights, battery warning light on dash, or dead battery shortly after driving.',
+    fixHint: 'Test charging output with engine running (13.8-14.4V), release serpentine belt tensioner, and swap alternator.'
+  },
+  starter_motor: {
+    id: 'starter_motor',
+    name: 'Starter Motor & Solenoid',
+    system: 'Engine & Electrical',
+    symptom: 'Single loud click with no engine cranking, or grinding noise when turning the key.',
+    fixHint: 'Verify 12V signal at solenoid, disconnect battery negative cable, unbolt starter from bellhousing, and replace.'
+  },
+  serpentine_belt: {
+    id: 'serpentine_belt',
+    name: 'Serpentine Drive Belt',
+    system: 'Engine & Electrical',
+    symptom: 'Loud chirping or squealing on startup, sudden loss of power steering, AC, and battery charging.',
+    fixHint: 'Inspect ribs for cracking or glazing, rotate spring tensioner with a breaker bar, and route a fresh belt.'
+  },
+  spark_plugs: {
+    id: 'spark_plugs',
+    name: 'Spark Plugs & Ignition Wires',
+    system: 'Engine & Electrical',
+    symptom: 'Engine misfire, rough shaking idle, sluggish acceleration, poor fuel economy, or flashing check-engine light.',
+    fixHint: 'Pull plug boots one cylinder at a time, check electrode gap & fouling, and torque in fresh gapped spark plugs.'
+  },
+  air_filter: {
+    id: 'air_filter',
+    name: 'Engine Air Filter & Intake Box',
+    system: 'Engine & Electrical',
+    symptom: 'Reduced throttle response, dark soot on tailpipes, and lower MPG under hard acceleration.',
+    fixHint: 'Unclip the intake airbox lid, inspect pleats against a light, vacuum debris, and drop in a clean pleated filter.'
+  },
+  oil_filter: {
+    id: 'oil_filter',
+    name: 'Spin-On Engine Oil Filter',
+    system: 'Engine & Electrical',
+    symptom: 'Low oil pressure warning light, dark dirty oil on dipstick, or oil seepage around the filter housing.',
+    fixHint: 'Drain warm oil, unscrew old filter with a filter wrench, lubricate new gasket with fresh oil, and hand-tighten.'
+  },
+  oil_pan: {
+    id: 'oil_pan',
+    name: 'Engine Oil Pan & Sump Gasket',
+    system: 'Engine & Electrical',
+    symptom: 'Dark oil drips under the center of the engine, low dipstick reading, or burning oil smell.',
+    fixHint: 'Drain engine oil, inspect drain plug crush washer and pan rail bolts, scrape old gasket, and reseal/replace pan.'
+  },
+  water_pump: {
+    id: 'water_pump',
+    name: 'Coolant Water Pump',
+    system: 'Engine & Electrical',
+    symptom: 'Coolant weeping from the front center of the engine, whining pulley bearing, and rapid overheating.',
+    fixHint: 'Drain coolant, remove serpentine belt, unbolt front pump housing, clean mating surface, and install new pump & gasket.'
+  },
+  thermostat: {
+    id: 'thermostat',
+    name: 'Coolant Thermostat Housing',
+    system: 'Engine & Electrical',
+    symptom: 'Engine overheats quickly (stuck closed) or never reaches operating temperature with weak cabin heat (stuck open).',
+    fixHint: 'Drain coolant below upper hose level, unbolt thermostat neck, replace thermostat with jiggle-pin up, and bleed air.'
+  },
+  radiator_hoses: {
+    id: 'radiator_hoses',
+    name: 'Upper & Lower Radiator Hoses',
+    system: 'Engine & Electrical',
+    symptom: 'Swollen, mushy, or cracked rubber hoses, coolant spray under hood, and dropping coolant reservoir level.',
+    fixHint: 'Wait until engine is cool, release spring hose clamps, slide off worn hoses, fit new hoses, refill & bleed coolant.'
+  },
+  fuse_box: {
+    id: 'fuse_box',
+    name: 'Engine-Bay Fuse & Relay Box',
+    system: 'Engine & Electrical',
+    symptom: 'Sudden failure of headlights, cooling fans, fuel pump, or horn while other electrical systems still work.',
+    fixHint: 'Check the lid diagram, pull suspect blade fuses to inspect for broken metal filaments, and swap matching relays.'
+  },
+
+  // === 2. FUEL & EXHAUST (8) ===
+  fuel_tank: {
+    id: 'fuel_tank',
+    name: 'Fuel Tank',
+    system: 'Fuel & Exhaust',
+    symptom: 'Strong raw gasoline odor near rear of vehicle, visible fuel wetness, or EVAP leak warning light.',
+    fixHint: 'Inspect filler neck, vapor lines, and tank straps; siphon fuel safely before dropping tank to repair or replace.'
+  },
+  fuel_pump: {
+    id: 'fuel_pump',
+    name: 'Electric Fuel Pump Module',
+    system: 'Fuel & Exhaust',
+    symptom: 'Engine cranks normally but will not fire, high-pitched whine from rear tank, or sputtering at high RPM.',
+    fixHint: 'Listen for 2-second prime hum at key-on, test fuel rail pressure, relieve pressure, and replace pump module.'
+  },
+  fuel_filter: {
+    id: 'fuel_filter',
+    name: 'Inline Fuel Filter',
+    system: 'Fuel & Exhaust',
+    symptom: 'Engine hesitation under full throttle, stumbling uphill, and rough idle from starved fuel flow.',
+    fixHint: 'Relieve fuel system pressure, release quick-connect fittings along chassis rail, and install new filter matching flow arrow.'
+  },
+  exhaust_manifold: {
+    id: 'exhaust_manifold',
+    name: 'Exhaust Manifolds / Tubular Headers',
+    system: 'Fuel & Exhaust',
+    symptom: 'Loud ticking noise from engine bay that gets faster with RPM, and exhaust fumes entering cabin.',
+    fixHint: 'Check for cracked runners or missing manifold studs; let engine cool, unbolt flanges, and install fresh multi-layer gaskets.'
+  },
+  catalytic_converter: {
+    id: 'catalytic_converter',
+    name: 'Catalytic Converter',
+    system: 'Fuel & Exhaust',
+    symptom: 'Rotten-egg sulfur smell, rattling honeycomb underneath, glowing-hot exhaust, and severely choked acceleration.',
+    fixHint: 'Check backpressure and O2 sensor waveforms; unbolt or cut flanges and install a high-flow replacement converter.'
+  },
+  o2_sensors: {
+    id: 'o2_sensors',
+    name: 'Upstream & Downstream O2 Sensors',
+    system: 'Fuel & Exhaust',
+    symptom: 'Check-engine light, poor gas mileage, rich fuel smell, and surging idle.',
+    fixHint: 'Scan live fuel-trim voltage, unplug sensor harness, apply penetrating oil, and swap with an O2 sensor socket.'
+  },
+  muffler: {
+    id: 'muffler',
+    name: 'Resonator & Muffler Box',
+    system: 'Fuel & Exhaust',
+    symptom: 'Booming loud exhaust roar, metallic buzzing rattle at idle, or rusted-through underside shell.',
+    fixHint: 'Inspect rubber exhaust hangers and rusted seams, unbolt rear flange clamps, and fit a new stainless muffler.'
+  },
+  exhaust: {
+    id: 'exhaust',
+    name: 'Exhaust Pipes & Tailpipes',
+    system: 'Fuel & Exhaust',
+    symptom: 'Louder exhaust note under the floor, banging over bumps from broken hangers, or leaking pipe joints.',
+    fixHint: 'Inspect mid-pipes, slip joints, and rubber hangers; tighten clamps or weld/replace corroded pipe sections.'
+  },
+
+  // === 3. BRAKES & STEERING (17) ===
+  master_cylinder: {
+    id: 'master_cylinder',
+    name: 'Brake Booster & Master Cylinder',
+    system: 'Brakes & Steering',
+    symptom: 'Spongy brake pedal that slowly sinks to the floor, or rock-hard pedal requiring extreme leg force.',
+    fixHint: 'Check vacuum booster hose and fluid reservoir level; bench-bleed new master cylinder, install, and bleed all 4 corners.'
+  },
+  brake_lines: {
+    id: 'brake_lines',
+    name: 'Hydraulic Brake Hard Lines',
+    system: 'Brakes & Steering',
+    symptom: 'Sudden drop in brake fluid level, wet fluid along chassis rail, and loss of braking pressure.',
+    fixHint: 'Trace wet fluid back to corroded line or flare nut, replace damaged line section, refill DOT fluid, and bleed brakes.'
+  },
+  power_steering_pump: {
+    id: 'power_steering_pump',
+    name: 'Power Steering Pump & Reservoir',
+    system: 'Brakes & Steering',
+    symptom: 'Loud groaning or whining when turning the wheel, foamy fluid, and heavy steering effort at low speed.',
+    fixHint: 'Top off steering fluid and check for hose leaks; if bearings howl or pressure is weak, remove belt and swap pump.'
+  },
+  steering_rack: {
+    id: 'steering_rack',
+    name: 'Rack-and-Pinion Steering Gear',
+    system: 'Brakes & Steering',
+    symptom: 'Loose dead-spot in steering wheel center, clunking while turning, or fluid leaking from torn rubber boots.',
+    fixHint: 'Inspect bellows boots and mounting bushings, disconnect tie rods and steering column shaft, replace rack, and align front end.'
+  },
+  tie_rods: {
+    id: 'tie_rods',
+    name: 'Inner & Outer Tie Rods',
+    system: 'Brakes & Steering',
+    symptom: 'Wandering steering on the highway, clunking on bumps, and rapid uneven feathering on front tire edges.',
+    fixHint: 'Shake raised front wheel at 3 & 9 o-clock for play; count turns when unthreading old ends and get a wheel alignment.'
+  },
+  brake_rotor_fl: { id: 'brake_rotor_fl', name: 'Front-Left Brake Rotor', system: 'Brakes & Steering', symptom: 'Steering wheel pulsation and shuddering when braking from highway speeds.', fixHint: 'Remove wheel and caliper bracket, measure rotor thickness, and install a fresh cross-drilled disc.' },
+  brake_rotor_fr: { id: 'brake_rotor_fr', name: 'Front-Right Brake Rotor', system: 'Brakes & Steering', symptom: 'Steering wheel pulsation, deep scoring grooves, or heat spots on the front-right disc.', fixHint: 'Remove wheel and caliper bracket, clean hub face, and install a fresh front-right brake rotor.' },
+  brake_rotor_rl: { id: 'brake_rotor_rl', name: 'Rear-Left Brake Rotor', system: 'Brakes & Steering', symptom: 'Brake pedal vibration felt through the seat and grinding noise from rear-left wheel.', fixHint: 'Release parking brake, remove caliper bracket, and replace worn rear-left rotor in axle pairs.' },
+  brake_rotor_rr: { id: 'brake_rotor_rr', name: 'Rear-Right Brake Rotor', system: 'Brakes & Steering', symptom: 'Scored disc surface, shuddering under braking, and excessive heat at rear-right corner.', fixHint: 'Release parking brake, remove caliper bracket, clean hub flange, and replace rear-right rotor.' },
+  brake_caliper_fl: { id: 'brake_caliper_fl', name: 'Front-Left Brake Caliper', system: 'Brakes & Steering', symptom: 'Car pulls hard left or right under braking, burning brake smell, or stuck dragging front-left wheel.', fixHint: 'Inspect slide pins and piston dust boot; lubricate seized pins or swap caliper and bleed front-left line.' },
+  brake_caliper_fr: { id: 'brake_caliper_fr', name: 'Front-Right Brake Caliper', system: 'Brakes & Steering', symptom: 'Uneven pad wear, brake fluid seepage at piston seal, or overheated front-right wheel.', fixHint: 'Check slide pins and flex hose; unbolt banjo bolt, install rebuilt caliper with new copper washers, and bleed.' },
+  brake_caliper_rl: { id: 'brake_caliper_rl', name: 'Rear-Left Brake Caliper', system: 'Brakes & Steering', symptom: 'Dragging rear-left brake, weak parking brake hold, or uneven rear pad wear.', fixHint: 'Lubricate caliper slide pins or swap seized rear-left caliper and bleed hydraulic circuit.' },
+  brake_caliper_rr: { id: 'brake_caliper_rr', name: 'Rear-Right Brake Caliper', system: 'Brakes & Steering', symptom: 'Fluid leak at rear-right wheel, sticking piston, or hot wheel hub after driving.', fixHint: 'Replace leaking/seized rear-right caliper, torque banjo bolt with fresh washers, and bleed brakes.' },
+  brake_pad_fl: { id: 'brake_pad_fl', name: 'Front-Left Brake Pads', system: 'Brakes & Steering', symptom: 'High-pitched metallic squealing when braking and longer stopping distance.', fixHint: 'Remove caliper guide bolts, compress piston smoothly, install fresh friction pads with anti-squeal shims.' },
+  brake_pad_fr: { id: 'brake_pad_fr', name: 'Front-Right Brake Pads', system: 'Brakes & Steering', symptom: 'Squeal indicator chirp or harsh metal-on-metal grinding at front-right wheel.', fixHint: 'Swap front-right pads (always replace left & right together), grease abutment clips, and pump pedal before driving.' },
+  brake_pad_rl: { id: 'brake_pad_rl', name: 'Rear-Left Brake Pads', system: 'Brakes & Steering', symptom: 'Squeaking at low speeds and thin friction lining (<3mm) at rear-left corner.', fixHint: 'Retract rear caliper piston, clip in new friction pads, and bed them in with gentle stops.' },
+  brake_pad_rr: { id: 'brake_pad_rr', name: 'Rear-Right Brake Pads', system: 'Brakes & Steering', symptom: 'Grinding noise on braking and heavy brake dust buildup on rear-right rim.', fixHint: 'Install fresh rear-right brake pads with clean hardware clips and check rotor surface condition.' },
+
+  // === 4. DRIVETRAIN & CHASSIS (20) ===
+  transmission: {
+    id: 'transmission',
+    name: 'Transmission Gearbox',
+    system: 'Drivetrain & Chassis',
+    symptom: 'Slipping RPM between gears, harsh clunking shifts, whining in gear, or reddish fluid leak.',
+    fixHint: 'Check transmission fluid level & color, swap fluid/filter pan, or drop gearbox to rebuild worn synchros/clutches.'
+  },
+  clutch_or_tc: {
+    id: 'clutch_or_tc',
+    name: 'Clutch Assembly / Torque Converter',
+    system: 'Drivetrain & Chassis',
+    symptom: 'Engine revs high without accelerating, burning friction smell, shuddering on launch, or hard shifting.',
+    fixHint: 'Unbolt driveshaft and slide transmission back to inspect flywheel surface and replace clutch kit or torque converter.'
+  },
+  driveshaft: {
+    id: 'driveshaft',
+    name: 'Driveshaft & U-Joints',
+    system: 'Drivetrain & Chassis',
+    symptom: 'Rhythmic floorboard vibration at speed and a sharp metallic clunk when shifting from Reverse to Drive.',
+    fixHint: 'Check U-joints and center support bearing for play; unbolt rear pinion yoke straps and press in new U-joints.'
+  },
+  differential: {
+    id: 'differential',
+    name: 'Rear Differential & Ring Gear',
+    system: 'Drivetrain & Chassis',
+    symptom: 'Howling whine from rear axle that changes with throttle, chattering in tight turns, or gear-oil leak.',
+    fixHint: 'Drain and inspect gear oil for metal shavings, replace pinion seal, or rebuild ring/pinion & limited-slip pack.'
+  },
+  cv_axles: {
+    id: 'cv_axles',
+    name: 'CV Half-Shaft Axles & Boots',
+    system: 'Drivetrain & Chassis',
+    symptom: 'Loud rhythmic clicking during tight turns, grease slung inside wheel well, and shudder under acceleration.',
+    fixHint: 'Inspect rubber CV boots for tears; remove axle hub nut, pop half-shaft out of differential, and install fresh axle.'
+  },
+  control_arms_f: {
+    id: 'control_arms_f',
+    name: 'Front Control Arms & Ball Joints',
+    system: 'Drivetrain & Chassis',
+    symptom: 'Clunking over potholes, loose wandering front end, and uneven inner tire wear.',
+    fixHint: 'Pry-check rubber bushings and ball joints for play; unbolt pivot bolts, install new arms, and perform front alignment.'
+  },
+  control_arms_r: {
+    id: 'control_arms_r',
+    name: 'Rear Trailing / Control Arms',
+    system: 'Drivetrain & Chassis',
+    symptom: 'Rear-end squirm under hard acceleration or braking, and thumping noise from rear suspension.',
+    fixHint: 'Inspect rear trailing-arm bushings for cracking or separation; support axle and swap worn arms or polyurethane bushings.'
+  },
+  sway_bars: {
+    id: 'sway_bars',
+    name: 'Front & Rear Anti-Roll Sway Bars',
+    system: 'Drivetrain & Chassis',
+    symptom: 'Excessive body roll in corners and rapid rattling knock over small uneven bumps.',
+    fixHint: 'Check vertical end-links and D-shaped rubber frame bushings for play and replace worn links/bushings.'
+  },
+  wheel_bearings_fl: { id: 'wheel_bearings_fl', name: 'Front-Left Wheel Bearing', system: 'Drivetrain & Chassis', symptom: 'Low humming/roaring growl that gets louder when steering right.', fixHint: 'Check wheel at 12 & 6 o-clock for play, remove rotor & hub nut, and press/bolt in a new wheel bearing hub.' },
+  wheel_bearings_fr: { id: 'wheel_bearings_fr', name: 'Front-Right Wheel Bearing', system: 'Drivetrain & Chassis', symptom: 'Speed-dependent growling hum that intensifies when steering left.', fixHint: 'Remove front-right brake caliper & rotor, unbolt hub assembly, and torque new bearing to spec.' },
+  wheel_bearings_rl: { id: 'wheel_bearings_rl', name: 'Rear-Left Wheel Bearing', system: 'Drivetrain & Chassis', symptom: 'Continuous rear drone at highway speed and wheel play when lifted.', fixHint: 'Pull rear-left axle flange/hub, press out worn bearing race, and install fresh sealed bearing.' },
+  wheel_bearings_rr: { id: 'wheel_bearings_rr', name: 'Rear-Right Wheel Bearing', system: 'Drivetrain & Chassis', symptom: 'Humming vibration from rear-right corner and overheated hub center.', fixHint: 'Remove rear-right wheel, rotor, and hub bolts, then install a fresh wheel bearing unit.' },
+  shocks_struts_fl: { id: 'shocks_struts_fl', name: 'Front-Left Coilover Strut', system: 'Drivetrain & Chassis', symptom: 'Excessive bouncing over bumps, nose-dive under braking, and oily fluid streaking down strut tube.', fixHint: 'Support lower arm, unbolt top tower & knuckle mounts, swap complete coilover strut assembly, and align.' },
+  shocks_struts_fr: { id: 'shocks_struts_fr', name: 'Front-Right Coilover Strut', system: 'Drivetrain & Chassis', symptom: 'Clunking top mount, cupped front-right tire tread, and floaty front handling.', fixHint: 'Replace front-right strut (ideally in pairs) and torque upper strut tower nuts on the ground.' },
+  shocks_struts_rl: { id: 'shocks_struts_rl', name: 'Rear-Left Shock & Coil Spring', system: 'Drivetrain & Chassis', symptom: 'Rear-left sag, harsh bottoming out over dips, and leaking hydraulic damper oil.', fixHint: 'Support rear axle, unbolt upper & lower shock mounts, inspect coil spring, and install new damper.' },
+  shocks_struts_rr: { id: 'shocks_struts_rr', name: 'Rear-Right Shock & Coil Spring', system: 'Drivetrain & Chassis', symptom: 'Bouncy rear-right corner, wheel hop during hard launch, and uneven rear stance.', fixHint: 'Unbolt rear-right damper mounts and replace shock/spring assembly in balanced pairs.' },
+  tires_fl: { id: 'tires_fl', name: 'Front-Left Tire', system: 'Drivetrain & Chassis', symptom: 'Low tread depth, sidewall bulge, slow pressure leak, or pulling to the left.', fixHint: 'Check cold PSI and tread wear bars; patch clean center punctures or mount & balance a fresh tire.' },
+  tires_fr: { id: 'tires_fr', name: 'Front-Right Tire', system: 'Drivetrain & Chassis', symptom: 'Vibration at highway speed, feathering outer shoulder, or low tire pressure alert.', fixHint: 'Inspect tread & sidewall, set proper PSI, rebalance wheel, or replace worn tire.' },
+  tires_rl: { id: 'tires_rl', name: 'Rear-Left Tire', system: 'Drivetrain & Chassis', symptom: 'Wheelspin under throttle, cracked rubber sidewalls, or uneven center wear.', fixHint: 'Check inflation pressure and tread depth; rotate or mount a fresh rear tire.' },
+  tires_rr: { id: 'tires_rr', name: 'Rear-Right Tire', system: 'Drivetrain & Chassis', symptom: 'Loss of rear traction, thumping flat spot, or exposed wear bars.', fixHint: 'Inspect for nails or sidewall cuts, verify PSI, and replace worn rear drag/street tire.' },
+
+  // === 5. MARINE HULL & PROPULSION ===
+  hull_bow: { id: 'hull_bow', name: 'Bow Hull Ribs & Bulkhead', system: 'Marine Hull & Propulsion', symptom: 'Water ingress in forward compartment and nose-heavy trim.', fixHint: 'Seal forward bulkhead hatches, activate bow bilge pump, and patch breached bow ribs.' },
+  hull_mid: { id: 'hull_mid', name: 'Midship Hull Frames', system: 'Marine Hull & Propulsion', symptom: 'Listing to port/starboard and rising water in main machinery compartment.', fixHint: 'Isolate watertight doors, pump midship bilge, and reinforce damaged midship frames.' },
+  hull_stern: { id: 'hull_stern', name: 'Stern Hull & Transom Frame', system: 'Marine Hull & Propulsion', symptom: 'Stern squat, vibration around shaft log, and aft compartment seepage.', fixHint: 'Inspect stern tube packing gland, pump aft bilge, and seal transom plating.' },
+  flood_bow: { id: 'flood_bow', name: 'Bow Flood Compartment', system: 'Marine Hull & Propulsion', symptom: 'Standing water inside bow compartment pulling the bow down.', fixHint: 'Patch hull breach first, then run bilge pumps to evacuate bow floodwater.' },
+  flood_mid: { id: 'flood_mid', name: 'Midship Flood Compartment', system: 'Marine Hull & Propulsion', symptom: 'Flooded machinery space threatening main engine and electricals.', fixHint: 'Close watertight bulkheads and run high-capacity bilge pumps immediately.' },
+  flood_stern: { id: 'flood_stern', name: 'Stern Flood Compartment', system: 'Marine Hull & Propulsion', symptom: 'Water accumulating in aft steering and shaft compartment.', fixHint: 'Tighten shaft gland, clear aft bilge strainer, and pump compartment dry.' },
+  prop_shaft: { id: 'prop_shaft', name: 'Marine Propeller Shaft', system: 'Marine Hull & Propulsion', symptom: 'Heavy driveline vibration under thrust and leaking shaft seal.', fixHint: 'Check shaft runout, align engine coupling, and repack cutless bearing & shaft seal.' },
+  propeller: { id: 'propeller', name: 'Marine Propeller / Impeller', system: 'Marine Hull & Propulsion', symptom: 'Cavitation, lost top speed, and rhythmic thumping from bent blades.', fixHint: 'Clear fouled line/debris, inspect blade pitch, and swap bent propeller.' },
+  rudder: { id: 'rudder', name: 'Rudder & Steering Quadrant', system: 'Marine Hull & Propulsion', symptom: 'Sluggish helm response, drifting off course, or jammed rudder stock.', fixHint: 'Inspect steering linkage and rudder post bearings; straighten or replace rudder blade.' },
+  bilge_pump: { id: 'bilge_pump', name: 'Bilge Dewatering Pump', system: 'Marine Hull & Propulsion', symptom: 'Compartment water rising despite pump switch on, or blown pump breaker.', fixHint: 'Clear intake screen debris, check float switch wiring, and replace burned-out pump motor.' },
+
+  // === 6. AVIATION AIRFRAME & PROPULSION ===
+  turbine_l: { id: 'turbine_l', name: 'Left Turbofan Engine', system: 'Aviation Airframe & Propulsion', symptom: 'High EGT, compressor stall bangs, and asymmetric thrust yawing left.', fixHint: 'Inspect intake fan blades for FOD, check fuel nozzles and bearings, or swap turbofan core.' },
+  turbine_r: { id: 'turbine_r', name: 'Right Turbofan Engine', system: 'Aviation Airframe & Propulsion', symptom: 'N1/N2 spool lag, oil pressure drop, and asymmetric thrust yawing right.', fixHint: 'Borescope hot section, inspect fuel control unit, and service or replace right turbine.' },
+  wing_spar_l: { id: 'wing_spar_l', name: 'Left Main Wing Spar', system: 'Aviation Airframe & Propulsion', symptom: 'Structural stress alert and wing flex asymmetry after hard G-load.', fixHint: 'Inspect spar caps and rib rivets for fatigue cracks and repair structural skin/spar.' },
+  wing_spar_r: { id: 'wing_spar_r', name: 'Right Main Wing Spar', system: 'Aviation Airframe & Propulsion', symptom: 'Airframe load warning and compromised right-wing structural integrity.', fixHint: 'Perform ultrasonic spar inspection and replace fatigued spar/rib sections.' },
+  hydraulics: { id: 'hydraulics', name: 'Flight Hydraulics Manifold', system: 'Aviation Airframe & Propulsion', symptom: 'Sluggish flight controls, slow gear retraction, and dropping hydraulic PSI.', fixHint: 'Trace weeping actuator seals, top up hydraulic fluid, and replace faulty pump or manifold valve.' },
+  landing_gear_nose: { id: 'landing_gear_nose', name: 'Nose Landing Gear & Oleo Strut', system: 'Aviation Airframe & Propulsion', symptom: 'Shimmy on rollout, collapsed nose strut, or failure to lock down.', fixHint: 'Service nitrogen/fluid oleo strut, inspect shimmy damper, and test downlock actuator.' },
+  landing_gear_l: { id: 'landing_gear_l', name: 'Left Main Landing Gear', system: 'Aviation Airframe & Propulsion', symptom: 'Gear-unsafe warning light, flat main tire, or hard-landing strut leak.', fixHint: 'Inspect retraction actuator, service oleo strut seals, and replace worn main tire/brake.' },
+  landing_gear_r: { id: 'landing_gear_r', name: 'Right Main Landing Gear', system: 'Aviation Airframe & Propulsion', symptom: 'Asymmetric touchdown squat, hydraulic seep, or sticky uplock hook.', fixHint: 'Service right oleo strut, lubricate uplock/downlock latches, and inspect wheel bearings.' },
+  fuel_tank_l: { id: 'fuel_tank_l', name: 'Left Wing Fuel Tank', system: 'Aviation Airframe & Propulsion', symptom: 'Fuel imbalance rolling right and wing-root fuel vent seepage.', fixHint: 'Cross-feed fuel to balance wings, inspect tank sealant, and check boost pump.' },
+  fuel_tank_r: { id: 'fuel_tank_r', name: 'Right Wing Fuel Tank', system: 'Aviation Airframe & Propulsion', symptom: 'Fuel imbalance rolling left and erratic quantity sender readings.', fixHint: 'Check fuel transfer valve, inspect bladder/wet-wing seals, and calibrate sender.' },
+  fuel_tank_center: { id: 'fuel_tank_center', name: 'Center Fuselage Fuel Tank', system: 'Aviation Airframe & Propulsion', symptom: 'Center tank boost-pump low-pressure warning and reduced flight range.', fixHint: 'Inspect center transfer pumps, check vent valves, and reseal access panels.' },
+  avionics: { id: 'avionics', name: 'Nose Avionics & Flight Computer Bay', system: 'Aviation Airframe & Propulsion', symptom: 'Flickering cockpit displays, unreliable heading/airspeed, or autopilot disconnect.', fixHint: 'Check avionics cooling fan, reseat rack connectors, and swap faulted LRU module.' },
+  rotor_main: { id: 'rotor_main', name: 'Main Rotor Mast, Swashplate & Blades', system: 'Aviation Airframe & Propulsion', symptom: 'Severe 1-per-rev vertical vibration and heavy cyclic control feedback.', fixHint: 'Check blade tracking & balance, inspect pitch-link bearings, and service swashplate.' },
+  rotor_tail: { id: 'rotor_tail', name: 'Tail Rotor Drive Shaft & Gearbox', system: 'Aviation Airframe & Propulsion', symptom: 'Uncommanded yaw spin, high-frequency tail buzz, and gearbox chip warning.', fixHint: 'Inspect tail drive shaft flex couplings, 90-degree gearbox oil, and tail pitch slider.' },
+  landing_skids: { id: 'landing_skids', name: 'Helicopter Landing Skids', system: 'Aviation Airframe & Propulsion', symptom: 'Bent cross-tubes after hard touchdown and uneven ground stance.', fixHint: 'Inspect skid shoes and cross-tube yield limits; replace deformed landing skids.' }
+};
+
+function getPartInfo(partId) {
+  if (!partId) return null;
+  if (Object.prototype.hasOwnProperty.call(PART_CATALOG, partId)) {
+    return PART_CATALOG[partId];
+  }
+  return null;
 }
 
 /* === engines.js === */
@@ -937,9 +1258,11 @@ function createEngineModel(THREE, engineId, opts) {
 }
 
 /* === xray_internals.js === */
-/* BethMechanicalXRayPack v1.0.0 — 3D X-Ray Mechanical Internals across Land, Water & Air Classes
-   + Zero-Allocation Real-Time Wear Diagnostics (setXRayWear) & Animator (animateMechanical).
+/* BethMechanicalXRayPack v1.1.0 — Deep 59-Part Serviceable Land Car Anatomy + Water & Air 3D X-Ray Internals
+   + Clickable Diagnostic Metadata (PART_CATALOG) + Zero-Allocation Real-Time Wear Diagnostics (setXRayWear) & Animator.
+   100% backwards-compatible with v1.0.0 keys (brakes_*, suspension_*, tire_*).
    Coordinate convention: -Z forward, +Y up, +X right, contact at y = 0, real-world meters. */
+
 
 
 
@@ -949,12 +1272,26 @@ var VEHICLE_CLASSES = [
   'jet', 'prop', 'heli'
 ];
 
-// Pre-allocated scratch RGB buffer for zero-allocation wear updates
+// Pre-allocated scratch RGB buffer & legacy v1.0.0 alias map — ZERO per-frame allocations!
 var _wearRGB = [0, 0, 0];
+var _WEAR_ALIASES = {
+  brakes_fl: ['brake_pad_fl', 'brake_rotor_fl', 'brake_caliper_fl'],
+  brakes_fr: ['brake_pad_fr', 'brake_rotor_fr', 'brake_caliper_fr'],
+  brakes_rl: ['brake_pad_rl', 'brake_rotor_rl', 'brake_caliper_rl'],
+  brakes_rr: ['brake_pad_rr', 'brake_rotor_rr', 'brake_caliper_rr'],
+  suspension_fl: ['shocks_struts_fl'],
+  suspension_fr: ['shocks_struts_fr'],
+  suspension_rl: ['shocks_struts_rl'],
+  suspension_rr: ['shocks_struts_rr'],
+  tire_fl: ['tires_fl'],
+  tire_fr: ['tires_fr'],
+  tire_rl: ['tires_rl'],
+  tire_rr: ['tires_rr']
+};
 
 function makeCoilSpring(THREE, radius, height, turns, wireRadius, mat) {
   var pts = [];
-  var steps = turns * 10;
+  var steps = turns * 8;
   for (var i = 0; i <= steps; i++) {
     var f = i / steps;
     var a = f * turns * Math.PI * 2;
@@ -969,10 +1306,14 @@ function makeCoilSpring(THREE, radius, height, turns, wireRadius, mat) {
   return new THREE.Mesh(geo, mat);
 }
 
-// Clones materials per tagged part so wear coloring on brakes_fl never bleeds into brakes_fr
+// Clones materials per tagged part and attaches clickable diagnostic metadata for Raycaster hits
 function registerPart(root, partId, partGroup, extra) {
+  var meta = Object.prototype.hasOwnProperty.call(PART_CATALOG, partId) ? PART_CATALOG[partId] : null;
   partGroup.name = partId;
   partGroup.userData.partId = partId;
+  partGroup.userData.partMeta = meta;
+  partGroup.userData.xrayClickable = true;
+
   var materials = [];
   var baseColors = [];
   var baseEmissives = [];
@@ -981,6 +1322,8 @@ function registerPart(root, partId, partGroup, extra) {
 
   partGroup.traverse(function (obj) {
     obj.userData.partId = partId;
+    obj.userData.partMeta = meta;
+    obj.userData.xrayClickable = true;
     if (obj.isMesh && obj.material) {
       var idx = seen.indexOf(obj.material);
       var mat;
@@ -1003,6 +1346,7 @@ function registerPart(root, partId, partGroup, extra) {
 
   var rec = {
     partId: partId,
+    meta: meta,
     group: partGroup,
     materials: materials,
     baseColors: baseColors,
@@ -1021,41 +1365,52 @@ function registerPart(root, partId, partGroup, extra) {
 function buildLandInternals(root, THREE, vehicleClass, engineId, opts) {
   // Class-accurate chassis dimensions (meters, y = 0 tire contact)
   var specs = {
-    car:   { wb: 2.74, trackF: 1.58, trackR: 1.56, rF: 0.345, rR: 0.365, wF: 0.23, wR: 0.32, frameY: 0.36, engZ: -1.16, engY: 0.56, engScale: 0.96, fuelZ: 1.58 },
-    truck: { wb: 3.55, trackF: 1.76, trackR: 1.76, rF: 0.44,  rR: 0.44,  wF: 0.29, wR: 0.29, frameY: 0.56, engZ: -1.48, engY: 0.80, engScale: 1.08, fuelZ: 0.35 },
-    semi:  { wb: 5.40, trackF: 2.18, trackR: 2.18, rF: 0.52,  rR: 0.52,  wF: 0.32, wR: 0.56, frameY: 0.74, engZ: -2.25, engY: 1.05, engScale: 1.25, fuelZ: -0.40 },
-    heavy: { wb: 2.85, trackF: 2.08, trackR: 2.08, rF: 0.62,  rR: 0.62,  wF: 0.44, wR: 0.44, frameY: 0.72, engZ: 0.88,  engY: 1.06, engScale: 1.18, fuelZ: -0.55 }
+    car:   { wb: 2.74, trackF: 1.58, trackR: 1.56, rF: 0.345, rR: 0.365, wF: 0.23, wR: 0.32, frameY: 0.36, engZ: -1.16, engY: 0.56, engScale: 0.94, fuelZ: 1.62 },
+    truck: { wb: 3.55, trackF: 1.76, trackR: 1.76, rF: 0.44,  rR: 0.44,  wF: 0.29, wR: 0.29, frameY: 0.56, engZ: -1.48, engY: 0.80, engScale: 1.06, fuelZ: 0.45 },
+    semi:  { wb: 5.40, trackF: 2.18, trackR: 2.18, rF: 0.52,  rR: 0.52,  wF: 0.32, wR: 0.56, frameY: 0.74, engZ: -2.25, engY: 1.05, engScale: 1.24, fuelZ: -0.40 },
+    heavy: { wb: 2.85, trackF: 2.08, trackR: 2.08, rF: 0.62,  rR: 0.62,  wF: 0.44, wR: 0.44, frameY: 0.72, engZ: 0.88,  engY: 1.06, engScale: 1.15, fuelZ: -0.55 }
   };
   var sp = specs[vehicleClass] || specs.car;
   var halfWb = sp.wb * 0.5;
   var zFront = -halfWb;
   var zRear = halfWb;
+  var railHalfX = sp.trackF * 0.30;
+  var sEng = sp.engScale;
 
+  // Shared base materials (registerPart clones per part so wear colors never bleed!)
   var mFrame = makeMetal(THREE, 0x3b4454, 0.76, 0.38, opts);
-  var mAlum = makeMetal(THREE, 0xc4cdd8, 0.86, 0.26, opts);
-  var mSteel = makeMetal(THREE, 0x7c8696, 0.82, 0.32, opts);
+  var mAlum = makeMetal(THREE, 0xc8d1dc, 0.88, 0.24, opts);
+  var mSteel = makeMetal(THREE, 0x828c9c, 0.84, 0.30, opts);
+  var mStainless = makeMetal(THREE, 0xb8c0ca, 0.90, 0.22, opts);
   var mChrome = makeChrome(THREE, opts);
-  var mDark = makeMetal(THREE, 0x22262e, 0.45, 0.58, opts);
+  var mDark = makeMetal(THREE, 0x22262e, 0.42, 0.58, opts);
+  var mRubber = makeMetal(THREE, 0x16181d, 0.08, 0.86, opts);
   var mCaliper = makeMetal(THREE, 0xd81f2a, 0.62, 0.28, opts);
+  var mPad = makeMetal(THREE, 0xc97b32, 0.45, 0.52, opts);
   var mSpring = makeMetal(THREE, 0x2980e8, 0.55, 0.32, opts);
-  var mTire = makeMetal(THREE, 0x1b1e24, 0.08, 0.86, { transparent: !!opts.ghostTires, opacity: opts.ghostTires ? 0.36 : 1.0 });
+  var mCeramic = makeMetal(THREE, 0xf1f5f9, 0.10, 0.32, opts);
+  var mBlueFilter = makeMetal(THREE, 0x1d68c4, 0.48, 0.36, opts);
+  var mCopper = makeMetal(THREE, 0xc8743c, 0.86, 0.28, opts);
+  var mSway = makeMetal(THREE, 0xf59e0b, 0.60, 0.32, opts);
+  var mTire = makeMetal(THREE, 0x1b1e24, 0.08, 0.86, { transparent: !!opts.ghostTires, opacity: opts.ghostTires ? 0.34 : 1.0 });
   var rotorTex = makeBrakeRotorTexture(THREE);
   var mRotor = new THREE.MeshStandardMaterial({ map: rotorTex, metalness: 0.88, roughness: 0.24 });
   trackDisposable(mRotor);
 
-  // Structural chassis rails (untagged neutral skeleton so worn tagged parts pop)
+  // Neutral structural chassis ladder rails (untagged skeleton)
   var frameG = new THREE.Group();
   frameG.name = 'chassis_frame';
   var railSpan = sp.wb + 1.25;
-  var railHalfX = sp.trackF * 0.30;
-  addBox(frameG, THREE, 0.075, 0.095, railSpan, mFrame, -railHalfX, sp.frameY, 0);
-  addBox(frameG, THREE, 0.075, 0.095, railSpan, mFrame,  railHalfX, sp.frameY, 0);
+  addBox(frameG, THREE, 0.070, 0.090, railSpan, mFrame, -railHalfX, sp.frameY, 0);
+  addBox(frameG, THREE, 0.070, 0.090, railSpan, mFrame,  railHalfX, sp.frameY, 0);
   for (var c = -2; c <= 2; c++) {
-    addBox(frameG, THREE, railHalfX * 2, 0.07, 0.08, mFrame, 0, sp.frameY, c * (railSpan * 0.21));
+    addBox(frameG, THREE, railHalfX * 2, 0.065, 0.075, mFrame, 0, sp.frameY, c * (railSpan * 0.21));
   }
   root.add(frameG);
 
-  // 1. Engine (swappable!)
+  // =========================================================================
+  // SECTION 1: ENGINE & ELECTRICAL (14 individually modeled clickable parts)
+  // =========================================================================
   var engId = engineId || (vehicleClass === 'semi' || vehicleClass === 'heavy' ? 'diesel_i6' : 'hemi_426_tt');
   var engG = createEngineModel(THREE, engId, opts);
   if (engId === 'ev_dual') {
@@ -1063,7 +1418,7 @@ function buildLandInternals(root, THREE, vehicleClass, engineId, opts) {
     engG.scale.setScalar(sp.wb / 2.74);
   } else {
     engG.position.set(0, sp.engY, sp.engZ);
-    engG.scale.setScalar(sp.engScale);
+    engG.scale.setScalar(sEng);
   }
   root.add(engG);
   registerPart(root, 'engine', engG);
@@ -1073,7 +1428,11 @@ function buildLandInternals(root, THREE, vehicleClass, engineId, opts) {
     }
   }
 
-  // 2. Radiator (front finned core + dual cooling fans + hoses)
+  // Front engine reference coordinates for accessories (scaled cleanly to class)
+  var eX = 0, eY = sp.engY, eZ = sp.engZ;
+  var accZ = eZ - 0.36 * sEng;
+
+  // 2. Radiator (front finned core + dual cooling fans)
   var radG = new THREE.Group();
   var radZ = zFront - (vehicleClass === 'heavy' ? -0.45 : 0.56);
   var radY = sp.frameY + 0.26;
@@ -1084,62 +1443,150 @@ function buildLandInternals(root, THREE, vehicleClass, engineId, opts) {
   root.add(radG);
   registerPart(root, 'radiator', radG);
 
-  // 3. Battery (12V box with red/black terminals)
+  // 3. Battery (12V box + red/black posts)
   var batG = new THREE.Group();
-  var batX = -railHalfX - 0.14;
+  var batX = -railHalfX - 0.13;
   var batY = sp.frameY + 0.28;
-  var batZ = zFront - 0.22;
+  var batZ = zFront - 0.20;
   addBox(batG, THREE, 0.22, 0.20, 0.28, mDark, batX, batY, batZ);
   addCyl(batG, THREE, 0.018, 0.018, 0.04, 8, mCaliper, batX - 0.05, batY + 0.115, batZ - 0.07);
   addCyl(batG, THREE, 0.018, 0.018, 0.04, 8, mSteel, batX + 0.05, batY + 0.115, batZ - 0.07);
   root.add(batG);
   registerPart(root, 'battery', batG);
 
-  // 4. Transmission (bellhousing + ribbed gearbox case)
-  var transG = new THREE.Group();
-  var transZ = engId === 'ev_dual' ? 0 : (vehicleClass === 'heavy' ? sp.engZ - 0.72 : sp.engZ + 0.76);
-  var transY = sp.frameY + 0.10;
-  addCyl(transG, THREE, 0.15, 0.22, 0.30, 14, mAlum, 0, transY, transZ - 0.20, Math.PI / 2, 0, 0);
-  addBox(transG, THREE, 0.26, 0.24, 0.56, mAlum, 0, transY, transZ + 0.16);
-  addCyl(transG, THREE, 0.075, 0.10, 0.24, 12, mSteel, 0, transY, transZ + 0.52, Math.PI / 2, 0, 0);
-  root.add(transG);
-  registerPart(root, 'transmission', transG);
+  // 4. Fuse & Relay Box (engine-bay relay box beside battery)
+  var fuseG = new THREE.Group();
+  var fuseX = -railHalfX - 0.13;
+  var fuseY = sp.frameY + 0.26;
+  var fuseZ = zFront + 0.16;
+  addBox(fuseG, THREE, 0.16, 0.11, 0.22, mDark, fuseX, fuseY, fuseZ);
+  addBox(fuseG, THREE, 0.14, 0.025, 0.19, mSteel, fuseX, fuseY + 0.062, fuseZ);
+  addBox(fuseG, THREE, 0.03, 0.018, 0.14, mCaliper, fuseX - 0.03, fuseY + 0.078, fuseZ);
+  addBox(fuseG, THREE, 0.03, 0.018, 0.14, mBlueFilter, fuseX + 0.03, fuseY + 0.078, fuseZ);
+  root.add(fuseG);
+  registerPart(root, 'fuse_box', fuseG);
 
-  // 5. Driveshaft & Rear Differential Axle
-  var dsG = new THREE.Group();
-  var dsStartZ = Math.min(transZ + 0.62, zRear - 0.25);
-  var dsLen = Math.max(0.45, Math.abs(zRear - dsStartZ));
-  var dsMidZ = (dsStartZ + zRear) * 0.5;
-  var shaftMesh = addCyl(dsG, THREE, 0.042, 0.042, dsLen, 12, mSteel, 0, sp.rR + 0.02, dsMidZ, Math.PI / 2, 0, 0);
-  root.userData.spinParts.push({ obj: shaftMesh, axis: 'y', speed: 12 });
-  // Rear differential pumpkin + solid axle tubes
-  var diffGeo = trackDisposable(new THREE.SphereGeometry(0.16, 14, 12));
-  var diffMesh = new THREE.Mesh(diffGeo, mDark);
-  diffMesh.position.set(0, sp.rR, zRear);
-  dsG.add(diffMesh);
-  addCyl(dsG, THREE, 0.045, 0.045, sp.trackR - 0.18, 12, mSteel, 0, sp.rR, zRear, 0, 0, Math.PI / 2);
-  root.add(dsG);
-  registerPart(root, 'driveshaft', dsG);
+  // 5. Alternator (ribbed aluminum housing + pulley on front-right of engine)
+  var altG = new THREE.Group();
+  var altX = 0.26 * sEng, altY = eY + 0.12 * sEng;
+  addCyl(altG, THREE, 0.078 * sEng, 0.078 * sEng, 0.14 * sEng, 14, mAlum, altX, altY, accZ + 0.06, Math.PI / 2, 0, 0);
+  addCyl(altG, THREE, 0.042 * sEng, 0.042 * sEng, 0.035 * sEng, 12, mChrome, altX, altY, accZ - 0.035, Math.PI / 2, 0, 0);
+  addBox(altG, THREE, 0.06, 0.03, 0.08, mSteel, altX - 0.07, altY - 0.03, accZ + 0.06);
+  root.add(altG);
+  registerPart(root, 'alternator', altG);
 
-  // 6. Dual Exhaust System (pipes + mufflers + chrome tips)
-  var exhG = new THREE.Group();
-  for (var s = -1; s <= 1; s += 2) {
-    var exX = s * (railHalfX * 0.65);
-    addTube(exhG, THREE, [
-      [s * 0.28, sp.frameY + 0.08, sp.engZ + 0.15],
-      [exX, sp.frameY - 0.06, 0.0],
-      [exX, sp.frameY - 0.05, zRear - 0.35],
-      [exX * 1.15, sp.frameY + 0.02, zRear + 0.65]
-    ], 0.032, 16, 8, mSteel);
-    // Muffler box
-    addBox(exhG, THREE, 0.14, 0.10, 0.44, mAlum, exX, sp.frameY - 0.06, zRear - 0.55);
-    // Chrome twin tips
-    addCyl(exhG, THREE, 0.038, 0.038, 0.18, 12, mChrome, exX * 1.15, sp.frameY + 0.02, zRear + 0.72, Math.PI / 2, 0, 0);
+  // 6. Water Pump (front-center housing + impeller pulley behind radiator fan)
+  var wpG = new THREE.Group();
+  var wpY = eY + 0.09 * sEng;
+  addCyl(wpG, THREE, 0.082 * sEng, 0.090 * sEng, 0.07 * sEng, 14, mAlum, eX, wpY, accZ + 0.03, Math.PI / 2, 0, 0);
+  var wpPul = addCyl(wpG, THREE, 0.062 * sEng, 0.062 * sEng, 0.032 * sEng, 14, mSteel, eX, wpY, accZ - 0.035, Math.PI / 2, 0, 0);
+  root.userData.spinParts.push({ obj: wpPul, axis: 'y', speed: 15 });
+  root.add(wpG);
+  registerPart(root, 'water_pump', wpG);
+
+  // 7. Power Steering Pump (front-left accessory pulley + top fluid reservoir)
+  var psG = new THREE.Group();
+  var psX = -0.25 * sEng, psY = eY + 0.06 * sEng;
+  addCyl(psG, THREE, 0.068 * sEng, 0.068 * sEng, 0.12 * sEng, 12, mDark, psX, psY, accZ + 0.05, Math.PI / 2, 0, 0);
+  addCyl(psG, THREE, 0.058 * sEng, 0.058 * sEng, 0.028 * sEng, 14, mChrome, psX, psY, accZ - 0.035, Math.PI / 2, 0, 0);
+  addCyl(psG, THREE, 0.044 * sEng, 0.048 * sEng, 0.09 * sEng, 12, mCeramic, psX - 0.02, psY + 0.095, accZ + 0.05);
+  addCyl(psG, THREE, 0.026 * sEng, 0.026 * sEng, 0.022, 10, mDark, psX - 0.02, psY + 0.145, accZ + 0.05);
+  root.add(psG);
+  registerPart(root, 'power_steering_pump', psG);
+
+  // 8. Serpentine Belt (routed dark rubber multi-rib loop around crank, alternator, water pump & PS pump!)
+  var beltG = new THREE.Group();
+  var bZ = accZ - 0.038;
+  addTube(beltG, THREE, [
+    [eX, eY - 0.09 * sEng, bZ],
+    [altX + 0.04, altY + 0.02, bZ],
+    [eX, wpY + 0.065 * sEng, bZ],
+    [psX - 0.04, psY + 0.02, bZ],
+    [eX - 0.06, eY - 0.09 * sEng, bZ],
+    [eX, eY - 0.09 * sEng, bZ]
+  ], 0.015, 22, 6, mRubber);
+  root.add(beltG);
+  registerPart(root, 'serpentine_belt', beltG);
+
+  // 9. Thermostat Housing (upper coolant neck bolted to front top intake)
+  var thermG = new THREE.Group();
+  var thY = eY + 0.25 * sEng, thZ = eZ - 0.26 * sEng;
+  addCyl(thermG, THREE, 0.042, 0.052, 0.075, 12, mAlum, eX + 0.04, thY, thZ);
+  addCyl(thermG, THREE, 0.026, 0.026, 0.07, 10, mAlum, eX + 0.04, thY + 0.03, thZ - 0.04, Math.PI / 2, 0, 0);
+  root.add(thermG);
+  registerPart(root, 'thermostat', thermG);
+
+  // 10. Radiator Hoses (curved upper & lower black rubber coolant hoses!)
+  var hoseG = new THREE.Group();
+  // Upper hose: thermostat -> radiator top right
+  addTube(hoseG, THREE, [
+    [eX + 0.04, thY + 0.03, thZ - 0.06],
+    [eX + 0.14, thY + 0.04, (thZ + radZ) * 0.5],
+    [sp.trackF * 0.16, radY + 0.14, radZ + 0.04]
+  ], 0.024, 14, 8, mRubber);
+  // Lower hose: water pump -> radiator bottom left
+  addTube(hoseG, THREE, [
+    [eX - 0.06, wpY - 0.04, accZ + 0.01],
+    [-0.18, radY - 0.10, (accZ + radZ) * 0.5],
+    [-sp.trackF * 0.16, radY - 0.13, radZ + 0.04]
+  ], 0.024, 14, 8, mRubber);
+  root.add(hoseG);
+  registerPart(root, 'radiator_hoses', hoseG);
+
+  // 11. Spark Plugs & Ignition Wires (8 ceramic white/steel plugs + red boots along both banks)
+  var plugG = new THREE.Group();
+  for (var sb = -1; sb <= 1; sb += 2) {
+    for (var p = 0; p < 4; p++) {
+      var pz = eZ + (-0.21 + p * 0.14) * sEng;
+      var px = sb * 0.27 * sEng;
+      var py = eY + 0.22 * sEng;
+      addCyl(plugG, THREE, 0.010, 0.010, 0.055, 8, mCeramic, px, py, pz, 0, 0, -sb * 0.55);
+      addCyl(plugG, THREE, 0.014, 0.014, 0.032, 8, mCaliper, px + sb * 0.018, py + 0.025, pz, 0, 0, -sb * 0.55);
+    }
   }
-  root.add(exhG);
-  registerPart(root, 'exhaust', exhG);
+  root.add(plugG);
+  registerPart(root, 'spark_plugs', plugG);
 
-  // 7. Fuel Tank (or twin saddle tanks on semi)
+  // 12. Air Filter & Intake Box (pleated airbox + curved duct to engine intake)
+  var airG = new THREE.Group();
+  var airX = railHalfX + 0.11, airY = sp.frameY + 0.34, airZ = zFront - 0.16;
+  addBox(airG, THREE, 0.24, 0.16, 0.28, mDark, airX, airY, airZ);
+  addBox(airG, THREE, 0.21, 0.05, 0.24, mCeramic, airX, airY + 0.085, airZ); // pleated filter element visible!
+  addTube(airG, THREE, [
+    [airX - 0.06, airY + 0.04, airZ + 0.08],
+    [airX * 0.55, eY + 0.34 * sEng, eZ - 0.22],
+    [0.05, eY + 0.34 * sEng, eZ - 0.12]
+  ], 0.042, 14, 8, mRubber);
+  root.add(airG);
+  registerPart(root, 'air_filter', airG);
+
+  // 13. Spin-On Oil Filter (blue canister mounted to lower left block)
+  var oilFG = new THREE.Group();
+  addCyl(oilFG, THREE, 0.045, 0.045, 0.13, 14, mBlueFilter, -0.23 * sEng, eY - 0.12 * sEng, eZ + 0.12 * sEng, 0, 0, 0.48);
+  root.add(oilFG);
+  registerPart(root, 'oil_filter', oilFG);
+
+  // 14. Stamped Oil Pan & Sump Drain Plug (bolted beneath engine block)
+  var panG = new THREE.Group();
+  addBox(panG, THREE, 0.32 * sEng, 0.12 * sEng, 0.58 * sEng, mDark, eX, eY - 0.24 * sEng, eZ + 0.02);
+  addBox(panG, THREE, 0.26 * sEng, 0.08 * sEng, 0.26 * sEng, mSteel, eX, eY - 0.31 * sEng, eZ + 0.14);
+  addCyl(panG, THREE, 0.016, 0.016, 0.025, 8, mCopper, eX, eY - 0.35 * sEng, eZ + 0.22);
+  root.add(panG);
+  registerPart(root, 'oil_pan', panG);
+
+  // 15. Starter Motor & Solenoid (bolted to lower right bellhousing)
+  var startG = new THREE.Group();
+  var transZ = engId === 'ev_dual' ? 0 : (vehicleClass === 'heavy' ? eZ - 0.72 : eZ + 0.76);
+  var transY = sp.frameY + 0.10;
+  addCyl(startG, THREE, 0.056, 0.056, 0.22, 12, mSteel, 0.24 * sEng, transY - 0.06, transZ - 0.30, Math.PI / 2, 0, 0);
+  addCyl(startG, THREE, 0.032, 0.032, 0.14, 10, mCopper, 0.27 * sEng, transY - 0.01, transZ - 0.28, Math.PI / 2, 0, 0);
+  root.add(startG);
+  registerPart(root, 'starter_motor', startG);
+
+  // =========================================================================
+  // SECTION 2: FUEL & EXHAUST (8 individually modeled clickable parts)
+  // =========================================================================
+  // 16. Fuel Tank
   var fuelG = new THREE.Group();
   if (vehicleClass === 'semi') {
     addCyl(fuelG, THREE, 0.28, 0.28, 1.35, 16, mAlum, -railHalfX - 0.32, sp.frameY - 0.04, sp.fuelZ, Math.PI / 2, 0, 0);
@@ -1150,7 +1597,270 @@ function buildLandInternals(root, THREE, vehicleClass, engineId, opts) {
   root.add(fuelG);
   registerPart(root, 'fuel_tank', fuelG);
 
-  // 8. 4-Corner Suspension (coiled helical springs + dampers + control arms), Brakes & Tires
+  // 17. Fuel Pump Module (top flange + pressure/return fittings on fuel tank)
+  var fPumpG = new THREE.Group();
+  var fpX = vehicleClass === 'semi' ? -railHalfX - 0.32 : 0.06;
+  var fpY = sp.frameY + 0.16;
+  addCyl(fPumpG, THREE, 0.088, 0.088, 0.05, 14, mSteel, fpX, fpY, sp.fuelZ);
+  addCyl(fPumpG, THREE, 0.055, 0.055, 0.14, 12, mCopper, fpX, fpY - 0.06, sp.fuelZ);
+  addCyl(fPumpG, THREE, 0.015, 0.015, 0.06, 8, mCaliper, fpX - 0.03, fpY + 0.04, sp.fuelZ);
+  root.add(fPumpG);
+  registerPart(root, 'fuel_pump', fPumpG);
+
+  // 18. Inline Fuel Filter (along left chassis rail fuel line)
+  var fFiltG = new THREE.Group();
+  var ffX = -railHalfX + 0.06, ffY = sp.frameY - 0.02, ffZ = 0.42;
+  addCyl(fFiltG, THREE, 0.042, 0.042, 0.18, 14, mStainless, ffX, ffY, ffZ, Math.PI / 2, 0, 0);
+  addTube(fFiltG, THREE, [
+    [fpX, fpY + 0.02, sp.fuelZ - 0.15],
+    [ffX, ffY, ffZ + 0.10],
+    [ffX, ffY, ffZ - 0.10],
+    [-0.18, eY + 0.12, eZ + 0.15]
+  ], 0.011, 14, 6, mCopper);
+  root.add(fFiltG);
+  registerPart(root, 'fuel_filter', fFiltG);
+
+  // 19. Exhaust Manifolds / Tubular Headers (bolted to both cylinder head sides)
+  var manG = new THREE.Group();
+  for (var sm = -1; sm <= 1; sm += 2) {
+    for (var r = 0; r < 4; r++) {
+      var rz = eZ + (-0.20 + r * 0.13) * sEng;
+      addTube(manG, THREE, [
+        [sm * 0.28 * sEng, eY + 0.10 * sEng, rz],
+        [sm * 0.39 * sEng, eY + 0.02 * sEng, rz + 0.04],
+        [sm * 0.34 * sEng, sp.frameY - 0.04, eZ + 0.36 * sEng]
+      ], 0.019, 8, 6, mCopper);
+    }
+  }
+  root.add(manG);
+  registerPart(root, 'exhaust_manifold', manG);
+
+  // 20. Catalytic Converters (ribbed oval stainless honeycomb canisters mid-exhaust)
+  var catG = new THREE.Group();
+  var exHalfX = railHalfX * 0.65;
+  var catZ = 0.05;
+  for (var sc = -1; sc <= 1; sc += 2) {
+    var catMesh = addCyl(catG, THREE, 0.072, 0.072, 0.36, 14, mStainless, sc * exHalfX, sp.frameY - 0.06, catZ, Math.PI / 2, 0, 0);
+    catMesh.scale.set(1.25, 1.0, 0.72);
+    // Conical end tapers
+    addCyl(catG, THREE, 0.036, 0.068, 0.10, 12, mSteel, sc * exHalfX, sp.frameY - 0.06, catZ - 0.22, Math.PI / 2, 0, 0);
+    addCyl(catG, THREE, 0.068, 0.036, 0.10, 12, mSteel, sc * exHalfX, sp.frameY - 0.06, catZ + 0.22, Math.PI / 2, 0, 0);
+  }
+  root.add(catG);
+  registerPart(root, 'catalytic_converter', catG);
+
+  // 21. Upstream & Downstream O2 Sensors (screwed into pipes before & after the cats!)
+  var o2G = new THREE.Group();
+  var o2Zs = [catZ - 0.34, catZ + 0.34];
+  for (var so = -1; so <= 1; so += 2) {
+    for (var oi = 0; oi < o2Zs.length; oi++) {
+      var ox = so * exHalfX;
+      var oz = o2Zs[oi];
+      addCyl(o2G, THREE, 0.015, 0.015, 0.085, 8, mChrome, ox + so * 0.045, sp.frameY - 0.03, oz, 0, 0, -so * 0.9);
+      addCyl(o2G, THREE, 0.010, 0.010, 0.04, 8, mCeramic, ox + so * 0.082, sp.frameY - 0.005, oz, 0, 0, -so * 0.9);
+    }
+  }
+  root.add(o2G);
+  registerPart(root, 'o2_sensors', o2G);
+
+  // 22. Mufflers (large oval stainless chambers before rear tailpipes)
+  var mufG = new THREE.Group();
+  var mufZ = zRear - 0.56;
+  for (var smf = -1; smf <= 1; smf += 2) {
+    addBox(mufG, THREE, 0.18, 0.11, 0.48, mStainless, smf * exHalfX, sp.frameY - 0.06, mufZ);
+  }
+  root.add(mufG);
+  registerPart(root, 'muffler', mufG);
+
+  // 23. Exhaust Pipes & Chrome Tailpipes
+  var exhG = new THREE.Group();
+  for (var se = -1; se <= 1; se += 2) {
+    var exX = se * exHalfX;
+    addTube(exhG, THREE, [
+      [se * 0.33 * sEng, sp.frameY - 0.04, eZ + 0.36 * sEng],
+      [exX, sp.frameY - 0.06, catZ - 0.28],
+      [exX, sp.frameY - 0.06, catZ + 0.28],
+      [exX, sp.frameY - 0.06, mufZ - 0.24]
+    ], 0.030, 14, 8, mSteel);
+    addTube(exhG, THREE, [
+      [exX, sp.frameY - 0.06, mufZ + 0.24],
+      [exX, sp.frameY + 0.08, zRear],
+      [exX * 1.15, sp.frameY + 0.02, zRear + 0.65]
+    ], 0.030, 12, 8, mSteel);
+    addCyl(exhG, THREE, 0.038, 0.038, 0.18, 12, mChrome, exX * 1.15, sp.frameY + 0.02, zRear + 0.72, Math.PI / 2, 0, 0);
+  }
+  root.add(exhG);
+  registerPart(root, 'exhaust', exhG);
+
+  // =========================================================================
+  // SECTION 3: BRAKES & STEERING (Master Cylinder, Lines, Rack, Tie Rods + 12 Corner Brake Parts)
+  // =========================================================================
+  // 24. Master Cylinder & Vacuum Brake Booster (firewall-mounted driver side)
+  var mcG = new THREE.Group();
+  var mcX = -0.34, mcY = sp.frameY + 0.36, mcZ = eZ + 0.56;
+  addCyl(mcG, THREE, 0.13, 0.13, 0.085, 18, mDark, mcX, mcY, mcZ, Math.PI / 2, 0, 0); // vacuum booster drum
+  addCyl(mcG, THREE, 0.036, 0.040, 0.16, 12, mAlum, mcX, mcY, mcZ - 0.12, Math.PI / 2, 0, 0); // master cylinder bore
+  addBox(mcG, THREE, 0.085, 0.08, 0.13, mCeramic, mcX, mcY + 0.065, mcZ - 0.12); // translucent fluid reservoir
+  addCyl(mcG, THREE, 0.026, 0.026, 0.022, 10, mDark, mcX, mcY + 0.11, mcZ - 0.12);
+  root.add(mcG);
+  registerPart(root, 'master_cylinder', mcG);
+
+  // 25. Hydraulic Brake Hard Lines (routed from master cylinder to all 4 wheel wells!)
+  var bLineG = new THREE.Group();
+  var propZ = mcZ - 0.10;
+  // Front-left & front-right lines
+  addTube(bLineG, THREE, [
+    [mcX, mcY - 0.03, propZ],
+    [-railHalfX, sp.frameY + 0.05, zFront + 0.18],
+    [-sp.trackF * 0.44, sp.rF + 0.06, zFront]
+  ], 0.009, 10, 6, mCopper);
+  addTube(bLineG, THREE, [
+    [mcX, mcY - 0.03, propZ],
+    [0, sp.frameY + 0.18, propZ],
+    [railHalfX, sp.frameY + 0.05, zFront + 0.18],
+    [sp.trackF * 0.44, sp.rF + 0.06, zFront]
+  ], 0.009, 12, 6, mCopper);
+  // Rear brake distribution line splitting to RL & RR
+  addTube(bLineG, THREE, [
+    [mcX, mcY - 0.04, propZ],
+    [-railHalfX + 0.04, sp.frameY + 0.04, 0.0],
+    [-railHalfX + 0.04, sp.frameY + 0.04, zRear - 0.12],
+    [-sp.trackR * 0.44, sp.rR + 0.05, zRear]
+  ], 0.009, 12, 6, mCopper);
+  addTube(bLineG, THREE, [
+    [-railHalfX + 0.04, sp.frameY + 0.04, zRear - 0.12],
+    [0, sp.rR + 0.14, zRear - 0.08],
+    [sp.trackR * 0.44, sp.rR + 0.05, zRear]
+  ], 0.009, 10, 6, mCopper);
+  root.add(bLineG);
+  registerPart(root, 'brake_lines', bLineG);
+
+  // 26. Steering Rack-and-Pinion (horizontal housing + pinion input + ribbed rubber boots)
+  var rackG = new THREE.Group();
+  var rackY = sp.rF - 0.03, rackZ = zFront + 0.18;
+  addCyl(rackG, THREE, 0.038, 0.038, sp.trackF * 0.56, 14, mAlum, 0, rackY, rackZ, 0, 0, Math.PI / 2);
+  // Pinion gear housing & steering shaft stub
+  addCyl(rackG, THREE, 0.034, 0.038, 0.16, 12, mSteel, -0.26, rackY + 0.08, rackZ + 0.06, -0.65, 0, 0);
+  // Left & Right ribbed rubber bellows boots
+  for (var sr = -1; sr <= 1; sr += 2) {
+    addCyl(rackG, THREE, 0.042, 0.028, 0.18, 12, mRubber, sr * (sp.trackF * 0.30), rackY, rackZ, 0, 0, sr * Math.PI / 2);
+  }
+  root.add(rackG);
+  registerPart(root, 'steering_rack', rackG);
+
+  // 27. Tie Rods (left & right articulated steel tie-rod arms connecting rack to front knuckles)
+  var tieG = new THREE.Group();
+  for (var st = -1; st <= 1; st += 2) {
+    addTube(tieG, THREE, [
+      [st * (sp.trackF * 0.36), rackY, rackZ],
+      [st * (sp.trackF * 0.46), sp.rF - 0.02, zFront + 0.10]
+    ], 0.015, 6, 6, mSteel);
+    addCyl(tieG, THREE, 0.026, 0.026, 0.045, 10, mDark, st * (sp.trackF * 0.46), sp.rF - 0.02, zFront + 0.10);
+  }
+  root.add(tieG);
+  registerPart(root, 'tie_rods', tieG);
+
+  // =========================================================================
+  // SECTION 4: DRIVETRAIN & CHASSIS (Transmission, Clutch/TC, Driveshaft, Diff, CV Axles, Arms, Sway Bars + 12 Corner Parts)
+  // =========================================================================
+  // 28. Clutch Assembly / Torque Converter (visible between engine & transmission!)
+  var clG = new THREE.Group();
+  var clZ = transZ - 0.32;
+  addCyl(clG, THREE, 0.18, 0.18, 0.065, 20, mSteel, 0, transY + 0.02, clZ, Math.PI / 2, 0, 0);
+  addCyl(clG, THREE, 0.13, 0.13, 0.085, 16, mCopper, 0, transY + 0.02, clZ + 0.03, Math.PI / 2, 0, 0);
+  root.add(clG);
+  registerPart(root, 'clutch_or_tc', clG);
+
+  // 29. Transmission Gearbox
+  var transG = new THREE.Group();
+  addCyl(transG, THREE, 0.14, 0.21, 0.22, 14, mAlum, 0, transY, transZ - 0.15, Math.PI / 2, 0, 0);
+  addBox(transG, THREE, 0.26, 0.24, 0.56, mAlum, 0, transY, transZ + 0.18);
+  addCyl(transG, THREE, 0.075, 0.10, 0.24, 12, mSteel, 0, transY, transZ + 0.54, Math.PI / 2, 0, 0);
+  root.add(transG);
+  registerPart(root, 'transmission', transG);
+
+  // 30. Driveshaft & U-Joints
+  var dsG = new THREE.Group();
+  var dsStartZ = Math.min(transZ + 0.64, zRear - 0.25);
+  var dsLen = Math.max(0.45, Math.abs(zRear - 0.16 - dsStartZ));
+  var dsMidZ = (dsStartZ + (zRear - 0.16)) * 0.5;
+  var shaftMesh = addCyl(dsG, THREE, 0.042, 0.042, dsLen, 12, mSteel, 0, sp.rR + 0.02, dsMidZ, Math.PI / 2, 0, 0);
+  // U-joint yokes at front & rear
+  addBox(dsG, THREE, 0.09, 0.09, 0.08, mDark, 0, sp.rR + 0.02, dsStartZ + 0.03);
+  addBox(dsG, THREE, 0.09, 0.09, 0.08, mDark, 0, sp.rR + 0.02, zRear - 0.18);
+  root.userData.spinParts.push({ obj: shaftMesh, axis: 'y', speed: 12 });
+  root.add(dsG);
+  registerPart(root, 'driveshaft', dsG);
+
+  // 31. Rear Differential Pumpkin (separate clickable part!)
+  var diffG = new THREE.Group();
+  var diffGeo = trackDisposable(new THREE.SphereGeometry(0.165, 16, 12));
+  var diffMesh = new THREE.Mesh(diffGeo, mDark);
+  diffMesh.position.set(0, sp.rR, zRear);
+  diffG.add(diffMesh);
+  // Ribbed differential rear cover plate
+  addCyl(diffG, THREE, 0.135, 0.145, 0.05, 14, mAlum, 0, sp.rR, zRear + 0.14, Math.PI / 2, 0, 0);
+  root.add(diffG);
+  registerPart(root, 'differential', diffG);
+
+  // 32. CV Half-Shaft Axles & Ribbed Rubber Boots (connecting differential to rear hubs!)
+  var cvG = new THREE.Group();
+  for (var scv = -1; scv <= 1; scv += 2) {
+    var halfSpan = sp.trackR * 0.44 - 0.16;
+    var midX = scv * (0.16 + halfSpan * 0.5);
+    addCyl(cvG, THREE, 0.026, 0.026, halfSpan, 10, mSteel, midX, sp.rR, zRear, 0, 0, Math.PI / 2);
+    // Inner & outer ribbed CV rubber boots
+    addCyl(cvG, THREE, 0.048, 0.032, 0.11, 12, mRubber, scv * 0.22, sp.rR, zRear, 0, 0, scv * Math.PI / 2);
+    addCyl(cvG, THREE, 0.032, 0.048, 0.11, 12, mRubber, scv * (sp.trackR * 0.42), sp.rR, zRear, 0, 0, scv * Math.PI / 2);
+  }
+  root.add(cvG);
+  registerPart(root, 'cv_axles', cvG);
+
+  // 33. Front Control Arms (Upper & Lower A-arm wishbones!)
+  var caFG = new THREE.Group();
+  for (var sf = -1; sf <= 1; sf += 2) {
+    var hubX = sf * (sp.trackF * 0.44);
+    // Lower A-arm
+    addTube(caFG, THREE, [[sf * railHalfX, sp.rF - 0.08, zFront - 0.18], [hubX, sp.rF - 0.08, zFront], [sf * railHalfX, sp.rF - 0.08, zFront + 0.18]], 0.019, 10, 6, mSteel);
+    // Upper A-arm
+    addTube(caFG, THREE, [[sf * railHalfX, sp.rF + 0.14, zFront - 0.13], [hubX * 0.96, sp.rF + 0.14, zFront], [sf * railHalfX, sp.rF + 0.14, zFront + 0.13]], 0.015, 10, 6, mAlum);
+  }
+  root.add(caFG);
+  registerPart(root, 'control_arms_f', caFG);
+
+  // 34. Rear Trailing / Control Arms
+  var caRG = new THREE.Group();
+  for (var sr2 = -1; sr2 <= 1; sr2 += 2) {
+    var hubXR = sr2 * (sp.trackR * 0.43);
+    addTube(caRG, THREE, [[sr2 * railHalfX, sp.frameY - 0.02, zRear - 0.56], [hubXR, sp.rR - 0.07, zRear]], 0.021, 8, 6, mSteel);
+    addTube(caRG, THREE, [[sr2 * railHalfX, sp.frameY + 0.04, zRear - 0.38], [hubXR * 0.95, sp.rR + 0.10, zRear]], 0.016, 8, 6, mAlum);
+  }
+  root.add(caRG);
+  registerPart(root, 'control_arms_r', caRG);
+
+  // 35. Front & Rear Anti-Roll Sway Bars + Vertical End-Links
+  var swayG = new THREE.Group();
+  // Front sway bar
+  addTube(swayG, THREE, [
+    [-sp.trackF * 0.40, sp.rF - 0.04, zFront - 0.04],
+    [-sp.trackF * 0.34, sp.rF - 0.06, zFront - 0.28],
+    [ sp.trackF * 0.34, sp.rF - 0.06, zFront - 0.28],
+    [ sp.trackF * 0.40, sp.rF - 0.04, zFront - 0.04]
+  ], 0.018, 16, 6, mSway);
+  // Rear sway bar
+  addTube(swayG, THREE, [
+    [-sp.trackR * 0.38, sp.rR - 0.03, zRear + 0.04],
+    [-sp.trackR * 0.32, sp.rR - 0.05, zRear + 0.28],
+    [ sp.trackR * 0.32, sp.rR - 0.05, zRear + 0.28],
+    [ sp.trackR * 0.38, sp.rR - 0.03, zRear + 0.04]
+  ], 0.016, 16, 6, mSway);
+  root.add(swayG);
+  registerPart(root, 'sway_bars', swayG);
+
+  // =========================================================================
+  // 4-CORNER GRANULAR ASSEMBLIES (24 individually clickable parts:
+  //   4x shocks_struts_*, 4x wheel_bearings_*, 4x brake_rotor_*, 4x brake_caliper_*, 4x brake_pad_*, 4x tires_*)
+  // =========================================================================
   var corners = [
     { key: 'fl', x: -sp.trackF * 0.5, z: zFront, r: sp.rF, w: sp.wF, side: -1 },
     { key: 'fr', x:  sp.trackF * 0.5, z: zFront, r: sp.rF, w: sp.wF, side:  1 },
@@ -1160,50 +1870,66 @@ function buildLandInternals(root, THREE, vehicleClass, engineId, opts) {
 
   for (var i = 0; i < corners.length; i++) {
     var cn = corners[i];
+    var rotR = cn.r * 0.56;
+    var rotorX = cn.x - cn.side * (cn.w * 0.10);
+    var calZ = cn.z + (cn.z < 0 ? rotR * 0.65 : -rotR * 0.65);
 
-    // Suspension strut + coiled helical spring + upper/lower wishbone arms
+    // 1) Shocks / Struts & Helical Coil Springs (shocks_struts_*)
     var suspG = new THREE.Group();
-    var strutX = cn.x - cn.side * (cn.w * 0.55 + 0.08);
+    var strutX = cn.x - cn.side * (cn.w * 0.56 + 0.07);
     var strutTopY = cn.r + 0.36;
-    // Damper tube & chrome piston rod
-    addCyl(suspG, THREE, 0.026, 0.026, 0.26, 10, mDark, strutX, cn.r + 0.14, cn.z, 0, 0, cn.side * 0.12);
+    addCyl(suspG, THREE, 0.025, 0.025, 0.26, 10, mDark, strutX, cn.r + 0.14, cn.z, 0, 0, cn.side * 0.12);
     addCyl(suspG, THREE, 0.014, 0.014, 0.22, 10, mChrome, strutX - cn.side * 0.02, strutTopY - 0.06, cn.z, 0, 0, cn.side * 0.12);
-    // Helical coil spring!
     var spring = makeCoilSpring(THREE, 0.056, 0.28, 6, 0.011, mSpring);
     spring.position.set(strutX - cn.side * 0.01, cn.r + 0.21, cn.z);
     spring.rotation.z = cn.side * 0.12;
     suspG.add(spring);
-    // Lower control arm linking hub to chassis rail
-    var armLen = Math.abs(strutX) - railHalfX + 0.06;
-    if (armLen > 0.08) {
-      addBox(suspG, THREE, armLen, 0.032, 0.10, mSteel, cn.side * (railHalfX + armLen * 0.5 - 0.03), cn.r - 0.05, cn.z);
-    }
     root.add(suspG);
-    registerPart(root, 'suspension_' + cn.key, suspG);
+    registerPart(root, 'shocks_struts_' + cn.key, suspG);
 
-    // Brake Assembly (cross-drilled steel rotor + bright multi-piston caliper)
-    var brkG = new THREE.Group();
-    var rotR = cn.r * 0.56;
-    var rotorX = cn.x - cn.side * (cn.w * 0.12);
-    var rotorGeo = trackDisposable(new THREE.CylinderGeometry(rotR, rotR, 0.032, 22));
+    // 2) Wheel Bearing Hub Assembly (wheel_bearings_*)
+    var wbG = new THREE.Group();
+    var hubX = rotorX - cn.side * 0.045;
+    addCyl(wbG, THREE, rotR * 0.38, rotR * 0.42, 0.065, 16, mChrome, hubX, cn.r, cn.z, 0, 0, Math.PI / 2);
+    var ringGeo = trackDisposable(new THREE.TorusGeometry(rotR * 0.28, 0.015, 8, 18));
+    ringGeo.rotateY(Math.PI / 2);
+    var ringM = new THREE.Mesh(ringGeo, mSteel);
+    ringM.position.set(hubX - cn.side * 0.025, cn.r, cn.z);
+    wbG.add(ringM);
+    root.add(wbG);
+    registerPart(root, 'wheel_bearings_' + cn.key, wbG);
+
+    // 3) Cross-Drilled Brake Rotor (brake_rotor_*)
+    var rotG = new THREE.Group();
+    var rotorGeo = trackDisposable(new THREE.CylinderGeometry(rotR, rotR, 0.030, 22));
     var rotorMesh = new THREE.Mesh(rotorGeo, mRotor);
     rotorMesh.rotation.z = Math.PI / 2;
     rotorMesh.position.set(rotorX, cn.r, cn.z);
-    brkG.add(rotorMesh);
-    // Multi-piston brake caliper gripping rotor edge
-    addBox(brkG, THREE, 0.075, rotR * 0.65, rotR * 0.42, mCaliper, rotorX, cn.r + rotR * 0.24, cn.z + (cn.z < 0 ? rotR * 0.65 : -rotR * 0.65));
-    root.add(brkG);
-    registerPart(root, 'brakes_' + cn.key, brkG);
+    rotG.add(rotorMesh);
+    root.add(rotG);
+    registerPart(root, 'brake_rotor_' + cn.key, rotG);
 
-    // Tire (skipped only when embedded inside hero car which has its own full NFS wheels)
+    // 4) Brake Caliper Body (brake_caliper_*)
+    var calG = new THREE.Group();
+    addBox(calG, THREE, 0.082, rotR * 0.66, rotR * 0.44, mCaliper, rotorX, cn.r + rotR * 0.24, calZ);
+    root.add(calG);
+    registerPart(root, 'brake_caliper_' + cn.key, calG);
+
+    // 5) Distinct Inner & Outer Friction Brake Pads seated inside caliper (brake_pad_*)
+    var padG = new THREE.Group();
+    addBox(padG, THREE, 0.016, rotR * 0.54, rotR * 0.34, mPad, rotorX - 0.025, cn.r + rotR * 0.24, calZ);
+    addBox(padG, THREE, 0.016, rotR * 0.54, rotR * 0.34, mPad, rotorX + 0.025, cn.r + rotR * 0.24, calZ);
+    root.add(padG);
+    registerPart(root, 'brake_pad_' + cn.key, padG);
+
+    // 6) Tire (tires_*; skipped only when embedded inside hero car which registers its real NFS wheel tires!)
     if (!opts.omitTires) {
       var tireG = new THREE.Group();
       var tireMesh = addCyl(tireG, THREE, cn.r, cn.r, cn.w, 24, mTire, cn.x, cn.r, cn.z, 0, 0, Math.PI / 2);
-      // Inner rim hub ring
       addCyl(tireG, THREE, cn.r * 0.62, cn.r * 0.62, cn.w + 0.01, 18, mAlum, cn.x, cn.r, cn.z, 0, 0, Math.PI / 2);
       root.userData.spinParts.push({ obj: tireMesh, axis: 'x', speed: 6 });
       root.add(tireG);
-      registerPart(root, 'tire_' + cn.key, tireG);
+      registerPart(root, 'tires_' + cn.key, tireG);
     }
   }
 }
@@ -1602,7 +2328,30 @@ function resetXRayWear(group) {
   }
 }
 
-// ZERO per-frame heap allocations!
+function applyWearToRec(rec, raw) {
+  var w = raw < 0 ? 0 : (raw > 1 ? 1 : raw);
+  rec.wear = w;
+
+  if (rec.isFlood) {
+    rec.group.visible = w > 0.01;
+    if (rec.group.children[0]) {
+      rec.group.children[0].scale.y = Math.max(0.01, w * rec.floodMaxH);
+    }
+    return;
+  }
+
+  sampleWearRGB(w, _wearRGB);
+  var r = _wearRGB[0], g = _wearRGB[1], b = _wearRGB[2];
+  var emInt = 0.30 + w * 0.85;
+  for (var m = 0; m < rec.materials.length; m++) {
+    var mat = rec.materials[m];
+    if (mat.color) mat.color.setRGB(r, g, b);
+    if (mat.emissive) mat.emissive.setRGB(r, g, b);
+    if (mat.emissiveIntensity !== undefined) mat.emissiveIntensity = emInt;
+  }
+}
+
+// ZERO per-frame heap allocations! Supports all 59 granular Land IDs + Water/Air IDs + v1.0.0 aliases.
 function setXRayWear(group, wearMap) {
   var root = resolveInternalsRoot(group);
   if (!root) return;
@@ -1613,30 +2362,21 @@ function setXRayWear(group, wearMap) {
   var parts = root.userData.parts;
   for (var partId in wearMap) {
     if (!Object.prototype.hasOwnProperty.call(wearMap, partId)) continue;
-    var rec = parts[partId];
-    if (!rec) continue;
     var raw = wearMap[partId];
     if (raw === null || raw === undefined) continue;
-    var w = raw < 0 ? 0 : (raw > 1 ? 1 : raw);
-    rec.wear = w;
 
-    if (rec.isFlood) {
-      rec.group.visible = w > 0.01;
-      if (rec.group.children[0]) {
-        rec.group.children[0].scale.y = Math.max(0.01, w * rec.floodMaxH);
-      }
+    var rec = parts[partId];
+    if (rec) {
+      applyWearToRec(rec, raw);
       continue;
     }
-
-    sampleWearRGB(w, _wearRGB);
-    var r = _wearRGB[0], g = _wearRGB[1], b = _wearRGB[2];
-    // High diagnostic readability: emissive glow ramps up strongly as wear nears critical failure
-    var emInt = 0.30 + w * 0.85;
-    for (var m = 0; m < rec.materials.length; m++) {
-      var mat = rec.materials[m];
-      if (mat.color) mat.color.setRGB(r, g, b);
-      if (mat.emissive) mat.emissive.setRGB(r, g, b);
-      if (mat.emissiveIntensity !== undefined) mat.emissiveIntensity = emInt;
+    // 100% backwards-compatible v1.0.0 alias fan-out (brakes_*, suspension_*, tire_*)
+    var aliasList = _WEAR_ALIASES[partId];
+    if (aliasList) {
+      for (var a = 0; a < aliasList.length; a++) {
+        var subRec = parts[aliasList[a]];
+        if (subRec) applyWearToRec(subRec, raw);
+      }
     }
   }
 }
@@ -1651,7 +2391,6 @@ function animateMechanical(group, dt, timeSec, opts) {
   var speed = o.speed !== undefined ? o.speed : 0;
   var spinScale = Math.max(0.25, rpm / 1800);
 
-  // Spin hero car NFS wheels if present
   if (group.userData && group.userData.nfsWheels) {
     var wheels = group.userData.nfsWheels;
     var wDelta = speed * d * 2.8;
@@ -1663,14 +2402,12 @@ function animateMechanical(group, dt, timeSec, opts) {
     }
   }
 
-  // Subtle authentic V8 shaker hood vibration!
   if (group.userData && group.userData.shakerScoop) {
     var sc = group.userData.shakerScoop;
     var amp = 0.008 + Math.min(0.028, (rpm / 7500) * 0.026);
     sc.rotation.z = Math.sin(t * (14 + rpm * 0.004)) * amp;
   }
 
-  // Spin internal pulleys, turbo wheels, driveshafts, marine props, jet fans, helicopter rotors
   var root = resolveInternalsRoot(group);
   if (root) {
     var spins = root.userData.spinParts;
@@ -1682,7 +2419,6 @@ function animateMechanical(group, dt, timeSec, opts) {
       else sp.obj.rotation.z += delta;
     }
 
-    // Pulse critical (wear >= 0.85) parts with warning glow
     var list = root.userData.partList;
     var pulse = 0.5 + 0.5 * Math.sin(t * 9.0);
     for (var k = 0; k < list.length; k++) {
@@ -2310,6 +3046,11 @@ function createHemiCudaHero(THREE, opts) {
   // 8. REAL UNDER-HOOD 1,500+ WHP TWIN-TURBO 426 V8 & FULL X-RAY INTERNALS
   // =========================================================================
   var internals = createXRayInternals(THREE, 'car', engineId, { omitTires: true, envMap: o.envMap });
+  var tireKeys = ['tires_fl', 'tires_fr', 'tires_rl', 'tires_rr'];
+  for (var tk = 0; tk < nfsWheels.length; tk++) {
+    var tireMesh = nfsWheels[tk].userData && nfsWheels[tk].userData.wheelSpin && nfsWheels[tk].userData.wheelSpin.children[0];
+    if (tireMesh) registerPart(internals, tireKeys[tk], tireMesh);
+  }
   hero.add(internals);
   hero.userData.internals = internals;
   hero.userData.bodyShell = bodyShell;
@@ -2332,20 +3073,23 @@ function createHemiCudaHero(THREE, opts) {
 }
 
 /* === core.js === */
-/* BethMechanicalXRayPack v1.0.0 — Public API, Catalog, Factory & Zero-Alloc Mechanical Diagnostics
+/* BethMechanicalXRayPack v1.1.0 — Public API, 59-Part Clickable Diagnostic Catalog, Factory & Zero-Alloc Mechanical Diagnostics
    Exposes window.BethMechanicalXRayPack (IIFE) and ES module named/default exports. */
 
 
 
 
 
-var VERSION = '1.0.0';
+
+var VERSION = '1.1.0';
 
 var BethMechanicalXRayPack = {
   VERSION: VERSION,
   ENGINE_IDS: ENGINE_IDS,
   ENGINES: ENGINES,
   VEHICLE_CLASSES: VEHICLE_CLASSES,
+  PART_CATALOG: PART_CATALOG,
+  getPartInfo: getPartInfo,
   applyNfsCarPolish: applyNfsCarPolish,
   createNfsWheel: createNfsWheel,
   createHemiCudaHero: createHemiCudaHero,
