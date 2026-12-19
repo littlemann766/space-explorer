@@ -1,4 +1,4 @@
-/* BethGettysburgRealLookPack v1.1.0 - Street-View real-look 3D block for 1629 N Gettysburg Ave, Dayton, OH 45417
+/* BethGettysburgRealLookPack v1.2.1 - Street-View real-look 3D block for 1629 N Gettysburg Ave, Dayton, OH 45417
    Three.js r160 passed in as first argument | -Z forward, +Y up, meters, ground contact y = 0 | 100% procedural canvas textures */
 (function(global){
 "use strict";
@@ -669,7 +669,8 @@ function createBlueBackBuilding(THREE, opts) {
   const found = 0.32;
 
   // foundation skirt + main siding volume (slightly inset skirt reads as concrete base)
-  const proj = o.gableWing === false ? 0 : Math.min(2.6, D * 0.17);
+  // v1.2.1: stepped gable bump-out wing removed -> clean straight rectangular body over the full depth.
+  const proj = 0;
   const Dm = D - proj;              // main body depth (south wall recessed by proj)
   const zc = proj / 2;              // body shifted back so the north wall stays at +D/2
   const recZ = -D / 2 + proj;       // recessed south wall plane
@@ -734,31 +735,7 @@ function createBlueBackBuilding(THREE, opts) {
   // which faces the gap toward the H&L Market after the block's 180-degree placement).
   // The wing stays inside this building's own footprint: it fills the front strip in front of the
   // recessed south wall, so the doors on the recessed wall stay open to the driveway.
-  if (o.gableWing !== false) {
-    const proj = Math.min(2.6, D * 0.17);
-    const wingW = Math.min(6.2, W * 0.22);
-    const wx0 = -W / 2, wx1 = -W / 2 + wingW, wcx = (wx0 + wx1) / 2;
-    const wz0 = recZ, wz1 = -D / 2;           // from recessed wall out to footprint front edge
-    const wcz = (wz0 + wz1) / 2, wingD = wz0 - wz1;
-    const wH = H + 0.15;
-    addBox(ctx, g, wingW + 0.08, found + 0.05, wingD + 0.04, L.foundation, wcx, (found + 0.05) / 2, wcz - 0.02, 2);
-    addBox(ctx, g, wingW, wH - found, wingD, L.siding.blue, wcx, found + (wH - found) / 2, wcz, 2.2);
-    // low-pitch gable roof, ridge along Z so the gable end faces south (-Z)
-    const rg = new THREE.Group();
-    const wrise = Math.max(0.7, wingW * 0.2);
-    addGableRoof(ctx, rg, wingD + 0.3, wingW, wH, wrise, 0.32, L.roof.shingleDark, L.siding.blue, L.trimWhite);
-    rg.rotation.y = Math.PI / 2;
-    rg.position.set(wcx, 0, wcz);
-    g.add(rg);
-    // 2 small windows on the south-facing gable end
-    addWindow(ctx, g, 0.8, 1.0, win, wcx - wingW * 0.24, 1.75, wz1 - 0.01, 'z', L.trimWhite, 2, 2);
-    addWindow(ctx, g, 0.8, 1.0, winDim, wcx + wingW * 0.24, 1.75, wz1 - 0.01, 'z', L.trimWhite, 2, 2);
-    // small window high in the gable
-    addWindow(ctx, g, 0.55, 0.45, winDim, wcx, wH + wrise * 0.38, wz1 - 0.02, 'z', L.trimWhite, 1, 1);
-    // side windows on the wing's outer (-X) wall
-    addWindow(ctx, g, 0.9, 1.05, win, wx0 - 0.01, 1.8, wcz, 'x', L.trimWhite, 2, 2);
-    g.userData.gableWing = { x0: wx0, x1: wx1, z0: wz1, z1: wz0 };
-  }
+  // v1.2.1: the stepped / L-shaped gable wing (v1.1.0) is removed; the building is a clean straight rectangle.
 
   // gable-end door
   addDoor(ctx, g, 0.92, 2.05, L.doorWhite, W / 2 + 0.01, 0, D * 0.15, 'x', L.trimWhite);
@@ -863,16 +840,10 @@ function createMarketStore(THREE, opts) {
   const g = new THREE.Group();
 
   addBox(ctx, g, W + 0.06, 0.25, D + 0.06, L.foundation, 0, 0.125, 0, 2);
-  addBox(ctx, g, W, H, D, L.cmu.gray, 0, H / 2, 0, 3.25);
-  // cream/beige painted back wall (+Z) and west wall (+X, facing the gap to the blue building)
+  addBox(ctx, g, W, H, D, L.cmu.cream, 0, H / 2, 0, 3.25);
+  // v1.2.0: cream/beige painted cinderblock on south (+Z) and west (-X) walls
   addPlainBox(ctx, g, W + 0.03, H - 0.05, 0.03, L.cmu.cream, 0, H / 2, D / 2 + 0.015);
-  addPlainBox(ctx, g, 0.03, H - 0.05, D + 0.03, L.cmu.cream, W / 2 + 0.015, H / 2, 0);
-  // bold bright red horizontal stripe wrapping the upper walls
-  const stripeY = H - 1.25, stripeH = 0.55;
-  addPlainBox(ctx, g, W + 0.08, stripeH, 0.04, L.red, 0, stripeY, -D / 2 - 0.02);
-  addPlainBox(ctx, g, W + 0.08, stripeH, 0.04, L.red, 0, stripeY, D / 2 + 0.04);
-  addPlainBox(ctx, g, 0.04, stripeH, D + 0.08, L.red, -W / 2 - 0.02, stripeY, 0);
-  addPlainBox(ctx, g, 0.04, stripeH, D + 0.08, L.red, W / 2 + 0.04, stripeY, 0);
+  addPlainBox(ctx, g, 0.03, H - 0.05, D + 0.03, L.cmu.cream, -W / 2 - 0.015, H / 2, 0);
   // thin dark-charcoal trim band near roofline
   addPlainBox(ctx, g, W + 0.06, 0.32, D + 0.06, L.charcoalBand, 0, H - 0.62, 0);
   // parapet cap + flat membrane roof
@@ -886,35 +857,63 @@ function createMarketStore(THREE, opts) {
     addCyl(ctx, g, 0.22, 0.22, 0.5, L.galv, x + 2.0, H + 0.25, -D * 0.2, 10);
   }
 
-  // front storefront (-Z): glass double doors, display windows, awning strip
+  // v1.2.0: July 2025 storefront faces local +X (EAST, toward N Gettysburg Ave) when placed without the old 180 turn.
+  // Walls: cream/beige painted cinderblock on the south (+Z, facing the wide asphalt lot), west (-X, gap to blue) and north.
+  addPlainBox(ctx, g, W + 0.03, H - 0.05, 0.03, L.cmu.cream, 0, H / 2, -D / 2 - 0.015);
+  const ex = W / 2;
   const glass = L.glassStore;
-  const frontZ = -D / 2 - 0.02;
-  addPlainBox(ctx, g, 2.0, 2.4, 0.08, L.galv, W * 0.12, 1.2, frontZ);
-  addPlainBox(ctx, g, 0.92, 2.25, 0.05, glass, W * 0.12 - 0.49, 1.15, frontZ - 0.03);
-  addPlainBox(ctx, g, 0.92, 2.25, 0.05, glass, W * 0.12 + 0.49, 1.15, frontZ - 0.03);
   const winM = windowMat(ctx, true);
-  for (const off of [-0.28, -0.12, 0.32]) {
-    addPlainBox(ctx, g, W * 0.12, 1.5, 0.06, L.galv, W * off - W * 0.02, 1.75, frontZ);
-    addPlainBox(ctx, g, W * 0.12 - 0.12, 1.38, 0.04, winM, W * off - W * 0.02, 1.75, frontZ - 0.03);
+  const winD = windowMat(ctx, false);
+  // cream band above the canopy line on the east face, dark storefront zone below
+  addPlainBox(ctx, g, 0.03, H - 3.35, D - 0.1, L.cmu.cream, ex + 0.015, 3.35 + (H - 3.35) / 2, 0);
+  addPlainBox(ctx, g, 0.03, 0.55, D - 0.1, L.cmu.cream, ex + 0.015, 0.27, 0);
+  const darkFront = L.solid(0x2b2d30, { roughness: 0.7 });
+  addPlainBox(ctx, g, 0.025, 2.85, D - 0.1, darkFront, ex + 0.012, 0.55 + 1.42, 0);
+  // glass double doors (centre) + retail display windows along the east front
+  const doorZ = -D * 0.04;
+  addPlainBox(ctx, g, 0.06, 2.45, 2.1, L.galv, ex + 0.03, 1.23, doorZ);
+  addPlainBox(ctx, g, 0.04, 2.3, 0.95, glass, ex + 0.06, 1.16, doorZ - 0.5);
+  addPlainBox(ctx, g, 0.04, 2.3, 0.95, glass, ex + 0.06, 1.16, doorZ + 0.5);
+  const wz = [];
+  for (let i = 0; i < 6; i++) wz.push(-D / 2 + 1.3 + i * ((D - 2.6) / 5));
+  for (const z of wz) {
+    if (Math.abs(z - doorZ) < 1.9) continue;
+    addPlainBox(ctx, g, 0.05, 1.75, 2.2, L.galv, ex + 0.03, 1.75, z);
+    addPlainBox(ctx, g, 0.035, 1.6, 2.05, (Math.round(z) % 2) ? winD : winM, ex + 0.055, 1.75, z);
+    addPlainBox(ctx, g, 0.03, 1.6, 0.05, L.galv, ex + 0.075, 1.75, z);
   }
-  // rounded curved white barrel-style awning spanning the storefront
-  addBarrelAwning(ctx, g, W * 0.8, -W * 0.02, frontZ, generic ? 'MARKET' : 'H&L MKT');
-  // facade tagline (blue letters)
-  const tag = genTextSafe(L, generic ? 'FRESH MEATS  •  GROCERIES' : 'BEST MEAT IN TOWN', '#2a55b8');
-  signPlane(ctx, g, tag, Math.min(W * 0.42, 9), 0.7, W * 0.3, H - 1.45, frontZ - 0.03, Math.PI, null, true);
-  // service door + utility on side
-  addDoor(ctx, g, 0.95, 2.1, L.doorBrown, W / 2 + 0.01, 0, D * 0.2, 'x', L.trimWhite);
-
-  // concrete sidewalk apron along front
-  addBox(ctx, g, W + 1.2, 0.12, 2.4, L.concrete, 0, 0.06, -D / 2 - 1.2, 2);
-  // bright yellow steel bollards
-  const nb = Math.max(4, Math.round(W / 2.6));
+  // dark charcoal cantilevered canopy across the full east storefront
+  const canProj = 3.0, canY = 3.25, fasciaH = 0.95;
+  const charcoal = L.solid(0x33353a, { roughness: 0.62 });
+  addPlainBox(ctx, g, canProj, 0.16, D + 0.3, charcoal, ex + canProj / 2, canY + 0.08, 0);
+  addPlainBox(ctx, g, 0.1, fasciaH, D + 0.34, charcoal, ex + canProj + 0.02, canY - fasciaH / 2 + 0.16, 0);
+  addPlainBox(ctx, g, 0.03, fasciaH - 0.12, D + 0.3, L.solid(0x26282b, { roughness: 0.6 }), ex + canProj + 0.08, canY - fasciaH / 2 + 0.16, 0);
+  addPlainBox(ctx, g, canProj - 0.1, 0.04, D + 0.2, L.solid(0x4a4c50, { roughness: 0.7 }), ex + canProj / 2, canY - 0.02, 0);
+  for (let i = 0; i < 5; i++) {
+    const z = -D / 2 + 1 + i * ((D - 2) / 4);
+    const rod = addPlainBox(ctx, g, Math.hypot(canProj, 1.1), 0.04, 0.04, L.steelDark, ex + canProj / 2, canY + 0.16 + 0.55, z);
+    rod.rotation.z = -Math.atan2(1.1, canProj);
+  }
+  // crisp yellow H&L MKT sign centered on the dark fascia
+  const sc = document.createElement('canvas'); sc.width = 1024; sc.height = 200;
+  const sg = sc.getContext('2d');
+  sg.fillStyle = '#26282b'; sg.fillRect(0, 0, 1024, 200);
+  sg.fillStyle = '#f2cf3a'; sg.font = '900 140px Arial, sans-serif'; sg.textAlign = 'center'; sg.textBaseline = 'middle';
+  sg.fillText(generic ? 'MARKET' : 'H&L MKT', 512, 106);
+  const signW = Math.min(D * 0.42, 7.2);
+  signPlane(ctx, g, sc, signW, signW * 200 / 1024, ex + canProj + 0.11, canY - fasciaH / 2 + 0.16, 0, Math.PI / 2, [0.08, 1.3]);
+  // concrete sidewalk apron along the east front
+  addBox(ctx, g, 2.6, 0.12, D + 1.2, L.concrete, ex + 1.3, 0.06, 0, 2);
+  // bright yellow steel bollards lined across the east front curb
+  const nb = Math.max(6, Math.round(D / 1.5));
   for (let i = 0; i < nb; i++) {
-    const x = -W / 2 + 0.8 + i * ((W - 1.6) / (nb - 1));
-    if (Math.abs(x - W * 0.12) < 1.4) continue; // keep doorway clear
-    addCyl(ctx, g, 0.08, 0.08, 1.0, L.yellow, x, 0.12 + 0.5, -D / 2 - 1.6, 12);
-    addCyl(ctx, g, 0.085, 0.085, 0.06, L.yellow, x, 0.12 + 1.0, -D / 2 - 1.6, 12);
+    const z = -D / 2 + 0.5 + i * ((D - 1.0) / (nb - 1));
+    if (Math.abs(z - doorZ) < 1.3) continue;
+    addCyl(ctx, g, 0.08, 0.08, 1.0, L.yellow, ex + 2.1, 0.12 + 0.5, z, 12);
+    addCyl(ctx, g, 0.085, 0.085, 0.06, L.yellow, ex + 2.1, 0.12 + 1.0, z, 12);
   }
+  // service door on the south wall
+  addDoor(ctx, g, 0.95, 2.1, L.doorBrown, -W * 0.3, 0, D / 2 + 0.035, 'z', L.trimWhite);
   g.userData.hero = 'market_store';
   g.userData.footprint = { width: W, depth: D };
   return groundAndFinish(ctx, g, 'hero_market_store');
@@ -982,7 +981,7 @@ function createRedBrickHouse(THREE, opts) {
   const L = ctx.lib;
   const W = Number(o.width) > 0 ? Number(o.width) : 9.5;   // X
   const D = Number(o.depth) > 0 ? Number(o.depth) : 12.5;  // Z (main body incl. porch depth)
-  const g = new THREE.Group();
+  let g = new THREE.Group();
   const porchD = Math.min(2.6, D * 0.22);
   const bodyD = D - porchD;
   const bodyZ = porchD / 2; // shift body back so whole footprint is centered
@@ -1030,6 +1029,9 @@ function createRedBrickHouse(THREE, opts) {
   addDoor(ctx, g, 0.9, 2.05, L.doorWhite, -W * 0.22, found, bodyZ + bodyD / 2 + 0.01, 'z', L.trimWhite);
 
   // enclosed front porch (front-left), multi-pane grid windows
+  const porchGrp = new THREE.Group();
+  const gHouse = g;
+  g = porchGrp;
   const pW = W * 0.52;
   const pX = -W / 2 + pW / 2;
   const pFront = frontFace - porchD;
@@ -1060,26 +1062,67 @@ function createRedBrickHouse(THREE, opts) {
   addBox(ctx, g, 1.3, 0.35, 0.5, L.concrete, pX + pW * 0.2, 0.175, pFront - 0.25, 2);
   addBox(ctx, g, 1.3, 0.18, 0.45, L.concrete, pX + pW * 0.2, 0.09, pFront - 0.7, 2);
 
-  // v1.1.0: small pitched front roof dormer with a white window on the front (south) roof slope.
-  // Ridge runs along Z, so the front slope faces -X locally (street side +X after the 180 placement).
+  g = gHouse;
+  gHouse.add(porchGrp);
+  // v1.2.0: TWO small pitched dormers side by side on the roof slope that faces north after placement.
+  // Before the -90deg yaw below, that slope is the local -X slope (ridge along Z).
   {
-    const dx = -(W / 2) * 0.48;
-    const slopeAng = Math.atan2(rise, W / 2);
+    const dx = (W / 2) * 0.48; // v1.2.0: south slope (+X local -> +Z world), visible from the east / south-east street view
     const surfY = wallTop + rise * (1 - Math.abs(dx) / (W / 2));
-    const dW = 1.7, dH = 1.45, dD = 2.0;
-    const dg = new THREE.Group();
-    addBox(ctx, dg, dD, dH, dW, L.siding.white, 0, dH / 2 - 0.3, 0, 1.2);
-    // dormer gable roof, ridge along X (outward)
-    const dr = new THREE.Group();
-    addGableRoof(ctx, dr, dD + 0.2, dW, dH - 0.3, 0.55, 0.18, L.roof.shingleBrown, L.siding.white, L.trimWhite);
-    dg.add(dr);
-    addWindow(ctx, dg, 0.85, 0.95, win, -dD / 2 - 0.01, dH / 2 - 0.15, 0, 'x', L.trimWhite, 2, 2);
-    dg.position.set(dx - 0.35, surfY, frontFace + bodyD * 0.36);
-    g.add(dg);
+    const dW = 1.6, dH = 1.45, dD = 1.9;
+    for (const zz of [bodyZ + bodyD * 0.12, bodyZ + bodyD * 0.40]) {
+      const dg = new THREE.Group();
+      addBox(ctx, dg, dD, dH, dW, L.siding.white, 0, dH / 2 - 0.3, 0, 1.2);
+      const dr = new THREE.Group();
+      addGableRoof(ctx, dr, dD + 0.2, dW, dH - 0.3, 0.55, 0.18, L.roof.shingleBrown, L.siding.white, L.trimWhite);
+      dg.add(dr);
+      addWindow(ctx, dg, 0.8, 0.95, win, -dD / 2 - 0.01, dH / 2 - 0.15, 0, 'x', L.trimWhite, 2, 2);
+      dg.rotation.y = Math.PI;
+      dg.position.set(dx + 0.35, surfY, zz);
+      g.add(dg);
+    }
   }
-  g.userData.hero = 'red_brick_house';
-  g.userData.footprint = { width: W, depth: D };
-  return groundAndFinish(ctx, g, 'hero_red_brick_house');
+  // v1.2.0: orient so the white front gable faces EAST (+X) and the enclosed porch sits on the SOUTH (+Z) side.
+  // Local -Z front -> +X ; local -X slope -> -Z (north). Footprint W (x) by D (z) is preserved by
+  // building with swapped spans is unnecessary: instead rescale after the yaw so the box still fits W x D.
+  const yaw = new THREE.Group();
+  g.rotation.y = -Math.PI / 2;
+  // after yaw, extents swap: x-extent becomes D, z-extent becomes W
+  g.scale.set(1, 1, 1);
+  yaw.add(g);
+  yaw.scale.set(W / D, 1, D / W);
+  const out = new THREE.Group();
+  out.add(yaw);
+  // remove the old front porch (it would face east) and build an enclosed porch on the south wall instead
+  porchGrp.visible = false;
+  {
+    const pW = Math.min(W * 0.55, 6.2);
+    const pD = 2.4;
+    const pX = -W / 2 + pW / 2 + 0.3;
+    const pz0 = D / 2;
+    const found2 = 0.6, pKnee = found2 + 0.95, pTop = 2.95;
+    addBox(ctx, out, pW + 0.08, found2, pD + 0.05, L.foundation, pX, found2 / 2, pz0 + pD / 2, 2);
+    addBox(ctx, out, pW, pKnee - found2, pD, L.brick, pX, found2 + (pKnee - found2) / 2, pz0 + pD / 2, 1.6);
+    const gw = windowMat(ctx, true);
+    const cols = 3;
+    for (let c = 0; c < cols; c++) {
+      const x = pX - pW / 2 + (c + 0.5) * (pW / cols);
+      addWindow(ctx, out, pW / cols - 0.22, pTop - pKnee - 0.3, gw, x, (pTop + pKnee) / 2, pz0 + pD + 0.01, 'z', L.trimWhite, 3, 3);
+    }
+    for (const sx of [-1, 1]) addWindow(ctx, out, pD - 0.5, pTop - pKnee - 0.3, gw, pX + sx * (pW / 2 + 0.01), (pTop + pKnee) / 2, pz0 + pD / 2, 'x', L.trimWhite, 3, 3);
+    for (const sx of [-1, 1]) addPlainBox(ctx, out, 0.18, pTop - pKnee, 0.18, L.trimWhite, pX + sx * (pW / 2 - 0.08), (pTop + pKnee) / 2, pz0 + pD - 0.08);
+    addPlainBox(ctx, out, pW + 0.06, 0.2, 0.08, L.trimWhite, pX, pTop - 0.1, pz0 + pD + 0.03);
+    const pr = addPlainBox(ctx, out, pW + 0.5, 0.12, pD + 0.45, L.roof.shingleBrown, pX, pTop + 0.42, pz0 + pD / 2 + 0.1);
+    pr.rotation.x = 0.2;
+    addPlainBox(ctx, out, pW + 0.54, 0.16, 0.05, L.trimWhite, pX, pTop + 0.12, pz0 + pD + 0.3);
+    addBox(ctx, out, 1.3, 0.3, 0.6, L.concrete, pX, 0.15, pz0 + pD + 0.3, 2);
+  }
+  // front (east) windows on the gable wall
+  addWindow(ctx, out, 1.2, 1.5, win, W / 2 + 0.02, found + 1.5, -D * 0.22, 'x', L.trimWhite, 2, 2);
+  addWindow(ctx, out, 1.2, 1.5, win2, W / 2 + 0.02, found + 1.5, D * 0.2, 'x', L.trimWhite, 2, 2);
+  out.userData.hero = 'red_brick_house';
+  out.userData.footprint = { width: W, depth: D };
+  return groundAndFinish(ctx, out, 'hero_red_brick_house');
 }
 
 /* ================================================================
@@ -1124,7 +1167,7 @@ function buildCanopy(ctx, o) {
   const colXs = [-W * 0.28, W * 0.28];
   addBox(ctx, g, W * 0.72, 0.18, 1.5, L.concrete, 0, 0.09, islandZ, 2);
   for (const cx of colXs) {
-    addCyl(ctx, g, 0.2, 0.22, clear - 0.18, L.steelWhite, cx, 0.18 + (clear - 0.18) / 2, islandZ, 16);
+    addCyl(ctx, g, 0.36, 0.38, clear - 0.18, L.galv, cx, 0.18 + (clear - 0.18) / 2, islandZ, 20); // v1.2.0 thick round grey steel columns
   }
   // blue fuel dispensers on island
   const led = new THREE.MeshStandardMaterial({ color: 0x101820, roughness: 0.3, emissive: new THREE.Color(0x66ff99), emissiveIntensity: 0.25 });
@@ -1200,17 +1243,19 @@ function createGasStation(THREE, opts) {
   const o = opts || {};
   const ctx = createContext(THREE, o);
   const g = new THREE.Group();
-  const cw = Number(o.canopyWidth) > 0 ? Number(o.canopyWidth) : 15;
-  const cd = Number(o.canopyDepth) > 0 ? Number(o.canopyDepth) : 9;
+  const cw = Number(o.canopyWidth) > 0 ? Number(o.canopyWidth) : 13;
+  const cd = Number(o.canopyDepth) > 0 ? Number(o.canopyDepth) : 8.5;
   const canopy = buildCanopy(ctx, { width: cw, depth: cd, genericSignage: o.genericSignage });
-  canopy.position.set(0, 0, -2.5);
+  canopy.position.set(1.0, 0, -2.2);
   g.add(canopy);
-  const mw = Number(o.martWidth) > 0 ? Number(o.martWidth) : Math.min(12, cw * 0.8);
-  const mart = buildMiniMart(ctx, { width: mw, depth: 8 });
-  mart.position.set(0, 0, -2.5 + cd / 2 + 4 + 2.0);
+  // v1.2.0: white / blue-trim mini-mart set cleanly beside + behind the canopy (west side), not under the canopy roof
+  const mw = Number(o.martWidth) > 0 ? Number(o.martWidth) : 9;
+  const mart = buildMiniMart(ctx, { width: Math.min(mw, 9), depth: 7 });
+  mart.position.set(-cw / 2 - 3.2, 0, 3.6);
+  mart.rotation.y = 0;
   g.add(mart);
-  // concrete forecourt
-  addBox(ctx, g, cw + 4, 0.06, cd + 8 + 5, ctx.lib.concrete, 0, 0.03, 1.0, 3);
+  // open light-grey concrete forecourt all around
+  addBox(ctx, g, cw + 14, 0.06, cd + 12, ctx.lib.concrete, -2.5, 0.03, 0.6, 3);
   g.userData.hero = 'gas_station';
   return groundAndFinish(ctx, g, 'hero_gas_station');
 }
@@ -1224,63 +1269,62 @@ function createAutoShop(THREE, opts) {
   const o = opts || {};
   const ctx = createContext(THREE, o);
   const L = ctx.lib;
-  const W = Number(o.width) > 0 ? Number(o.width) : 30;
+  const W = Number(o.width) > 0 ? Number(o.width) : 68.5;  // long axis X, runs deep back from the street (+X east end)
   const D = Number(o.depth) > 0 ? Number(o.depth) : 14.8;
   const g = new THREE.Group();
-  const shopD = Math.min(D, 11.5);
-  const shopZ = (D - shopD) / 2 * -1 + 0; // front-aligned toward -Z? keep centered-back
-  const zc = D / 2 - shopD / 2;          // push shop to the back (+Z), shed/forecourt in front
-  const H = 6.6;
-  const white = L.cmu.white;
-  addBox(ctx, g, W + 0.08, 0.3, shopD + 0.08, L.foundation, 0, 0.15, zc, 2);
-  addBox(ctx, g, W, H, shopD, white, 0, H / 2, zc, 3.0);
-  // flat roof with parapet cap
-  addPlainBox(ctx, g, W + 0.2, 0.22, shopD + 0.2, L.trimWhite, 0, H + 0.11, zc);
-  addPlainBox(ctx, g, W - 0.2, 0.05, shopD - 0.2, L.roof.membrane, 0, H + 0.05, zc);
-  const fz = zc - shopD / 2;
+  const H = 6.2;               // eave wall height (two rows of factory windows)
+  const rise = 1.1;            // low-pitch sloped gable roof
+  // weathered off-white painted cinderblock
+  const weathered = L.cmu.white.clone();
+  weathered.color.set(0xdcd8cc);
+  addBox(ctx, g, W + 0.08, 0.35, D + 0.08, L.foundation, 0, 0.175, 0, 2);
+  addBox(ctx, g, W, H - 0.35, D, weathered, 0, 0.35 + (H - 0.35) / 2, 0, 3.0);
+  // weathering streaks near the base
+  const stain = L.solid(0xbdb8aa, { roughness: 0.95 });
+  addPlainBox(ctx, g, W + 0.02, 0.5, D + 0.02, stain, 0, 0.6, 0);
+  // low-pitch gable roof, ridge along X
+  addGableRoof(ctx, g, W, D, H, rise, 0.45, L.roof.shingleDark, weathered, L.trimWhite);
   const steel = windowMat(ctx, true);
   const steelDim = windowMat(ctx, false);
-  // steel industrial multi-pane windows, two stories, on front and back
-  const n = Math.max(3, Math.round(W / 4.2));
+  const ex = W / 2;
+  // east end (front corner toward the street / gravel lot): door bottom-right + sign
+  // upper & lower rows of dark multi-pane factory steel windows on the long north/south walls
+  const n = Math.max(6, Math.round(W / 4.4));
   for (const s of [-1, 1]) {
-    const z = s < 0 ? fz - 0.01 : zc + shopD / 2 + 0.01;
+    const z = s * (D / 2 + 0.01);
     for (let i = 0; i < n; i++) {
       const x = -W / 2 + (i + 0.5) * (W / n);
-      if (s < 0 && Math.abs(x + W * 0.05) < 1.0) continue; // entry door
-      addWindow(ctx, g, 1.7, 1.45, (i % 3 === 1) ? steelDim : steel, x, 1.95, z, 'z', L.steelDark, 3, 3);
-      addWindow(ctx, g, 1.7, 1.45, (i % 4 === 2) ? steelDim : steel, x, 4.85, z, 'z', L.steelDark, 3, 3);
+      addWindow(ctx, g, 1.9, 1.5, (i % 3 === 1) ? steelDim : steel, x, 1.95, z, 'z', L.steelDark, 4, 3);
+      addWindow(ctx, g, 1.9, 1.5, (i % 4 === 2) ? steelDim : steel, x, 4.55, z, 'z', L.steelDark, 4, 3);
     }
   }
-  for (const s of [-1, 1]) {
-    const m = Math.max(2, Math.round(shopD / 4));
-    for (let i = 0; i < m; i++) {
-      const z = zc - shopD / 2 + (i + 0.5) * (shopD / m);
-      addWindow(ctx, g, 1.6, 1.45, steel, s * (W / 2 + 0.01), 1.95, z, 'x', L.steelDark, 3, 3);
-      addWindow(ctx, g, 1.6, 1.45, steelDim, s * (W / 2 + 0.01), 4.85, z, 'x', L.steelDark, 3, 3);
-    }
+  // west end windows
+  for (let i = 0; i < 3; i++) {
+    const z = -D / 2 + (i + 0.5) * (D / 3);
+    addWindow(ctx, g, 1.7, 1.5, steel, -ex - 0.01, 1.95, z, 'x', L.steelDark, 4, 3);
+    addWindow(ctx, g, 1.7, 1.5, steelDim, -ex - 0.01, 4.55, z, 'x', L.steelDark, 4, 3);
   }
-  // small white entry door
-  addDoor(ctx, g, 0.95, 2.1, L.doorWhite, -W * 0.05, 0, fz - 0.01, 'z', L.trimWhite);
-  addPlainBox(ctx, g, 1.4, 0.1, 0.6, L.concrete, -W * 0.05, 0.05, fz - 0.3);
-  // light-blue / white wall sign
+  // east end: two windows upper row, one lower, small white entry door on bottom-right (south side of east end)
+  addWindow(ctx, g, 1.8, 1.5, steel, ex + 0.01, 4.55, -D * 0.25, 'x', L.steelDark, 4, 3);
+  addWindow(ctx, g, 1.8, 1.5, steelDim, ex + 0.01, 4.55, D * 0.25, 'x', L.steelDark, 4, 3);
+  addWindow(ctx, g, 1.8, 1.5, steel, ex + 0.01, 1.95, -D * 0.25, 'x', L.steelDark, 4, 3);
+  const doorZ = D * 0.27;
+  addDoor(ctx, g, 0.95, 2.1, L.doorWhite, ex + 0.01, 0, doorZ, 'x', L.trimWhite);
+  addPlainBox(ctx, g, 0.7, 0.12, 1.5, L.concrete, ex + 0.35, 0.06, doorZ);
+  // light-blue / white wall sign on the front corner (east end, upper left of the door)
   const sc = L.gen.genTextPanel(o.genericSignage ? 'AUTO SERVICE' : 'AUTO REPAIR', '#1f4f8f', '#eaf2f8', 1024, 200, '900 120px Arial, sans-serif');
-  addPlainBox(ctx, g, 3.4, 0.85, 0.06, L.trimWhite, W * 0.22, 3.45, fz - 0.03);
-  signPlane(ctx, g, sc, 3.2, 0.66, W * 0.22, 3.45, fz - 0.07, Math.PI, [0.0, 0.5]);
-  // small red gabled shed beside/in front-left of the shop (inside footprint)
-  if (o.includeShed !== false && D - shopD > 1.5) {
-    const sw = Math.min(4.2, W * 0.18), sd = Math.min(3.4, D - shopD - 0.2);
-    const sx = -W / 2 + sw / 2 + 0.6, sz = -D / 2 + sd / 2 + 0.1;
-    const redSiding = L.siding.white.clone(); redSiding.color.set(0xa8322a);
-    addBox(ctx, g, sw, 2.3, sd, redSiding, sx, 1.15, sz, 1.4);
-    addGableRoof(ctx, g, sw, sd, 2.3, 0.8, 0.22, L.roof.shingleDark, redSiding, L.trimWhite);
-    addDoor(ctx, g, 0.9, 1.9, L.doorWhite, sx, 0, sz - sd / 2 - 0.01, 'z', L.trimWhite);
-  } else if (o.includeShed !== false) {
+  addPlainBox(ctx, g, 0.06, 0.95, 3.4, L.trimWhite, ex + 0.03, 3.35, -D * 0.05);
+  signPlane(ctx, g, sc, 3.2, 0.66, ex + 0.07, 3.35, -D * 0.05, Math.PI / 2, [0.0, 0.5]);
+  // small red gabled shed at the west (rear) end, inside footprint
+  if (o.includeShed !== false) {
     const sw = 3.6, sd = 3.0;
-    const sx = -W / 2 - sw / 2 - 0.4, sz = zc + shopD / 2 - sd / 2;
+    const sx = -ex + sw / 2 + 1.0, sz = D / 2 + sd / 2 + 0.6;
     const redSiding = L.siding.white.clone(); redSiding.color.set(0xa8322a);
-    addBox(ctx, g, sw, 2.3, sd, redSiding, sx, 1.15, sz, 1.4);
-    const rg = new THREE.Group(); rg.position.set(sx, 0, sz); g.add(rg);
-    addGableRoof(ctx, rg, sw, sd, 2.3, 0.8, 0.22, L.roof.shingleDark, redSiding, L.trimWhite);
+    const shed = new THREE.Group();
+    addBox(ctx, shed, sw, 2.3, sd, redSiding, 0, 1.15, 0, 1.4);
+    addGableRoof(ctx, shed, sw, sd, 2.3, 0.8, 0.22, L.roof.shingleDark, redSiding, L.trimWhite);
+    shed.position.set(sx, 0, sz - sd - 0.6);
+    g.add(shed);
   }
   g.userData.hero = 'auto_shop';
   g.userData.footprint = { width: W, depth: D };
@@ -1447,13 +1491,19 @@ const DEFAULT_BLOCK_LAYOUT = [
 
 const DEFAULT_PADS = [
   { id: 'pad_1627_1629_lot', x: 45.4, z: 22.8, w: 46, d: 30, stripes: true },
-  { id: 'pad_1629_drive', x: 15.4, z: 10.6, w: 30, d: 11.5 },
+  // v1.2.1: removed pad_1629_drive (dark asphalt square in front of the right half of Robert's blue building).
+  // Driveway asphalt now sits behind (west of) the red-brick house and runs north of it out to N Gettysburg Ave,
+  // with a spur south to the north side of Robert's building (matches Esri satellite of 1629 N Gettysburg Ave).
+  { id: 'pad_1637_rear_drive', x: 33.6, z: -25.5, w: 26.4, d: 24 },
+  { id: 'pad_1637_drive_to_ave', x: 60.7, z: -35.2, w: 27.8, d: 4.6 },
+  { id: 'pad_1629_north_spur', x: 11.5, z: -24.7, w: 18, d: 25.4 },
   { id: 'pad_1601_lot', x: 65, z: 69.6, w: 21, d: 33, stripes: true },
   { id: 'pad_1655_forecourt', x: 64.2, z: -97.4, w: 24, d: 28, concrete: true },
-  { id: 'pad_1641_drive', x: 25.7, z: -56.2, w: 62, d: 10.5 }
+  { id: 'pad_1641_drive', x: 25.7, z: -56.2, w: 62, d: 10.5, concrete: true },
+  { id: 'pad_1649_drive', x: 56.5, z: -57.6, w: 20, d: 5.2, concrete: true }
 ];
 
-const DEFAULT_TREES = [[-15.4, -16.2, 1.15], [15.4, -17.3, 0.95], [-20.5, 15, 1.25], [-24.8, -3.9, 1.05], [66.7, -17.3, 0.9], [18.8, 45.1, 1.1], [64.2, 92.9, 0.85], [5.1, 64, 1.15], [-27.4, 62.9, 1.2]];
+const DEFAULT_TREES = [[-15.4, -16.2, 1.15], [15.4, -17.3, 0.95], [-20.5, 15, 1.25], [-24.8, -3.9, 1.05], [70.5, -41.5, 0.9], [18.8, 45.1, 1.1], [64.2, 92.9, 0.85], [5.1, 64, 1.15], [-27.4, 62.9, 1.2]];
 
 /* Baked compact 24-footprint real-look table from Rachel's gettysburg_block_spec.json,
    matched 1:1 by id + lat/lon to chunks/p143_lucky_gettysburg.js.
@@ -2124,8 +2174,9 @@ function createGettysburgBlock(THREE, blockSpec, opts) {
     const rot = Number(raw.rotDeg != null ? raw.rotDeg : raw.rotationDeg) || 0;
     b.rotation.y += -(rot * Math.PI / 180) + (Number(raw.rotationY) || 0);
     // hero orientation: market front faces south (+Z, toward lot) => rotate 180 from -Z front.
-    if (role === 'market_store' || role === 'blue_back_building') b.rotation.y += Math.PI;
-    if (role === 'red_brick_house') b.rotation.y += Math.PI; // porch faces south toward the store/yard
+    // v1.2.0: market storefront is built on local +X, so it faces EAST toward N Gettysburg Ave (no 180 turn).
+    if (role === 'blue_back_building') b.rotation.y += Math.PI;
+    // v1.2.0: red-brick house is built facing east, enclosed porch on its south side (no 180 turn).
     if (role) heroCount++;
     b.userData.specId = raw.id || null;
     buildings.add(b);
@@ -2134,7 +2185,9 @@ function createGettysburgBlock(THREE, blockSpec, opts) {
     if (role === 'market_store' && o.includePylon !== false) {
       const sign = createMarketPylonSign(THREE, { lib, genericSignage: o.genericSignage });
       // in front of the store's south-east corner, near the lot
-      sign.position.set((Number(s.x) || 0) + s.width * 0.42, 0, (Number(s.z) || 0) + s.depth / 2 + 9);
+      // v1.2.0: south-east corner of the wide asphalt lot, faces east/west across the street view
+      sign.position.set(64.5, 0, 33.5);
+      sign.rotation.y = Math.PI / 2;
       sign.userData.specId = 'market_pylon_sign';
       buildings.add(sign);
     }
@@ -2174,6 +2227,35 @@ function createGettysburgBlock(THREE, blockSpec, opts) {
       tg.add(tree);
     });
     g.add(tg);
+  }
+  // v1.2.0: dense multi-height green woods directly behind (west of) Robert's light-blue building,
+  // plus trees behind the Clark station. Replaces the view of any background slab.
+  if (o.includeWoods !== false) {
+    const wg = new THREE.Group();
+    wg.name = 'dense_woods';
+    let seed = 7;
+    const rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const spots = [];
+    for (let row = 0; row < 4; row++) {
+      for (let i = 0; i < 9; i++) {
+        const x = -19 - row * 6.5 - rnd() * 3;
+        const z = -24 + i * 5.2 + (rnd() - 0.5) * 3;
+        spots.push([x, z, 1.25 + rnd() * 0.55]);
+      }
+    }
+    // treeline north-west, between the blue building and the 1641 shop's west end
+    for (let i = 0; i < 6; i++) spots.push([-30 + i * 3.5 + rnd() * 2, -20 - rnd() * 8, 1.2 + rnd() * 0.5]);
+    // treeline directly north of Robert's blue building (screens the 1641 shop from the south)
+    for (let row = 0; row < 2; row++) for (let i = 0; i < 8; i++) spots.push([-16 + i * 4.6 + rnd() * 2, -15 - row * 5 - rnd() * 2.5, 1.25 + rnd() * 0.5]);
+    // dense trees behind Clark (west / north of the station)
+    for (let i = 0; i < 7; i++) spots.push([44 + i * 5 + rnd() * 2, -112 - rnd() * 6, 1.15 + rnd() * 0.5]);
+    for (let i = 0; i < 4; i++) spots.push([40 - rnd() * 6, -104 + i * 5, 1.15 + rnd() * 0.45]);
+    spots.forEach(function (t, i) {
+      const tree = HI.buildTree(ctx, t[2], i % 3);
+      tree.position.set(t[0], 0, t[1]);
+      wg.add(tree);
+    });
+    g.add(wg);
   }
 
   // ground the whole block (ground plane sits slightly below 0)
@@ -2228,11 +2310,11 @@ function applyRealLookToFootprint(THREE, footprint, spec, opts) {
 }
 
 /* === index.js === */
-/* BethGettysburgRealLookPack v1.1.0 — public API */
+/* BethGettysburgRealLookPack v1.2.1 — public API */
 
 
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.1';
 
 function countTriangles(group) {
   let tris = 0;

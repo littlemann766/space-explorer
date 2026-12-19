@@ -2799,6 +2799,24 @@ function getSolidGroundStats() {
 
     state.grid = grid;
     state.roadIndex = roadIndex;
+    try {
+      var _vec146 = window.P102 && P102.vec;
+      var _elevCnt146 = (window.P108 && P108.chunks) ? Object.keys(P108.chunks).length : 0;
+      var _loaded146 = (window.P108 && P108.elevTileLoaded) ? !!P108.elevTileLoaded(lat0, lon0) : true;
+      var _raw146 = window.P108 && (P108.getRawElevAt || P108.getElevAt);
+      var _alt146 = _raw146 ? _raw146(lat0, lon0) : baseAlt;
+      state.sync.markSynced({
+        lat: lat0,
+        lon: lon0,
+        originLat: _vec146 && _vec146.originLat != null ? _vec146.originLat : lat0,
+        originLon: _vec146 && _vec146.originLon != null ? _vec146.originLon : lon0,
+        roadRevision: _vec146 && _vec146.roads ? _vec146.roads.length : 0,
+        tileKey: (_vec146 && _vec146.tileKey) || '',
+        elevChunkCount: _elevCnt146,
+        elevOriginLoaded: _loaded146,
+        elevOriginAlt: _alt146
+      }, true, false);
+    } catch (_) {}
     return { grid: grid, roadIndex: roadIndex };
   }
 
