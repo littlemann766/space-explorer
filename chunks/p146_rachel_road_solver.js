@@ -1,4 +1,4 @@
-/* RachelWorldRoadSolver v1.1.0 — Worldwide Road & Terrain Surface Perfection Solver
+/* RachelWorldRoadSolver v1.2.0 — Worldwide Road & Terrain Surface Perfection Solver
  * Pure JS, zero-dependency, 60 fps IIFE for Space Explorer.
  * Exposes window.RachelWorldRoadSolver and globalThis.RachelWorldRoadSolver.
  * Built by build_pack.mjs — do not edit directly; edit src/*.js instead.
@@ -6,8 +6,8 @@
 (function (root) {
   'use strict';
 
-/* src/constants.js — Shared coordinate & road constants for RachelWorldRoadSolver v1.1.0 */
-var VERSION = '1.1.0';
+/* src/constants.js — Shared coordinate & road constants for RachelWorldRoadSolver v1.2.0 */
+var VERSION = '1.2.0';
 var DEG = Math.PI / 180;
 var RAD = 180 / Math.PI;
 var M_LAT = 111132.0;
@@ -2099,6 +2099,583 @@ function clearRoadProfileCache(allRoads) {
   _brFallbackCache = null;
 }
 
+/* src/solid_ground.js — RachelWorldRoadSolver v1.2.0: Global Solid Road & Solid Terrain Floor
+   solveSolidWorldGroundY(lat, lon, ctx) -> detailed result object
+   getSolidWorldGroundY(lat, lon, ctx)   -> finite number y
+   clampVehicleToSolidFloor(vehicleState, solidY, opts) -> frame-to-frame floor guard
+   Fixes invisible holes: DEM tile-missing fallbacks (p108:95 returns P102.elev.h0 or 0), NaN/Infinity,
+   Terrarium no-data (-32768), negative spikes, and road-corridor terrain trenches (p129:400-417 -0.68 m,
+   solver carve -0.38 m) that vehicles standing on the carved ground mesh can sink into. */
+
+var SOLID_DEFAULTS = {
+  anchorCellM: 48,            /* spatial anchor cache cell size */
+  anchorMax: 6000,            /* max cached anchors */
+  neighborRadiusM: 28,        /* neighborhood ring radius for seam/hole checks */
+  zeroDropBelowM: 20,
+  lowZeroGapM: 0.3,
+  clusterTolM: 12,
+  deckSampleStepM: 10,
+  holeFillSafetyM: 0.12,      /* reconstructed holes sit a hair above the fit so interpolation error never dips below terrain */
+  clusterTolMaxM: 45,            /* neighbourhood samples within this of the densest cluster centre are trusted */           /* |sample|~0 but neighbourhood consistently >=0.3 m away (coast / basin) => dropout */         /* |sample| < 0.5 and neighborhood median above this => missing-tile dropout */
+  spikeDropM: 30,             /* sample more than this below neighborhood median => sinkhole spike */
+  spikeHighM: 60,             /* sample more than this above neighborhood median => spike up */
+  nodataBelowM: -450,         /* below lowest land on Earth (~ -430 m) => invalid */
+  roadShoulderMarginM: 3.0,   /* within halfWidth + this counts as on the road deck */
+  trenchBandExtraM: 14.0,     /* trench influence band outside the shoulder */
+  groundDeckClearanceM: 0.0,  /* road deck sits at sanitized terrain (mesh road is +0.10..0.14 visual only) */
+  maxDropRateMps: 14.0,       /* clamp helper: max downward floor speed when not airborne */
+  maxRiseRateMps: 40.0
+};
+
+var _solidAnchors = new Map();
+var _solidLast = { y: null, lat: 0, lon: 0 };
+var _solidStats = { queries: 0, holesFixed: 0, trenchLifts: 0 };
+
+function sgFinite(v) { return typeof v === 'number' && isFinite(v); }
+
+function sgMedian(arr) {
+  if (!arr.length) return null;
+  var a = arr.slice().sort(function (p, q) { return p - q; });
+  var m = a.length >> 1;
+  return a.length % 2 ? a[m] : 0.5 * (a[m - 1] + a[m]);
+}
+
+function sgAnchorKey(lat, lon) {
+  var mLon = mLonAt(lat);
+  var cx = Math.floor(lon * mLon / SOLID_DEFAULTS.anchorCellM);
+  var cy = Math.floor(lat * M_LAT / SOLID_DEFAULTS.anchorCellM);
+  return cx + ',' + cy;
+}
+
+function sgStoreAnchor(lat, lon, y) {
+  if (_solidAnchors.size >= SOLID_DEFAULTS.anchorMax) {
+    var first = _solidAnchors.keys().next().value;
+    _solidAnchors.delete(first);
+  }
+  _solidAnchors.set(sgAnchorKey(lat, lon), { y: y, lat: lat, lon: lon });
+  _solidLast.y = y; _solidLast.lat = lat; _solidLast.lon = lon;
+}
+
+/* Find a fallback elevation from anchors near (lat, lon): inverse-distance weighted over nearby cells */
+function sgAnchorLookup(lat, lon) {
+  var mLon = mLonAt(lat);
+  var cx = Math.floor(lon * mLon / SOLID_DEFAULTS.anchorCellM);
+  var cy = Math.floor(lat * M_LAT / SOLID_DEFAULTS.anchorCellM);
+  for (var ring = 0; ring <= 6; ring++) {
+    var wSum = 0, ySum = 0, n = 0;
+    for (var dy = -ring; dy <= ring; dy++) {
+      for (var dx = -ring; dx <= ring; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
+        var a = _solidAnchors.get((cx + dx) + ',' + (cy + dy));
+        if (!a) continue;
+        var d = Math.hypot((a.lon - lon) * mLon, (a.lat - lat) * M_LAT) + 1;
+        var w = 1 / (d * d);
+        wSum += w; ySum += w * a.y; n++;
+      }
+    }
+    if (n > 0) return ySum / wSum;
+  }
+  return _solidLast.y;
+}
+
+
+function sgCubicAtOrigin(pts) {
+  /* Least-squares cubic surface, value at the query point (origin) = constant term.
+     Handles curvature of mountain terrain and asymmetric stencils around missing tiles. */
+  if (!pts || pts.length < 10) return null;
+  var N = 10;
+  var A = [], i, j, k;
+  for (i = 0; i < N; i++) { A.push(new Array(N + 1).fill(0)); }
+  for (i = 0; i < pts.length; i++) {
+    var e = pts[i].e / 100, n = pts[i].n / 100;
+    var basis = [1, e, n, e * e, n * n, e * n, e * e * e, n * n * n, e * e * n, e * n * n];
+    for (j = 0; j < N; j++) {
+      for (k = 0; k < N; k++) A[j][k] += basis[j] * basis[k];
+      A[j][N] += basis[j] * pts[i].v;
+    }
+  }
+  for (var col = 0; col < N; col++) {
+    var piv = col;
+    for (var r = col + 1; r < N; r++) if (Math.abs(A[r][col]) > Math.abs(A[piv][col])) piv = r;
+    if (Math.abs(A[piv][col]) < 1e-9) return null;
+    var tmp = A[col]; A[col] = A[piv]; A[piv] = tmp;
+    for (var r2 = col + 1; r2 < N; r2++) {
+      var f = A[r2][col] / A[col][col];
+      for (var c2 = col; c2 <= N; c2++) A[r2][c2] -= f * A[col][c2];
+    }
+  }
+  var x = new Array(N).fill(0);
+  for (var b = N - 1; b >= 0; b--) {
+    var acc = A[b][N];
+    for (var c3 = b + 1; c3 < N; c3++) acc -= A[b][c3] * x[c3];
+    x[b] = acc / A[b][b];
+  }
+  return sgFinite(x[0]) ? x[0] : null;
+}
+
+function sgQuadAtOrigin(pts) {
+  /* Least-squares quadratic v = a + b e + c n + d e^2 + f n^2 + g e n, value at origin = a.
+     Falls back to null if the stencil is degenerate. */
+  if (!pts || pts.length < 6) return null;
+  var N = 6;
+  var A = [], i, j, k;
+  for (i = 0; i < N; i++) { A.push([0, 0, 0, 0, 0, 0, 0]); }
+  for (i = 0; i < pts.length; i++) {
+    var e = pts[i].e / 100, n = pts[i].n / 100; /* scaled for conditioning */
+    var basis = [1, e, n, e * e, n * n, e * n];
+    for (j = 0; j < N; j++) {
+      for (k = 0; k < N; k++) A[j][k] += basis[j] * basis[k];
+      A[j][N] += basis[j] * pts[i].v;
+    }
+  }
+  for (var col = 0; col < N; col++) {
+    var piv = col;
+    for (var r = col + 1; r < N; r++) if (Math.abs(A[r][col]) > Math.abs(A[piv][col])) piv = r;
+    if (Math.abs(A[piv][col]) < 1e-6) return null;
+    var tmp = A[col]; A[col] = A[piv]; A[piv] = tmp;
+    for (var r2 = col + 1; r2 < N; r2++) {
+      var f = A[r2][col] / A[col][col];
+      for (var c2 = col; c2 <= N; c2++) A[r2][c2] -= f * A[col][c2];
+    }
+  }
+  var x = [0, 0, 0, 0, 0, 0];
+  for (var b = N - 1; b >= 0; b--) {
+    var acc = A[b][N];
+    for (var c3 = b + 1; c3 < N; c3++) acc -= A[b][c3] * x[c3];
+    x[b] = acc / A[b][b];
+  }
+  return sgFinite(x[0]) ? x[0] : null;
+}
+
+function sgRaw(rawElevFn, lat, lon) {
+  if (typeof rawElevFn !== 'function') return undefined;
+  try { return rawElevFn(lat, lon); } catch (e) { return undefined; }
+}
+
+function sgIsNoData(v) {
+  return !sgFinite(v) || v < SOLID_DEFAULTS.nodataBelowM || v > 9000;
+}
+
+/* Sanitize raw DEM at (lat, lon). Returns { y, clampedHole, holeDepthM, source, raw } */
+function sanitizeTerrainY(lat, lon, ctx) {
+  var c = ctx || {};
+  var rawElevFn = c.rawElevFn || null;
+  var raw = sgRaw(rawElevFn, lat, lon);
+  var R = SOLID_DEFAULTS.neighborRadiusM;
+  var mLon = mLonAt(lat);
+  var dLat = R / M_LAT, dLon = R / mLon;
+  var neigh = [];
+  var dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  /* Stencil: several rings including both edges of a whole missing tile (~80 m wide in tests). */
+  var rings = [R, R * 2, R * 3.5, R * 5, R * 7];
+  /* neighPts: { e, n, v } in local metres, for plane reconstruction */
+  var neighPts = [];
+  for (var ri = 0; ri < rings.length; ri++) {
+    for (var i = 0; i < dirs.length; i++) {
+      var pe = dirs[i][1] * rings[ri], pn = dirs[i][0] * rings[ri];
+      var v = sgRaw(rawElevFn, lat + pn / M_LAT, lon + pe / mLon);
+      if (!sgIsNoData(v)) { neigh.push(v); neighPts.push({ e: pe, n: pn, v: v }); }
+    }
+  }
+  /* Robust reference = centre of the densest elevation cluster among neighbourhood samples
+     (ties -> the lower cluster, since DEM defects here are dropouts to 0 / -50 / -32768 or spikes).
+     Works whether defects are a minority or a majority, above sea level or in below-sea basins. */
+  var clusterTol = SOLID_DEFAULTS.clusterTolM;
+  {
+    var sAll = neigh.filter(function (q) { return Math.abs(q) >= 0.05 && q > -100; }).sort(function (p, q) { return p - q; });
+    if (sAll.length < 4) sAll = neigh.slice().sort(function (p, q) { return p - q; });
+    var q1 = sAll[Math.floor(sAll.length * 0.25)], q3 = sAll[Math.floor(sAll.length * 0.75)];
+    clusterTol = Math.min(SOLID_DEFAULTS.clusterTolMaxM, Math.max(clusterTol, 1.5 * (q3 - q1) + 4));
+  }
+  if (neigh.length >= 3) {
+    var sortedC = neigh.slice().sort(function (p, q) { return p - q; });
+    /* Exact-0 fallback samples are ambiguous at low coasts: if any trusted-looking sample sits
+       clearly away from 0 (>= lowZeroGapM), exclude the ~0 samples from cluster selection. */
+    var anyAway = false;
+    for (var ai = 0; ai < sortedC.length; ai++) if (Math.abs(sortedC[ai]) >= SOLID_DEFAULTS.lowZeroGapM) { anyAway = true; break; }
+    if (anyAway) {
+      var noZero = [];
+      for (var zi = 0; zi < sortedC.length; zi++) if (Math.abs(sortedC[zi]) >= 0.05 || Math.abs(sortedC[zi]) >= SOLID_DEFAULTS.lowZeroGapM) noZero.push(sortedC[zi]);
+      /* keep samples that are not ~0 */
+      noZero = [];
+      for (var zj = 0; zj < sortedC.length; zj++) if (Math.abs(sortedC[zj]) >= 0.05) noZero.push(sortedC[zj]);
+      if (noZero.length >= 2) sortedC = noZero;
+    }
+    var bestLo = 0, bestCount = 0;
+    for (var ci = 0; ci < sortedC.length; ci++) {
+      var cnt = 0;
+      for (var cj = ci; cj < sortedC.length && sortedC[cj] - sortedC[ci] <= clusterTol; cj++) cnt++;
+      if (cnt > bestCount) { bestCount = cnt; bestLo = ci; }
+    }
+    var cluster = sortedC.slice(bestLo, bestLo + bestCount);
+    var ref = sgMedian(cluster);
+    var filtered = [];
+    var keptPts = [];
+    for (var fi = 0; fi < neighPts.length; fi++) {
+      var nv = neighPts[fi].v;
+      if (Math.abs(nv - ref) > clusterTol) continue;
+      if (Math.abs(nv) < 0.05 && Math.abs(ref) >= SOLID_DEFAULTS.lowZeroGapM) continue;
+      filtered.push(nv);
+      keptPts.push(neighPts[fi]);
+    }
+    if (filtered.length >= 2) { neigh = filtered; neighPts = keptPts; }
+    var clusterRef = ref;
+  }
+  var med = neigh.length ? sgMedian(neigh) : null;
+  if (typeof clusterRef === 'number' && sgFinite(clusterRef)) med = clusterRef;
+  var result = { y: 0, clampedHole: false, holeDepthM: 0, source: 'raw', raw: raw };
+
+  var bad = sgIsNoData(raw);
+  if (!bad && med != null && neigh.length >= 3) {
+    /* Missing-tile dropout: sample is ~0 while surroundings are well above sea level (never triggers for
+       legitimate sea-level coasts or below-sea basins, whose neighbours are also low). */
+    /* Also catches 0-dropouts at low coasts (median ~0.5..20) and below-sea basins (median << 0),
+       where the sample is exactly the fallback 0 but the neighbourhood is consistently elsewhere. */
+    if (Math.abs(raw) < 0.05 && (med > SOLID_DEFAULTS.zeroDropBelowM ||
+        (Math.abs(med - raw) > SOLID_DEFAULTS.lowZeroGapM && Math.abs(med) > SOLID_DEFAULTS.lowZeroGapM))) bad = 'zero_dropout';
+    else if (raw < med - SOLID_DEFAULTS.spikeDropM) bad = 'negative_spike';
+    else if (neigh.length >= 3 && Math.abs(raw - med) > Math.max(SOLID_DEFAULTS.clusterTolM + 3,
+        2.5 * (Math.max.apply(null, neigh) - Math.min.apply(null, neigh)) + 3)) bad = 'cluster_outlier';
+    else if (raw > med + SOLID_DEFAULTS.spikeHighM && med < raw - SOLID_DEFAULTS.spikeHighM) {
+      /* upward spike: only if neighbours are mutually consistent */
+      var spread = Math.max.apply(null, neigh) - Math.min.apply(null, neigh);
+      if (spread < SOLID_DEFAULTS.spikeHighM) bad = 'positive_spike';
+    }
+  }
+  if (!bad && med == null && !sgIsNoData(raw)) {
+    /* no valid neighbours: compare with anchors */
+    var anc = sgAnchorLookup(lat, lon);
+    if (anc != null && Math.abs(raw) < 0.05 && (anc > SOLID_DEFAULTS.zeroDropBelowM ||
+        (Math.abs(anc - raw) > SOLID_DEFAULTS.lowZeroGapM && Math.abs(anc) > SOLID_DEFAULTS.lowZeroGapM))) bad = 'zero_dropout';
+    else if (anc != null && raw < anc - SOLID_DEFAULTS.spikeDropM * 2) bad = 'negative_spike';
+  }
+
+  if (!bad && Math.abs(raw) < 0.05) {
+    /* Entire neighbourhood is the 0 fallback (whole tile missing/unloaded): trust spatial anchors. */
+    var allZero = neigh.length > 0;
+    for (var az = 0; az < neigh.length; az++) if (Math.abs(neigh[az]) >= 0.05) { allZero = false; break; }
+    if (allZero || neigh.length === 0) {
+      var ancAll = sgAnchorLookup(lat, lon);
+      if (ancAll != null && Math.abs(ancAll) >= SOLID_DEFAULTS.lowZeroGapM) {
+        bad = 'missing_tile_anchor';
+        var anchorFill = ancAll;
+      }
+    }
+  }
+  if (!bad) {
+    result.y = raw;
+    if (c.cacheAnchors !== false) sgStoreAnchor(lat, lon, raw);
+    return result;
+  }
+
+  /* Hole: rebuild from valid neighbours (median is robust to partial holes), else anchors */
+  var fill;
+  if (typeof anchorFill === 'number') { fill = anchorFill; result.source = 'anchor_cache'; }
+  else if (med != null && neigh.length >= 2) {
+    /* Least-squares plane through the valid neighbourhood, evaluated at the query point, so the
+       fill follows the local slope instead of sitting at the neighbourhood median. */
+    var plane = sgCubicAtOrigin(neighPts);
+    if (plane == null) plane = sgQuadAtOrigin(neighPts);
+    fill = (plane != null && Math.abs(plane - med) < SOLID_DEFAULTS.spikeDropM) ? plane : med;
+    result.source = plane != null ? 'neighborhood_quadratic' : 'neighborhood_median';
+  }
+  else {
+    var a2 = sgAnchorLookup(lat, lon);
+    if (a2 != null) { fill = a2; result.source = 'anchor_cache'; }
+    else if (sgFinite(c.fallbackY)) { fill = c.fallbackY; result.source = 'fallback'; }
+    else { fill = sgFinite(raw) && raw > SOLID_DEFAULTS.nodataBelowM ? raw : 0; result.source = 'last_resort'; }
+  }
+  if (sgFinite(fill) && result.source !== 'last_resort' && result.source !== 'anchor_cache') fill += SOLID_DEFAULTS.holeFillSafetyM;
+  result.y = fill;
+  result.clampedHole = true;
+  result.holeDepthM = sgFinite(raw) ? Math.max(0, fill - raw) : 0;
+  if (!sgFinite(raw)) result.holeDepthM = 0;
+  result.reason = bad === true ? 'invalid' : bad;
+  _solidStats.holesFixed++;
+  return result;
+}
+
+function sgRoadIsElevated(rd) {
+  if (!rd) return false;
+  var L = rd.layer != null ? Number(rd.layer) : 0;
+  return !!(rd.bridge || rd.brunnel === 'bridge' || (isFinite(L) && L >= 1));
+}
+
+/* Closest point on a road polyline to (lat, lon). Returns { d, seg, t } in meters. */
+function sgClosestOnRoad(rd, lat, lon) {
+  var pts = rd.pts;
+  var mLon = mLonAt(lat);
+  var best = { d: Infinity, seg: 0, t: 0 };
+  for (var j = 0; j < pts.length - 1; j++) {
+    var a = pts[j], b = pts[j + 1];
+    var ax = (a[1] - lon) * mLon, ay = (a[0] - lat) * M_LAT;
+    var bx = (b[1] - lon) * mLon, by = (b[0] - lat) * M_LAT;
+    var dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+    if (l2 < 1e-9) continue;
+    var t = clamp(-(ax * dx + ay * dy) / l2, 0, 1);
+    var px = ax + dx * t, py = ay + dy * t;
+    var d = Math.hypot(px, py);
+    if (d < best.d) { best.d = d; best.seg = j; best.t = t; }
+  }
+  return best;
+}
+
+/* Deck elevation (absolute m ASL) of road rd at (seg, t). Bridges/ramps use solved v1.1.0 profiles. */
+
+/* Bridge/ramp profiles are solved per road VERTEX. Sparse polylines (e.g. a bridge with only 2 pts)
+   would otherwise interpolate straight between abutments at ground level. Densify a copy (<= ~10 m
+   spacing) and map (seg, t) onto the densified vertex index. Cached per road object. */
+var _sgDenseCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+function sgDensifyRoad(rd, stepM) {
+  if (_sgDenseCache && _sgDenseCache.has(rd)) return _sgDenseCache.get(rd);
+  var pts = rd.pts;
+  var out = [], map = []; /* map[i] = densified index of original vertex i */
+  for (var i = 0; i < pts.length - 1; i++) {
+    var a = pts[i], b = pts[i + 1];
+    var mLon = mLonAt((a[0] + b[0]) / 2);
+    var len = Math.hypot((b[1] - a[1]) * mLon, (b[0] - a[0]) * M_LAT);
+    var n = Math.max(1, Math.ceil(len / stepM));
+    map.push(out.length);
+    for (var k = 0; k < n; k++) {
+      var u = k / n;
+      out.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]);
+    }
+  }
+  map.push(out.length);
+  out.push([pts[pts.length - 1][0], pts[pts.length - 1][1]]);
+  var copy = {};
+  for (var key in rd) copy[key] = rd[key];
+  copy.pts = out;
+  var res = { road: copy, map: map, changed: out.length !== pts.length };
+  if (_sgDenseCache) _sgDenseCache.set(rd, res);
+  return res;
+}
+function sgSolvedDeckAt(rd, seg, t, roads, rawElevFn, c) {
+  var d = sgDensifyRoad(rd, SOLID_DEFAULTS.deckSampleStepM);
+  if (!d.changed) return solveRoadProfileAtSegment(rd, seg, t, roads, rawElevFn, c.profileOpts);
+  var i0 = d.map[seg], i1 = d.map[Math.min(seg + 1, d.map.length - 1)];
+  var idx = i0 + (i1 - i0) * (t || 0);
+  var denseRoads = [];
+  var src = roads && roads.length ? roads : [rd];
+  for (var j = 0; j < src.length; j++) {
+    var r2 = src[j];
+    if (!r2 || !r2.pts) continue;
+    denseRoads.push(r2 === rd ? d.road : ((sgRoadIsElevated(r2) || brIsRamp(r2)) ? sgDensifyRoad(r2, SOLID_DEFAULTS.deckSampleStepM).road : r2));
+  }
+  if (denseRoads.indexOf(d.road) < 0) denseRoads.push(d.road);
+  return solveBridgeAndRampY(d.road, idx, denseRoads, rawElevFn, c.profileOpts);
+}
+
+function sgDeckY(rd, seg, t, roads, rawElevFn, terrainY, c) {
+  var elevated = sgRoadIsElevated(rd);
+  var isRamp = brIsRamp(rd);
+  if ((elevated || isRamp) && c.useSolvedProfiles !== false) {
+    var y = sgSolvedDeckAt(rd, seg, t, roads, rawElevFn, c);
+    if (sgFinite(y)) return y;
+  }
+  return terrainY + SOLID_DEFAULTS.groundDeckClearanceM;
+}
+
+/**
+ * solveSolidWorldGroundY(lat, lon, ctx) -> {
+ *   y, terrainY, roadDeckY, onRoad, road, layer, clampedHole, holeDepthM, source, trenchLifted, rawTerrainY
+ * }
+ * ctx (all optional): {
+ *   rawElevFn(lat, lon), roads (Space Explorer road objects { pts:[[lat,lon]], ... }),
+ *   headingRad, vehicleY (current vehicle elevation, used to choose layer at underpasses),
+ *   currentLayer, prevRoad, x, z, originLat, originLon (if lat/lon are local meters, set ctx.useXZ),
+ *   useXZ, fallbackY, cacheAnchors
+ * }
+ * If called as solveSolidWorldGroundY(x, z, ctx) with ctx.useXZ === true, x/z are local meters
+ * relative to ctx.originLat/originLon.
+ */
+function solveSolidWorldGroundY(lat, lon, ctx) {
+  var c = ctx || {};
+  _solidStats.queries++;
+  if (c.useXZ) {
+    var oLat = sgFinite(c.originLat) ? c.originLat : 0;
+    var oLon = sgFinite(c.originLon) ? c.originLon : 0;
+    var ll = xzToLatLon(lat, lon, oLat, oLon);
+    lat = ll.lat; lon = ll.lon;
+  }
+  var rawElevFn = c.rawElevFn;
+  if (!rawElevFn && typeof c.getRawElevAt === 'function') rawElevFn = c.getRawElevAt;
+  var cc = c;
+  if (rawElevFn !== c.rawElevFn) { cc = {}; for (var kk in c) cc[kk] = c[kk]; cc.rawElevFn = rawElevFn; }
+
+  var san = sanitizeTerrainY(lat, lon, cc);
+  var terrainY = san.y;
+  var roads = c.roads || null;
+
+  var res = {
+    y: terrainY,
+    terrainY: terrainY,
+    rawTerrainY: san.raw,
+    roadDeckY: null,
+    onRoad: false,
+    road: null,
+    layer: 0,
+    clampedHole: san.clampedHole,
+    holeDepthM: san.holeDepthM,
+    trenchLifted: false,
+    source: san.clampedHole ? ('terrain_' + san.source) : 'terrain'
+  };
+  if (!roads || !roads.length) return sgFinish(res);
+
+  /* Gather nearby roads */
+  var bestGround = null;     /* nearest ground-level road (layer 0, not bridge) */
+  var bestElevated = null;   /* nearest elevated bridge/deck whose footprint covers the point */
+  var vehY = sgFinite(c.vehicleY) ? c.vehicleY : (sgFinite(c.elevY) ? c.elevY : null);
+  var margin = sgFinite(c.roadShoulderMarginM) ? c.roadShoulderMarginM : SOLID_DEFAULTS.roadShoulderMarginM;
+  var trenchBand = SOLID_DEFAULTS.trenchBandExtraM;
+
+  for (var i = 0; i < roads.length; i++) {
+    var rd = roads[i];
+    if (!rd || !rd.pts || rd.pts.length < 2) continue;
+    if (rd.tunnel || rd.brunnel === 'tunnel' || (rd.layer != null && Number(rd.layer) < 0)) continue;
+    var cp = sgClosestOnRoad(rd, lat, lon);
+    var hw = estimateRoadHalfWidth(rd);
+    if (cp.d > hw + margin + trenchBand) continue;
+    var elevated = sgRoadIsElevated(rd);
+    var item = { rd: rd, d: cp.d, seg: cp.seg, t: cp.t, hw: hw, elevated: elevated };
+    if (elevated) {
+      if (!bestElevated || cp.d - hw < bestElevated.d - bestElevated.hw) bestElevated = item;
+    } else {
+      if (!bestGround || cp.d - hw < bestGround.d - bestGround.hw) bestGround = item;
+    }
+  }
+
+  /* Decide which surface the vehicle is on */
+  var chosen = null;
+  var wantLayer = c.currentLayer;
+  if (bestElevated && bestElevated.d <= bestElevated.hw + margin) {
+    var deckE = sgDeckY(bestElevated.rd, bestElevated.seg, bestElevated.t, roads, rawElevFn, terrainY, c);
+    var onGroundBelow = bestGround && bestGround.d <= bestGround.hw + margin;
+    var preferGround = false;
+    if (wantLayer != null && Number(wantLayer) <= 0 && onGroundBelow) preferGround = true;
+    else if (vehY != null && onGroundBelow) {
+      /* vehicle elevation closer to ground deck than to elevated deck => driving underneath */
+      if (Math.abs(vehY - terrainY) + 1.5 < Math.abs(vehY - deckE)) preferGround = true;
+    } else if (vehY == null && wantLayer == null && onGroundBelow && c.preferElevated !== true) {
+      /* No layer info: keep the vehicle on the ground road beneath (never snap a street up onto a bridge). */
+      preferGround = true;
+    }
+    if (!preferGround) { chosen = bestElevated; chosen.deck = deckE; }
+  }
+
+  var trenchCandidate = null;
+  if (!chosen) {
+    if (bestGround && bestGround.d <= bestGround.hw + margin) {
+      chosen = bestGround;
+      chosen.deck = sgDeckY(bestGround.rd, bestGround.seg, bestGround.t, roads, rawElevFn, terrainY, c);
+    } else if (bestElevated && bestElevated.d <= bestElevated.hw + margin + trenchBand) {
+      trenchCandidate = null; /* beside a bridge: no ground trench from elevated decks */
+    }
+    if (!chosen) {
+      /* Trench band: carved corridor beside/under a ground road. Lift to the road deck if terrain is depressed. */
+      var near = null;
+      if (bestGround && bestGround.d <= bestGround.hw + margin + trenchBand) near = bestGround;
+      if (near) trenchCandidate = near;
+    }
+  }
+
+  if (chosen) {
+    var deck = chosen.deck;
+    res.onRoad = chosen.d <= chosen.hw + 0.35;
+    res.road = chosen.rd;
+    res.layer = chosen.rd.layer != null ? Number(chosen.rd.layer) || 0 : (chosen.elevated ? 1 : 0);
+    res.roadDeckY = deck;
+    var floor = Math.max(terrainY, deck);
+    if (chosen.elevated || brIsRamp(chosen.rd)) floor = deck; /* bridge/ramp profile already respects terrain */
+    if (floor > terrainY + 1e-9 && !chosen.elevated) res.trenchLifted = false;
+    res.y = floor;
+    res.source = chosen.elevated ? 'bridge_deck' : (brIsRamp(chosen.rd) ? 'ramp_deck' : 'road_deck');
+    if (sgFinite(deck) && deck < terrainY - 0.01 && !chosen.elevated) res.y = terrainY;
+  } else if (trenchCandidate) {
+    var dDeck = sgDeckY(trenchCandidate.rd, trenchCandidate.seg, trenchCandidate.t, roads, rawElevFn, terrainY, c);
+    res.road = trenchCandidate.rd;
+    res.roadDeckY = dDeck;
+    /* Within the shoulder band the surface should be at least the road deck minus a small shoulder drop.
+       Beyond the shoulder, blend back to terrain across the embankment. */
+    var dist = trenchCandidate.d;
+    var inner = trenchCandidate.hw + margin;
+    var outer = inner + trenchBand;
+    var k = 1 - smoothstep(inner, outer, dist);
+    var target = dDeck - 0.12 * (1 - k) * 0; /* deck level inside band */
+    var blended = terrainY + (Math.max(terrainY, dDeck) - terrainY) * k;
+    if (blended > terrainY + 1e-9) { res.trenchLifted = true; _solidStats.trenchLifts++; }
+    res.y = Math.max(terrainY, blended);
+    res.source = res.trenchLifted ? 'road_shoulder_trench_fill' : 'terrain';
+  }
+  return sgFinish(res);
+}
+
+function sgFinish(res) {
+  if (!sgFinite(res.y)) {
+    var a = _solidLast.y;
+    res.y = sgFinite(a) ? a : 0;
+    res.clampedHole = true;
+    res.source = 'nonfinite_guard';
+  }
+  return res;
+}
+
+/* Numeric wrapper: returns the finite solid floor elevation y (meters ASL). */
+function getSolidWorldGroundY(lat, lon, ctx) {
+  return solveSolidWorldGroundY(lat, lon, ctx).y;
+}
+
+/**
+ * clampVehicleToSolidFloor(vehicleState, solidY, opts) -> { y, clamped, airborne, reason }
+ * vehicleState: { y, vy?, airborne?, dt? }  (y = vehicle bottom elevation, m ASL)
+ * - Never lets the vehicle end a frame below solidY.
+ * - Limits how fast the floor itself may drop between frames (opts.maxDropRateMps) so a one-frame
+ *   bad sample cannot yank the vehicle down; legitimate downhill driving is followed because the
+ *   solid floor is continuous. Airborne/jumping vehicles are allowed above the floor and land on it.
+ */
+function clampVehicleToSolidFloor(vehicleState, solidY, opts) {
+  var o = opts || {};
+  var st = vehicleState || {};
+  var y = sgFinite(st.y) ? st.y : solidY;
+  var dt = sgFinite(st.dt) ? Math.max(0, Math.min(0.25, st.dt)) : (sgFinite(o.dt) ? o.dt : 1 / 60);
+  var airborne = !!st.airborne;
+  var out = { y: y, clamped: false, airborne: airborne, reason: 'none' };
+  if (!sgFinite(solidY)) { out.reason = 'solidY_invalid'; return out; }
+
+  var key = o.key || '_default';
+  var prevFloor = _solidFloorPrev[key];
+  var floor = solidY;
+  if (sgFinite(prevFloor) && !o.disableRateLimit) {
+    var maxDrop = (sgFinite(o.maxDropRateMps) ? o.maxDropRateMps : SOLID_DEFAULTS.maxDropRateMps) * dt;
+    var maxRise = (sgFinite(o.maxRiseRateMps) ? o.maxRiseRateMps : SOLID_DEFAULTS.maxRiseRateMps) * dt;
+    if (floor < prevFloor - maxDrop) { floor = prevFloor - maxDrop; out.reason = 'floor_drop_limited'; }
+    /* Rising floors are never rate-limited: the floor must track the solid surface upward immediately. */
+  }
+  _solidFloorPrev[key] = floor;
+  out.floorY = floor;
+
+  if (!sgFinite(st.y)) { out.y = floor; out.clamped = true; out.reason = 'vehicle_y_invalid'; out.airborne = false; return out; }
+  if (y < floor) {
+    out.y = floor; out.clamped = true; out.airborne = false;
+    if (out.reason === 'none') out.reason = 'below_floor';
+  } else if (!airborne && y > floor && o.snapToFloor) {
+    out.y = floor;
+  }
+  return out;
+}
+var _solidFloorPrev = {};
+
+function resetSolidGroundCache() {
+  _solidAnchors.clear();
+  _solidLast.y = null;
+  _solidFloorPrev = {};
+  _solidStats.queries = 0; _solidStats.holesFixed = 0; _solidStats.trenchLifts = 0;
+}
+
+function getSolidGroundStats() {
+  return { queries: _solidStats.queries, holesFixed: _solidStats.holesFixed, trenchLifts: _solidStats.trenchLifts, anchors: _solidAnchors.size };
+}
+
   var RachelWorldRoadSolver = {
     VERSION: VERSION,
     DEFAULTS: DEFAULTS,
@@ -2142,7 +2719,16 @@ function clearRoadProfileCache(allRoads) {
     solveRoadProfileAtSegment: solveRoadProfileAtSegment,
     makeRoadProfileElevFn: makeRoadProfileElevFn,
     clearRoadProfileCache: clearRoadProfileCache,
-    BRIDGE_DEFAULTS: BRIDGE_DEFAULTS
+    BRIDGE_DEFAULTS: BRIDGE_DEFAULTS,
+
+    /* 7. v1.2.0 Global Solid Road & Solid Terrain Floor */
+    solveSolidWorldGroundY: solveSolidWorldGroundY,
+    getSolidWorldGroundY: getSolidWorldGroundY,
+    sanitizeTerrainY: sanitizeTerrainY,
+    clampVehicleToSolidFloor: clampVehicleToSolidFloor,
+    resetSolidGroundCache: resetSolidGroundCache,
+    getSolidGroundStats: getSolidGroundStats,
+    SOLID_DEFAULTS: SOLID_DEFAULTS
   };
 
   if (typeof window !== 'undefined') window.RachelWorldRoadSolver = RachelWorldRoadSolver;
@@ -2150,6 +2736,9 @@ function clearRoadProfileCache(allRoads) {
   if (typeof root !== 'undefined' && root) root.RachelWorldRoadSolver = RachelWorldRoadSolver;
   if (typeof module !== 'undefined' && module.exports) module.exports = RachelWorldRoadSolver;
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));
+
+
+/* RachelWorldRoadSolverHooks (v1.2.0 + Hook 6a/6b) */
 (function attachRachelWorldRoadSolverHooks() {
   'use strict';
 
@@ -2279,11 +2868,41 @@ function clearRoadProfileCache(allRoads) {
    * HOOK 3: p135_wave14i.js & p109_vehicles3d.js — Exact 4-Wheel Vehicle & Chase Cam
    * Replaces P135's blind (surfY = -eyeH + 0.10) and broken gl.camera.position=(0,0,0) check!
    * ========================================================================= */
+  function solidRawElevFn() {
+    return function (lat, lon) {
+      return (window.P108 && P108.getRawElevAt) ? P108.getRawElevAt(lat, lon) : NaN;
+    };
+  }
+  function solidRoads() {
+    return (window.P102 && P102.vec && P102.vec.roads) ? P102.vec.roads : [];
+  }
+  function solveSolidGroundHook(lat, lon, vehicleAlt, currentLayer) {
+    return S.solveSolidWorldGroundY(lat, lon, {
+      rawElevFn: solidRawElevFn(),
+      roads: solidRoads(),
+      vehicleY: vehicleAlt,
+      currentLayer: currentLayer
+    });
+  }
+  function sanitizeTerrainYHook(lat, lon, rawElevFn) {
+    return S.sanitizeTerrainY(lat, lon, { rawElevFn: rawElevFn || solidRawElevFn() });
+  }
+
   function applyExactVehicleAndCamera(gl, camState, latCar, lonCar, pAlt, eyeH) {
-    if (!state.grid || !gl || !gl.curMesh) return null;
+    if (!gl || !gl.curMesh) return null;
+    var localMinY = gl.curMesh.userData._p135LocalMinY || 0;
+    var _solid = solveSolidGroundHook(latCar, lonCar, pAlt, undefined);
+    if (!state.grid) {
+      var _clNoGrid = S.clampVehicleToSolidFloor({ y: _solid.y, dt: 1 / 60 }, _solid.y, { key: 'p135' });
+      var _surfNoGrid = _clNoGrid.y - pAlt - eyeH;
+      gl.curMesh.position.y = _surfNoGrid - localMinY;
+      return {
+        placement: { tireBottomY: _clNoGrid.y, pitchRad: 0, rollRad: 0, solid: _solid },
+        camera: null
+      };
+    }
     var carXZ = S.latLonToXZ(latCar, lonCar, state.grid.originLat, state.grid.originLon);
     var yaw = ((window.P109 && P109._vehAz != null) ? P109._vehAz : ((typeof SKY !== 'undefined' && SKY.az) || 0)) * (Math.PI / 180);
-    var localMinY = gl.curMesh.userData._p135LocalMinY || 0;
 
     var place = S.computeVehiclePlacement(carXZ.x, carXZ.z, yaw, 2.75, 1.78, {
       grid: state.grid,
@@ -2291,6 +2910,13 @@ function clearRoadProfileCache(allRoads) {
       localMinY: localMinY,
       preferElevY: pAlt - state.grid.baseAlt
     });
+
+    /* Hook 6b (v1.2.0): Clamp tire contact to the solid worldwide road/terrain floor */
+    var _solidLocal = _solid.y - state.grid.baseAlt;
+    if (!(place.tireBottomY >= _solidLocal)) place.tireBottomY = _solidLocal;
+    var _cl = S.clampVehicleToSolidFloor({ y: state.grid.baseAlt + place.tireBottomY, dt: 1 / 60 }, _solid.y, { key: 'p135' });
+    place.tireBottomY = _cl.y - state.grid.baseAlt;
+    place.solid = _solid;
 
     var worldSurfAlt = state.grid.baseAlt + place.tireBottomY;
     var surfYInCamFrame = worldSurfAlt - pAlt - eyeH;
@@ -2403,6 +3029,13 @@ function clearRoadProfileCache(allRoads) {
     solvedRoadY: solvedRoadY,
     solvedRoadProfile: solvedRoadProfile,
     matchActiveRoadSolved: matchActiveRoadSolved,
-    invalidateSolvedProfiles: invalidateSolvedProfiles
+    invalidateSolvedProfiles: invalidateSolvedProfiles,
+    /* v1.2.0 Hook 6a: Worldwide Solid Road & Terrain Floor */
+    solveSolidGround: solveSolidGroundHook,
+    getSolidWorldGroundY: function (lat, lon, vehicleAlt) { return solveSolidGroundHook(lat, lon, vehicleAlt).y; },
+    sanitizeTerrainY: sanitizeTerrainYHook,
+    clampVehicleToSolidFloor: S.clampVehicleToSolidFloor,
+    resetSolidGroundCache: S.resetSolidGroundCache,
+    getSolidGroundStats: S.getSolidGroundStats
   };
 })();

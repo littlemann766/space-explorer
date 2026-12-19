@@ -1,4 +1,4 @@
-/* BethGettysburgRealLookPack v1.0.1 - Street-View real-look 3D block for 1629 N Gettysburg Ave, Dayton, OH 45417
+/* BethGettysburgRealLookPack v1.1.0 - Street-View real-look 3D block for 1629 N Gettysburg Ave, Dayton, OH 45417
    Three.js r160 passed in as first argument | -Z forward, +Y up, meters, ground contact y = 0 | 100% procedural canvas textures */
 (function(global){
 "use strict";
@@ -669,16 +669,23 @@ function createBlueBackBuilding(THREE, opts) {
   const found = 0.32;
 
   // foundation skirt + main siding volume (slightly inset skirt reads as concrete base)
-  addBox(ctx, g, W + 0.08, found + 0.05, D + 0.08, L.foundation, 0, (found + 0.05) / 2, 0, 2);
-  addBox(ctx, g, W, H - found, D, L.siding.blue, 0, found + (H - found) / 2, 0, 2.2);
+  const proj = o.gableWing === false ? 0 : Math.min(2.6, D * 0.17);
+  const Dm = D - proj;              // main body depth (south wall recessed by proj)
+  const zc = proj / 2;              // body shifted back so the north wall stays at +D/2
+  const recZ = -D / 2 + proj;       // recessed south wall plane
+  addBox(ctx, g, W + 0.08, found + 0.05, Dm + 0.08, L.foundation, 0, (found + 0.05) / 2, zc, 2);
+  addBox(ctx, g, W, H - found, Dm, L.siding.blue, 0, found + (H - found) / 2, zc, 2.2);
 
   const rise = Math.max(0.9, D * 0.17);
-  addGableRoof(ctx, g, W, D, H, rise, 0.38, L.roof.shingleDark, L.siding.blue, L.trimWhite);
+  const roofGrp = new THREE.Group();
+  addGableRoof(ctx, roofGrp, W, Dm, H, rise, 0.38, L.roof.shingleDark, L.siding.blue, L.trimWhite);
+  roofGrp.position.z = zc;
+  g.add(roofGrp);
 
   const win = windowMat(ctx, true);
   const winDim = windowMat(ctx, false);
   // long facades (-Z front, +Z back)
-  const fz = -D / 2;
+  const fz = recZ;
   // Front facade: exactly 3 doors matching Street View
   //   left main entry | middle-left aluminum glass storage door | right main entry (porch light)
   const doorXs = [-W * 0.30, -W * 0.06, W * 0.27];
@@ -702,6 +709,9 @@ function createBlueBackBuilding(THREE, opts) {
   // 3) right main entry: solid door, crisp white trim, porch light above (glows at night)
   addDoor(ctx, g, 0.95, 2.08, doorDark, doorXs[2], 0, fz - 0.01, 'z', L.trimWhite);
   addPlainBox(ctx, g, 1.5, 0.14, 0.8, L.concrete, doorXs[2], 0.07, fz - 0.4);
+  // addDoor puts the slab behind its trim plate; overlay the dark slabs on the street side so they read dark
+  addPlainBox(ctx, g, 0.95, 2.08, 0.03, doorDark, doorXs[0], 1.04, fz - 0.05);
+  addPlainBox(ctx, g, 0.95, 2.08, 0.03, doorDark, doorXs[2], 1.04, fz - 0.05);
   const lampMat = new THREE.MeshStandardMaterial({ color: 0xfff4dc, roughness: 0.3, emissive: new THREE.Color(0xffdca0), emissiveIntensity: 0.05 });
   nightify(ctx, lampMat, 0.05, 2.2);
   addPlainBox(ctx, g, 0.16, 0.26, 0.14, L.black, doorXs[2], 2.45, fz - 0.08);
@@ -720,11 +730,45 @@ function createBlueBackBuilding(THREE, opts) {
     const small = (i % 3 === 2);
     addWindow(ctx, g, small ? 0.8 : 1.15, small ? 0.95 : 1.2, i % 3 === 0 ? winDim : win, x, 1.85, D / 2 + 0.01, 'z', L.trimWhite, 2, small ? 1 : 2);
   }
+  // v1.1.0: stepped / L-shaped powder-blue gable wing on the store-adjacent corner (local -X corner,
+  // which faces the gap toward the H&L Market after the block's 180-degree placement).
+  // The wing stays inside this building's own footprint: it fills the front strip in front of the
+  // recessed south wall, so the doors on the recessed wall stay open to the driveway.
+  if (o.gableWing !== false) {
+    const proj = Math.min(2.6, D * 0.17);
+    const wingW = Math.min(6.2, W * 0.22);
+    const wx0 = -W / 2, wx1 = -W / 2 + wingW, wcx = (wx0 + wx1) / 2;
+    const wz0 = recZ, wz1 = -D / 2;           // from recessed wall out to footprint front edge
+    const wcz = (wz0 + wz1) / 2, wingD = wz0 - wz1;
+    const wH = H + 0.15;
+    addBox(ctx, g, wingW + 0.08, found + 0.05, wingD + 0.04, L.foundation, wcx, (found + 0.05) / 2, wcz - 0.02, 2);
+    addBox(ctx, g, wingW, wH - found, wingD, L.siding.blue, wcx, found + (wH - found) / 2, wcz, 2.2);
+    // low-pitch gable roof, ridge along Z so the gable end faces south (-Z)
+    const rg = new THREE.Group();
+    const wrise = Math.max(0.7, wingW * 0.2);
+    addGableRoof(ctx, rg, wingD + 0.3, wingW, wH, wrise, 0.32, L.roof.shingleDark, L.siding.blue, L.trimWhite);
+    rg.rotation.y = Math.PI / 2;
+    rg.position.set(wcx, 0, wcz);
+    g.add(rg);
+    // 2 small windows on the south-facing gable end
+    addWindow(ctx, g, 0.8, 1.0, win, wcx - wingW * 0.24, 1.75, wz1 - 0.01, 'z', L.trimWhite, 2, 2);
+    addWindow(ctx, g, 0.8, 1.0, winDim, wcx + wingW * 0.24, 1.75, wz1 - 0.01, 'z', L.trimWhite, 2, 2);
+    // small window high in the gable
+    addWindow(ctx, g, 0.55, 0.45, winDim, wcx, wH + wrise * 0.38, wz1 - 0.02, 'z', L.trimWhite, 1, 1);
+    // side windows on the wing's outer (-X) wall
+    addWindow(ctx, g, 0.9, 1.05, win, wx0 - 0.01, 1.8, wcz, 'x', L.trimWhite, 2, 2);
+    g.userData.gableWing = { x0: wx0, x1: wx1, z0: wz1, z1: wz0 };
+  }
+
   // gable-end door
   addDoor(ctx, g, 0.92, 2.05, L.doorWhite, W / 2 + 0.01, 0, D * 0.15, 'x', L.trimWhite);
   // gable-end small windows
   addWindow(ctx, g, 0.9, 1.1, win, -W / 2 - 0.01, 1.85, -D * 0.2, 'x', L.trimWhite, 2, 2);
   addWindow(ctx, g, 0.9, 1.1, winDim, W / 2 + 0.01, 1.85, -D * 0.2, 'x', L.trimWhite, 2, 2);
+  // recessed south wall: wall-mounted AC / utility boxes beside the doors
+  addPlainBox(ctx, g, 0.7, 0.55, 0.35, L.acUnit, W * 0.34, 2.35, recZ - 0.18);
+  addPlainBox(ctx, g, 0.32, 0.46, 0.16, L.galv, -W * 0.36, 1.5, recZ - 0.08);
+  addPlainBox(ctx, g, 0.06, 1.1, 0.06, L.galv, -W * 0.36, 0.6, recZ - 0.04);
   // utility meter + AC condenser on the back side
   addPlainBox(ctx, g, 0.35, 0.5, 0.18, L.galv, W * 0.3, 1.45, D / 2 + 0.09);
   addPlainBox(ctx, g, 0.08, 1.2, 0.08, L.galv, W * 0.3, 0.6, D / 2 + 0.06);
@@ -750,6 +794,64 @@ function createBlueBackBuilding(THREE, opts) {
 /* ================================================================
    HERO 2 — cream cinderblock market + pylon sign
    ================================================================ */
+/* Rounded curved white barrel awning: quarter-round shell from the front wall (-Z) curving
+   outward and down, open underneath, with a red/yellow sign band centered on the curved face.
+   Profile coordinates: u = distance out from the wall (-Z), v = height. */
+function addBarrelAwning(ctx, parent, len, cx, wallZ, text) {
+  const THREE = ctx.THREE;
+  const L = ctx.lib;
+  const R = 2.4, th = 0.1;
+  const topY = 3.9;
+  const white = new THREE.MeshStandardMaterial({ color: 0xf3f2ee, roughness: 0.55, side: THREE.DoubleSide });
+  const grp = new THREE.Group();
+  grp.position.set(cx, topY, wallZ);
+  // arc centre at (0, -R): top of arc touches the wall at v = 0, front lip at (R, -R)
+  const shape = new THREE.Shape();
+  shape.absarc(0, -R, R, Math.PI / 2, 0, true);
+  shape.absarc(0, -R, R - th, 0, Math.PI / 2, false);
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: len, bevelEnabled: false, curveSegments: 24 });
+  geo.translate(0, 0, -len / 2);
+  geo.rotateY(Math.PI / 2); // u -> -Z (outward), extrusion axis -> X
+  grp.add(new THREE.Mesh(geo, white));
+  // closed curved end panels
+  const endShape = new THREE.Shape();
+  endShape.moveTo(0, 0);
+  endShape.absarc(0, -R, R, Math.PI / 2, 0, true);
+  endShape.lineTo(0, -R);
+  endShape.closePath();
+  for (const sx of [-1, 1]) {
+    const eg = new THREE.ShapeGeometry(endShape, 24);
+    eg.rotateY(Math.PI / 2);
+    const em = new THREE.Mesh(eg, white);
+    em.position.x = sx * len / 2;
+    grp.add(em);
+  }
+  // sign band on the curved face, centred around 45 degrees
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 160;
+  const g2 = c.getContext('2d');
+  g2.fillStyle = '#c8202a'; g2.fillRect(0, 0, 1024, 160);
+  g2.fillStyle = '#f2c21a'; g2.fillRect(150, 0, 724, 160);
+  g2.fillStyle = '#ffffff'; g2.fillRect(150, 0, 10, 160); g2.fillRect(864, 0, 10, 160);
+  g2.fillStyle = '#1d4fa8'; g2.font = '900 112px Arial, sans-serif'; g2.textAlign = 'center'; g2.textBaseline = 'middle';
+  g2.fillText(text, 512, 84);
+  const tex = L.T(c, 1, 1, true);
+  const bm = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, emissive: new THREE.Color(0xffffff), emissiveMap: tex, emissiveIntensity: 0.04 });
+  nightify(ctx, bm, 0.04, 1.0);
+  const bandW = Math.min(len * 0.4, 9), bandH = 1.05;
+  const phi = Math.PI / 4; // from horizontal front
+  const rr = R + 0.03;
+  const band = new THREE.Mesh(new THREE.PlaneGeometry(bandW, bandH), bm);
+  band.position.set(0, -R + rr * Math.sin(phi), -rr * Math.cos(phi));
+  band.rotation.x = phi - Math.PI;
+  band.rotateZ(Math.PI);
+  grp.add(band);
+  // white front lip trim
+  addPlainBox(ctx, grp, len + 0.04, 0.16, 0.06, L.trimWhite, 0, -R + 0.02, -R + th / 2);
+  parent.add(grp);
+  return grp;
+}
+
 function createMarketStore(THREE, opts) {
   const o = opts || {};
   const ctx = createContext(THREE, o);
@@ -761,7 +863,16 @@ function createMarketStore(THREE, opts) {
   const g = new THREE.Group();
 
   addBox(ctx, g, W + 0.06, 0.25, D + 0.06, L.foundation, 0, 0.125, 0, 2);
-  addBox(ctx, g, W, H, D, L.cmu.cream, 0, H / 2, 0, 3.25);
+  addBox(ctx, g, W, H, D, L.cmu.gray, 0, H / 2, 0, 3.25);
+  // cream/beige painted back wall (+Z) and west wall (+X, facing the gap to the blue building)
+  addPlainBox(ctx, g, W + 0.03, H - 0.05, 0.03, L.cmu.cream, 0, H / 2, D / 2 + 0.015);
+  addPlainBox(ctx, g, 0.03, H - 0.05, D + 0.03, L.cmu.cream, W / 2 + 0.015, H / 2, 0);
+  // bold bright red horizontal stripe wrapping the upper walls
+  const stripeY = H - 1.25, stripeH = 0.55;
+  addPlainBox(ctx, g, W + 0.08, stripeH, 0.04, L.red, 0, stripeY, -D / 2 - 0.02);
+  addPlainBox(ctx, g, W + 0.08, stripeH, 0.04, L.red, 0, stripeY, D / 2 + 0.04);
+  addPlainBox(ctx, g, 0.04, stripeH, D + 0.08, L.red, -W / 2 - 0.02, stripeY, 0);
+  addPlainBox(ctx, g, 0.04, stripeH, D + 0.08, L.red, W / 2 + 0.04, stripeY, 0);
   // thin dark-charcoal trim band near roofline
   addPlainBox(ctx, g, W + 0.06, 0.32, D + 0.06, L.charcoalBand, 0, H - 0.62, 0);
   // parapet cap + flat membrane roof
@@ -786,10 +897,8 @@ function createMarketStore(THREE, opts) {
     addPlainBox(ctx, g, W * 0.12, 1.5, 0.06, L.galv, W * off - W * 0.02, 1.75, frontZ);
     addPlainBox(ctx, g, W * 0.12 - 0.12, 1.38, 0.04, winM, W * off - W * 0.02, 1.75, frontZ - 0.03);
   }
-  // awning strip
-  const awn = addPlainBox(ctx, g, W * 0.62, 0.08, 1.3, L.trimWhite, -W * 0.02, 2.85, frontZ - 0.65);
-  awn.rotation.x = 0.12;
-  addPlainBox(ctx, g, W * 0.62, 0.22, 0.05, L.charcoalBand, -W * 0.02, 2.72, frontZ - 1.28);
+  // rounded curved white barrel-style awning spanning the storefront
+  addBarrelAwning(ctx, g, W * 0.8, -W * 0.02, frontZ, generic ? 'MARKET' : 'H&L MKT');
   // facade tagline (blue letters)
   const tag = genTextSafe(L, generic ? 'FRESH MEATS  •  GROCERIES' : 'BEST MEAT IN TOWN', '#2a55b8');
   signPlane(ctx, g, tag, Math.min(W * 0.42, 9), 0.7, W * 0.3, H - 1.45, frontZ - 0.03, Math.PI, null, true);
@@ -951,6 +1060,23 @@ function createRedBrickHouse(THREE, opts) {
   addBox(ctx, g, 1.3, 0.35, 0.5, L.concrete, pX + pW * 0.2, 0.175, pFront - 0.25, 2);
   addBox(ctx, g, 1.3, 0.18, 0.45, L.concrete, pX + pW * 0.2, 0.09, pFront - 0.7, 2);
 
+  // v1.1.0: small pitched front roof dormer with a white window on the front (south) roof slope.
+  // Ridge runs along Z, so the front slope faces -X locally (street side +X after the 180 placement).
+  {
+    const dx = -(W / 2) * 0.48;
+    const slopeAng = Math.atan2(rise, W / 2);
+    const surfY = wallTop + rise * (1 - Math.abs(dx) / (W / 2));
+    const dW = 1.7, dH = 1.45, dD = 2.0;
+    const dg = new THREE.Group();
+    addBox(ctx, dg, dD, dH, dW, L.siding.white, 0, dH / 2 - 0.3, 0, 1.2);
+    // dormer gable roof, ridge along X (outward)
+    const dr = new THREE.Group();
+    addGableRoof(ctx, dr, dD + 0.2, dW, dH - 0.3, 0.55, 0.18, L.roof.shingleBrown, L.siding.white, L.trimWhite);
+    dg.add(dr);
+    addWindow(ctx, dg, 0.85, 0.95, win, -dD / 2 - 0.01, dH / 2 - 0.15, 0, 'x', L.trimWhite, 2, 2);
+    dg.position.set(dx - 0.35, surfY, frontFace + bodyD * 0.36);
+    g.add(dg);
+  }
   g.userData.hero = 'red_brick_house';
   g.userData.footprint = { width: W, depth: D };
   return groundAndFinish(ctx, g, 'hero_red_brick_house');
@@ -1089,6 +1215,196 @@ function createGasStation(THREE, opts) {
   return groundAndFinish(ctx, g, 'hero_gas_station');
 }
 
+
+/* ================================================================
+   v1.1.0 HERO 5 — 1641 white 2-story cinderblock auto shop + red gabled shed
+   Front faces -Z. Fits the footprint width (X) x depth (Z).
+   ================================================================ */
+function createAutoShop(THREE, opts) {
+  const o = opts || {};
+  const ctx = createContext(THREE, o);
+  const L = ctx.lib;
+  const W = Number(o.width) > 0 ? Number(o.width) : 30;
+  const D = Number(o.depth) > 0 ? Number(o.depth) : 14.8;
+  const g = new THREE.Group();
+  const shopD = Math.min(D, 11.5);
+  const shopZ = (D - shopD) / 2 * -1 + 0; // front-aligned toward -Z? keep centered-back
+  const zc = D / 2 - shopD / 2;          // push shop to the back (+Z), shed/forecourt in front
+  const H = 6.6;
+  const white = L.cmu.white;
+  addBox(ctx, g, W + 0.08, 0.3, shopD + 0.08, L.foundation, 0, 0.15, zc, 2);
+  addBox(ctx, g, W, H, shopD, white, 0, H / 2, zc, 3.0);
+  // flat roof with parapet cap
+  addPlainBox(ctx, g, W + 0.2, 0.22, shopD + 0.2, L.trimWhite, 0, H + 0.11, zc);
+  addPlainBox(ctx, g, W - 0.2, 0.05, shopD - 0.2, L.roof.membrane, 0, H + 0.05, zc);
+  const fz = zc - shopD / 2;
+  const steel = windowMat(ctx, true);
+  const steelDim = windowMat(ctx, false);
+  // steel industrial multi-pane windows, two stories, on front and back
+  const n = Math.max(3, Math.round(W / 4.2));
+  for (const s of [-1, 1]) {
+    const z = s < 0 ? fz - 0.01 : zc + shopD / 2 + 0.01;
+    for (let i = 0; i < n; i++) {
+      const x = -W / 2 + (i + 0.5) * (W / n);
+      if (s < 0 && Math.abs(x + W * 0.05) < 1.0) continue; // entry door
+      addWindow(ctx, g, 1.7, 1.45, (i % 3 === 1) ? steelDim : steel, x, 1.95, z, 'z', L.steelDark, 3, 3);
+      addWindow(ctx, g, 1.7, 1.45, (i % 4 === 2) ? steelDim : steel, x, 4.85, z, 'z', L.steelDark, 3, 3);
+    }
+  }
+  for (const s of [-1, 1]) {
+    const m = Math.max(2, Math.round(shopD / 4));
+    for (let i = 0; i < m; i++) {
+      const z = zc - shopD / 2 + (i + 0.5) * (shopD / m);
+      addWindow(ctx, g, 1.6, 1.45, steel, s * (W / 2 + 0.01), 1.95, z, 'x', L.steelDark, 3, 3);
+      addWindow(ctx, g, 1.6, 1.45, steelDim, s * (W / 2 + 0.01), 4.85, z, 'x', L.steelDark, 3, 3);
+    }
+  }
+  // small white entry door
+  addDoor(ctx, g, 0.95, 2.1, L.doorWhite, -W * 0.05, 0, fz - 0.01, 'z', L.trimWhite);
+  addPlainBox(ctx, g, 1.4, 0.1, 0.6, L.concrete, -W * 0.05, 0.05, fz - 0.3);
+  // light-blue / white wall sign
+  const sc = L.gen.genTextPanel(o.genericSignage ? 'AUTO SERVICE' : 'AUTO REPAIR', '#1f4f8f', '#eaf2f8', 1024, 200, '900 120px Arial, sans-serif');
+  addPlainBox(ctx, g, 3.4, 0.85, 0.06, L.trimWhite, W * 0.22, 3.45, fz - 0.03);
+  signPlane(ctx, g, sc, 3.2, 0.66, W * 0.22, 3.45, fz - 0.07, Math.PI, [0.0, 0.5]);
+  // small red gabled shed beside/in front-left of the shop (inside footprint)
+  if (o.includeShed !== false && D - shopD > 1.5) {
+    const sw = Math.min(4.2, W * 0.18), sd = Math.min(3.4, D - shopD - 0.2);
+    const sx = -W / 2 + sw / 2 + 0.6, sz = -D / 2 + sd / 2 + 0.1;
+    const redSiding = L.siding.white.clone(); redSiding.color.set(0xa8322a);
+    addBox(ctx, g, sw, 2.3, sd, redSiding, sx, 1.15, sz, 1.4);
+    addGableRoof(ctx, g, sw, sd, 2.3, 0.8, 0.22, L.roof.shingleDark, redSiding, L.trimWhite);
+    addDoor(ctx, g, 0.9, 1.9, L.doorWhite, sx, 0, sz - sd / 2 - 0.01, 'z', L.trimWhite);
+  } else if (o.includeShed !== false) {
+    const sw = 3.6, sd = 3.0;
+    const sx = -W / 2 - sw / 2 - 0.4, sz = zc + shopD / 2 - sd / 2;
+    const redSiding = L.siding.white.clone(); redSiding.color.set(0xa8322a);
+    addBox(ctx, g, sw, 2.3, sd, redSiding, sx, 1.15, sz, 1.4);
+    const rg = new THREE.Group(); rg.position.set(sx, 0, sz); g.add(rg);
+    addGableRoof(ctx, rg, sw, sd, 2.3, 0.8, 0.22, L.roof.shingleDark, redSiding, L.trimWhite);
+  }
+  g.userData.hero = 'auto_shop';
+  g.userData.footprint = { width: W, depth: D };
+  return groundAndFinish(ctx, g, 'hero_auto_shop');
+}
+
+/* ================================================================
+   v1.1.0 HERO 6 — 1649 single-story gable-front commercial (barber shop)
+   Gable front faces +X (toward N Gettysburg Ave). South side wall faces +Z.
+   ================================================================ */
+function stripedAwningTexture(L) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 64;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#f4f1ea' : '#c8202a'; g.fillRect(i * 32, 0, 32, 64); }
+  const t = L.T(c, 1, 1, true);
+  t.wrapS = t.wrapT = 1000; // RepeatWrapping
+  return t;
+}
+
+function bayWindow(ctx, parent, w, h, x, y, z, proj) {
+  const L = ctx.lib;
+  const glass = windowMat(ctx, true);
+  const fr = L.frameDark;
+  // projecting box: front + two angled sides approximated by front slab + side slabs
+  addPlainBox(ctx, parent, w, h, proj, L.siding.white, x, y, z + proj / 2);
+  addPlainBox(ctx, parent, w - 0.25, h - 0.3, 0.04, glass, x, y, z + proj + 0.02);
+  for (const s of [-1, 1]) addPlainBox(ctx, parent, 0.04, h - 0.3, proj - 0.1, glass, x + s * (w / 2 + 0.01), y, z + proj / 2);
+  // dark frames
+  addPlainBox(ctx, parent, w + 0.08, 0.08, proj + 0.06, fr, x, y + h / 2, z + proj / 2);
+  addPlainBox(ctx, parent, w + 0.08, 0.08, proj + 0.06, fr, x, y - h / 2, z + proj / 2);
+  for (const s of [-1, 1]) addPlainBox(ctx, parent, 0.07, h, 0.07, fr, x + s * (w / 2 - 0.02), y, z + proj + 0.02);
+  addPlainBox(ctx, parent, 0.05, h - 0.3, 0.05, fr, x, y, z + proj + 0.03);
+  addPlainBox(ctx, parent, w - 0.25, 0.05, 0.05, fr, x, y, z + proj + 0.03);
+  // small roof cap over bay
+  const cap = addPlainBox(ctx, parent, w + 0.3, 0.08, proj + 0.3, L.roof.shingleBrown, x, y + h / 2 + 0.12, z + proj / 2 + 0.05);
+  cap.rotation.x = 0.18;
+}
+
+function createBarberCommBuilding(THREE, opts) {
+  const o = opts || {};
+  const ctx = createContext(THREE, o);
+  const L = ctx.lib;
+  const W = Number(o.width) > 0 ? Number(o.width) : 17.5;  // X: depth of the gable-front building
+  const D = Number(o.depth) > 0 ? Number(o.depth) : 10.6;  // Z: width of the front gable
+  const g = new THREE.Group();
+  const wallTop = 3.2;
+  const bayProj = 0.55;
+  // red-brick side walls
+  addBox(ctx, g, W + 0.06, 0.3, D + 0.06, L.foundation, 0, 0.15, 0, 2);
+  addBox(ctx, g, W, wallTop, D, L.brick, 0, wallTop / 2, 0, 1.6);
+  // white vertical-siding front gable wall (+X)
+  const white = new THREE.MeshStandardMaterial({ color: 0xf2f1ec, roughness: 0.75 });
+  addPlainBox(ctx, g, 0.04, wallTop - 0.3, D - 0.1, white, W / 2 + 0.02, 0.3 + (wallTop - 0.3) / 2, 0);
+  const nb = Math.floor((D - 0.4) / 0.35);
+  for (let i = 0; i <= nb; i++) {
+    const z = -(D - 0.4) / 2 + i * ((D - 0.4) / nb);
+    addPlainBox(ctx, g, 0.025, wallTop - 0.35, 0.04, L.trimWhite, W / 2 + 0.05, 0.3 + (wallTop - 0.35) / 2, z);
+  }
+  // pitched brown shingle gable roof, ridge along X (front gable faces +X)
+  const rise = D * 0.42;
+  const rg = new THREE.Group();
+  addGableRoof(ctx, rg, W, D, wallTop, rise, 0.35, L.roof.shingleBrown, white, L.trimWhite);
+  rg.rotation.y = Math.PI / 2;
+  g.add(rg);
+  // white gable triangle on the front
+  const tri = new THREE.Mesh(gablePrism(THREE, D - 0.05, rise - 0.02, 0.05), white);
+  tri.rotation.y = Math.PI / 2;
+  tri.position.set(W / 2 + 0.03, wallTop, 0);
+  g.add(tri);
+  // red-brick corner pilasters on the front corners
+  for (const s of [-1, 1]) addBox(ctx, g, 0.25, wallTop + 0.05, 0.6, L.brick, W / 2 + 0.1, (wallTop + 0.05) / 2, s * (D / 2 - 0.3), 1.6);
+  // two projecting dark-framed bay windows left & right of the front
+  bayWindow(ctx, g, 2.3, 1.7, W / 2 + 0.04, 1.75, -D * 0.27, bayProj);
+  bayWindow(ctx, g, 2.3, 1.7, W / 2 + 0.04, 1.75, D * 0.27, bayProj);
+  // front door between the bays
+  addDoor(ctx, g, 0.95, 2.1, L.doorBrown, W / 2 + 0.05, 0, 0, 'x', L.trimWhite);
+  // small arched window in the gable
+  addWindow(ctx, g, 0.8, 0.9, windowMat(ctx, false), W / 2 + 0.06, wallTop + rise * 0.35, 0, 'x', L.trimWhite, 2, 2);
+  // red-and-white striped awning along the south side wall (+Z)
+  const st = stripedAwningTexture(L);
+  st.repeat.set(6, 1);
+  const awnMat = new THREE.MeshStandardMaterial({ map: st, roughness: 0.7, side: THREE.DoubleSide });
+  const awLen = W * 0.55;
+  const aw = new THREE.Mesh(new THREE.BoxGeometry(awLen, 0.06, 1.5), awnMat);
+  aw.rotation.x = 0.35;
+  aw.position.set(-W * 0.05, 2.55, D / 2 + 0.72);
+  g.add(aw);
+  addPlainBox(ctx, g, awLen, 0.22, 0.04, awnMat, -W * 0.05, 2.2, D / 2 + 1.42);
+  // side windows under awning
+  addWindow(ctx, g, 1.3, 1.3, windowMat(ctx, true), -W * 0.25, 1.6, D / 2 + 0.01, 'z', L.trimWhite, 2, 2);
+  addWindow(ctx, g, 1.3, 1.3, windowMat(ctx, false), W * 0.15, 1.6, D / 2 + 0.01, 'z', L.trimWhite, 2, 2);
+  g.userData.hero = 'barber_comm';
+  g.userData.footprint = { width: W, depth: D };
+  g.userData.awningSouthZ = D / 2 + 1.45;
+  return groundAndFinish(ctx, g, 'hero_barber_comm_1649');
+}
+
+/* Small red-brick rear garage behind 1649 */
+function createRearBrickGarage(THREE, opts) {
+  const o = opts || {};
+  const ctx = createContext(THREE, o);
+  const L = ctx.lib;
+  const W = Number(o.width) > 0 ? Number(o.width) : 11;
+  const D = Number(o.depth) > 0 ? Number(o.depth) : 8.2;
+  const g = new THREE.Group();
+  const h = 2.7;
+  addBox(ctx, g, W + 0.06, 0.25, D + 0.06, L.foundation, 0, 0.125, 0, 2);
+  addBox(ctx, g, W, h, D, L.brick, 0, h / 2, 0, 1.6);
+  const alongX = W >= D;
+  const rg = new THREE.Group();
+  addGableRoof(ctx, rg, alongX ? W : D, alongX ? D : W, h, 1.2, 0.3, L.roof.shingleDark, L.brick, L.trimWhite);
+  if (!alongX) rg.rotation.y = Math.PI / 2;
+  g.add(rg);
+  // garage door on +X (toward 1649) 
+  const gd = L.solid(0xe6e3da, { roughness: 0.6 });
+  addPlainBox(ctx, g, 0.06, 2.15, Math.min(4.6, D * 0.6), gd, W / 2 + 0.03, 1.08, 0);
+  for (let i = 1; i < 4; i++) addPlainBox(ctx, g, 0.02, 0.03, Math.min(4.6, D * 0.6), L.galv, W / 2 + 0.07, i * 0.53, 0);
+  addDoor(ctx, g, 0.9, 2.05, L.doorWhite, -W / 2 - 0.01, 0, D * 0.2, 'x', L.trimWhite);
+  g.userData.hero = 'rear_brick_garage';
+  g.userData.footprint = { width: W, depth: D };
+  return groundAndFinish(ctx, g, 'rear_brick_garage_1649');
+}
+
 const heroInternals = { nightify, buildTree, addBox, addPlainBox, addCyl, addGableRoof, addHipRoof, addWindow, addDoor, windowMat, nightify, gablePrism, signPlane, mbox, buildCanopy, buildMiniMart };
 
 /* === block_builder.js === */
@@ -1214,7 +1530,10 @@ const HERO_ALIASES = {
   market_pylon_sign: 'market_pylon_sign', pylon: 'market_pylon_sign', pylon_sign: 'market_pylon_sign',
   red_brick_house: 'red_brick_house', brick_house: 'red_brick_house', red_brick: 'red_brick_house', bldg_1637_house: 'red_brick_house',
   gas_station: 'gas_station', gas: 'gas_station', clark: 'gas_station', gasStation: 'gas_station', bldg_1655_clark_gas: 'gas_station',
-  gas_canopy: 'gas_canopy', canopy: 'gas_canopy', gas_mini_mart: 'gas_mini_mart', mini_mart: 'gas_mini_mart'
+  gas_canopy: 'gas_canopy', canopy: 'gas_canopy', gas_mini_mart: 'gas_mini_mart', mini_mart: 'gas_mini_mart',
+  auto_shop: 'auto_shop', bldg_1641_auto_shop: 'auto_shop',
+  barber_comm: 'barber_comm', bldg_1649_brick_comm: 'barber_comm',
+  rear_brick_garage: 'rear_brick_garage', bldg_1649_rear_garage: 'rear_brick_garage'
 };
 
 function resolveHeroRole(spec) {
@@ -1477,6 +1796,9 @@ function buildHeroByRole(THREE, role, spec, opts) {
     case 'gas_station': return createGasStation(THREE, Object.assign({}, opts || {}, { martWidth: Math.min(12, s.width * 0.8) }));
     case 'gas_canopy': return createGasCanopy(THREE, o);
     case 'gas_mini_mart': return createGasMiniMart(THREE, o);
+    case 'auto_shop': return createAutoShop(THREE, Object.assign({}, o, { genericSignage: opts && opts.genericSignage }));
+    case 'barber_comm': return createBarberCommBuilding(THREE, o);
+    case 'rear_brick_garage': return createRearBrickGarage(THREE, o);
     default: return null;
   }
 }
@@ -1490,7 +1812,19 @@ function createBlockBuilding(THREE, spec, opts) {
   if (!g) g = buildSpecBuilding(THREE, spec, o);
   g.userData.specId = spec && spec.id || null;
   g.userData.role = role || 'block';
-  if (spec && spec.id === 'bldg_1649_brick_comm' && o.barberPole !== false && !g.userData.barberShop) dressBarberShop(THREE, g, o.lib || createTextureLibrary(THREE), o);
+  if (g.userData.hero === 'barber_comm' && o.barberPole !== false) {
+    // classic wall-mounted barber pole by the south/front corner (+X front, +Z south wall)
+    const fp = g.userData.footprint || { width: 17.5, depth: 10.6 };
+    const pole = createBarberPole(THREE, { lib: o.lib || createTextureLibrary(THREE), wallMount: true });
+    pole.rotation.y = Math.PI; // bracket toward -Z (against the south wall), pole faces +Z
+    pole.scale.setScalar(1.4);
+    pole.position.set(fp.width / 2 + 0.36, 0, fp.depth / 2 + 0.2);
+    g.add(pole);
+    const prev = g.userData.setNightFactor;
+    g.userData.setNightFactor = function (t) { if (prev) prev(t); return pole.userData.setNightFactor(t); };
+    g.userData.barberShop = true;
+  }
+  if (spec && spec.id === 'bldg_1649_brick_comm' && o.barberPole !== false && !g.userData.barberShop && g.userData.hero !== 'barber_comm') dressBarberShop(THREE, g, o.lib || createTextureLibrary(THREE), o);
   return g;
 }
 
@@ -1615,7 +1949,7 @@ function dressBarberShop(THREE, b, lib, opts) {
   const wallTop = 4.4;
   const dress = new THREE.Group();
   // The spec building front is -Z. Overlay white vertical siding on the front face.
-  const white = L.siding.white.clone(); white.color.set(0xf1f1ee);
+  const white = new THREE.MeshStandardMaterial({ color: 0xf4f3ef, roughness: 0.75 });
   HI.addPlainBox(ctx, dress, W - 0.1, wallTop - 0.3, 0.04, white, 0, 0.3 + (wallTop - 0.3) / 2, -D / 2 - 0.025);
   const bat = L.trimWhite;
   const nb = Math.floor((W - 0.4) / 0.4);
@@ -1628,6 +1962,7 @@ function dressBarberShop(THREE, b, lib, opts) {
   HI.addBox(ctx, dress, 0.7, wallTop - 0.1, 0.12, L.brick, px, (wallTop - 0.1) / 2 + 0.05, -D / 2 - 0.07, 1.6);
   // barber pole mounted on the front corner, just left of the brick pilaster
   const pole = createBarberPole(THREE, { lib, wallMount: true });
+  pole.scale.setScalar(1.5);
   pole.position.set(px - 1.1, 0, -D / 2 - 0.38);
   dress.add(pole);
   b.add(dress);
@@ -1813,9 +2148,10 @@ function createGettysburgBlock(THREE, blockSpec, opts) {
     pole.position.set(70, 0, 20);
     props.add(pole);
     if (o.includeFence !== false) {
-      // black wrought-iron run along the front (south side) of the red-brick house bldg_1637_house, toward the driveway
-      const fence = createWroughtIronFence(THREE, { length: o.fenceLength || 16 });
-      fence.position.set(50.5, 0, -18.6);
+      // v1.1.0: black wrought-iron run along the north side / driveway edge of the red-brick house lot
+      // (bldg_1637_house spans z -33.5..-20.9). Kept well away from Robert's blue-building doors (south, z > 8).
+      const fence = createWroughtIronFence(THREE, { length: o.fenceLength || 12 });
+      fence.position.set(52.5, 0, -34.6);
       fence.name = 'wrought_iron_fence_1637';
       props.add(fence);
     }
@@ -1892,11 +2228,11 @@ function applyRealLookToFootprint(THREE, footprint, spec, opts) {
 }
 
 /* === index.js === */
-/* BethGettysburgRealLookPack v1.0.0 — public API */
+/* BethGettysburgRealLookPack v1.1.0 — public API */
 
 
 
-const VERSION = '1.0.1';
+const VERSION = '1.1.0';
 
 function countTriangles(group) {
   let tris = 0;
@@ -1939,6 +2275,9 @@ const BethGettysburgRealLookPack = {
   applyRealLookToFootprint,
   resolveHeroRole,
   createWroughtIronFence,
+  createAutoShop,
+  createBarberCommBuilding,
+  createRearBrickGarage,
   createBarberPole,
   normalizePolygon,
   setNightFactor,
