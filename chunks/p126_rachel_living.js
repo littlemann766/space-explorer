@@ -1,5 +1,5 @@
-/* RachelLivingWorldPack v1.0.0 — High-Realism Three.js r160 Ocean Vessels, Biome Flora & Wildlife Pack
-   100% original commercial-use-safe procedural Three.js geometry & PBR CanvasTextures (+Y up, meters). */
+/* RachelLivingWorldPack v1.3.0 — Photorealistic Three.js r160 Ocean Vessels, Biome Flora & 16 Articulated Earth Wildlife Species
+   100% original commercial-use-safe procedural Catmull-Rom lofted geometry & 512x512 Tangent-Space Normal+Roughness PBR (+Y up, meters). */
 (function(global){
 "use strict";
 
@@ -580,6 +580,1182 @@ function perturbGeometry(geo, amp, freq, seed) {
   pos.needsUpdate = true;
   geo.computeVertexNormals();
   return geo;
+}
+
+/* --- v1.1.0 Expanded Wildlife Procedural PBR CanvasTextures --- */
+
+function texGiraffeCoat(THREE, variant) {
+  var key = 'giraffe_coat_' + (variant || 'reticulated');
+  return getCachedTex(THREE, key, function() {
+    var c = createCanvas(256, 256);
+    if (!c) return null;
+    var g = c.getContext('2d');
+    var rand = seededRand(hashStr(key));
+    // Warm cream-gold reticulation veins
+    g.fillStyle = '#efd8a8';
+    g.fillRect(0, 0, 256, 256);
+    // Polygonal chestnut-brown patches
+    var cell = 36;
+    for (var gy = -1; gy <= 8; gy++) {
+      for (var gx = -1; gx <= 8; gx++) {
+        var cx = gx * cell + (gy % 2) * (cell * 0.5) + (rand() - 0.5) * 8;
+        var cy = gy * cell + (rand() - 0.5) * 8;
+        var r = variant === 'masai' ? (10 + rand() * 5) : (13 + rand() * 4);
+        var sides = 5 + Math.floor(rand() * 3);
+        g.beginPath();
+        for (var s = 0; s < sides; s++) {
+          var ang = (s / sides) * Math.PI * 2 + rand() * 0.25;
+          var rad = r * (0.82 + rand() * 0.30);
+          var px = cx + Math.cos(ang) * rad;
+          var py = cy + Math.sin(ang) * rad;
+          if (s === 0) g.moveTo(px, py); else g.lineTo(px, py);
+        }
+        g.closePath();
+        g.fillStyle = rand() > 0.35 ? '#8f4f22' : '#7a3f18';
+        g.fill();
+      }
+    }
+    return makeCanvasTex(THREE, c, { wrap: true });
+  });
+}
+
+function texElephantHide(THREE) {
+  return getCachedTex(THREE, 'elephant_hide', function() {
+    var c = createCanvas(256, 256);
+    if (!c) return null;
+    var g = c.getContext('2d');
+    var rand = seededRand(7741);
+    g.fillStyle = '#73706c';
+    g.fillRect(0, 0, 256, 256);
+    // Dusty savanna mottling
+    for (var m = 0; m < 70; m++) {
+      g.fillStyle = m % 2 === 0 ? 'rgba(155,142,126,0.12)' : 'rgba(40,38,36,0.14)';
+      g.beginPath();
+      g.arc(rand() * 256, rand() * 256, 10 + rand() * 22, 0, Math.PI * 2);
+      g.fill();
+    }
+    // Deep leathery hide wrinkles
+    g.lineWidth = 1.4;
+    for (var i = 0; i < 160; i++) {
+      var x = rand() * 256, y = rand() * 256;
+      g.strokeStyle = i % 3 === 0 ? 'rgba(210,205,198,0.18)' : 'rgba(32,30,28,0.34)';
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo(x + (rand() - 0.5) * 30, y + (rand() - 0.5) * 16, x + (rand() - 0.5) * 44, y + (rand() - 0.5) * 24);
+      g.stroke();
+    }
+    return makeCanvasTex(THREE, c, { wrap: true });
+  });
+}
+
+function texTurtleShell(THREE, variant) {
+  var key = 'turtle_shell_' + (variant || 'green');
+  return getCachedTex(THREE, key, function() {
+    var c = createCanvas(256, 256);
+    if (!c) return null;
+    var g = c.getContext('2d');
+    var isHawk = variant === 'hawksbill';
+    g.fillStyle = isHawk ? '#c49852' : '#9e8f58';
+    g.fillRect(0, 0, 256, 256);
+    // Hexagonal scute plates with dark amber/olive centers
+    var rx = 32, ry = 28;
+    for (var row = -1; row <= 10; row++) {
+      for (var col = -1; col <= 9; col++) {
+        var cx = col * rx * 1.55;
+        var cy = row * ry * 1.75 + (col % 2) * (ry * 0.875);
+        g.beginPath();
+        for (var k = 0; k < 6; k++) {
+          var a = (k / 6) * Math.PI * 2 + Math.PI / 6;
+          var px = cx + Math.cos(a) * (rx * 0.86);
+          var py = cy + Math.sin(a) * (ry * 0.86);
+          if (k === 0) g.moveTo(px, py); else g.lineTo(px, py);
+        }
+        g.closePath();
+        g.fillStyle = isHawk ? '#593318' : '#3a4f2c';
+        g.fill();
+        g.lineWidth = 3;
+        g.strokeStyle = isHawk ? '#d9a85b' : '#b8a86a';
+        g.stroke();
+        // Inner scute growth ring
+        g.beginPath();
+        g.arc(cx, cy, rx * 0.36, 0, Math.PI * 2);
+        g.fillStyle = isHawk ? '#8a5226' : '#526b3b';
+        g.fill();
+      }
+    }
+    return makeCanvasTex(THREE, c, { wrap: true });
+  });
+}
+
+function texPenguinPlumage(THREE) {
+  return getCachedTex(THREE, 'penguin_plumage', function() {
+    var c = createCanvas(256, 256);
+    if (!c) return null;
+    var g = c.getContext('2d');
+    var grad = g.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0.0, '#181c22');
+    grad.addColorStop(0.22, '#232933');
+    grad.addColorStop(0.32, '#f2a824');
+    grad.addColorStop(0.45, '#f7e49e');
+    grad.addColorStop(0.58, '#f5f7fa');
+    grad.addColorStop(1.0, '#eef2f6');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 256, 256);
+    return makeCanvasTex(THREE, c, {});
+  });
+}
+
+function texWolfCoat(THREE, variant) {
+  var key = 'wolf_coat_' + (variant || 'timber');
+  return getCachedTex(THREE, key, function() {
+    var c = createCanvas(256, 256);
+    if (!c) return null;
+    var g = c.getContext('2d');
+    var rand = seededRand(hashStr(key));
+    var isWhite = variant === 'arctic_white';
+    g.fillStyle = isWhite ? '#dfe3e8' : '#7a7e82';
+    g.fillRect(0, 0, 256, 256);
+    for (var m = 0; m < 90; m++) {
+      g.fillStyle = isWhite
+        ? (m % 2 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(155,165,175,0.14)')
+        : (m % 2 === 0 ? 'rgba(42,45,50,0.20)' : 'rgba(205,205,200,0.16)');
+      g.beginPath();
+      g.arc(rand() * 256, rand() * 256, 8 + rand() * 20, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.globalAlpha = 0.32;
+    for (var i = 0; i < 1100; i++) {
+      g.fillStyle = isWhite ? '#c6ccd4' : (i % 2 === 0 ? '#36393d' : '#c9c8c2');
+      g.fillRect(rand() * 256, rand() * 256, 1.5, 3 + rand() * 4);
+    }
+    g.globalAlpha = 1.0;
+    return makeCanvasTex(THREE, c, { wrap: true });
+  });
+}
+
+/* === anatomy.js === */
+/* RachelLivingWorldPack v1.3.0 — Ultra-Realism Anatomical Sculpting, 3-Segment Angulated Limbs
+   & 512x512 Tangent-Space NormalMap + RoughnessMap + Diffuse PBR Pipeline. */
+
+function catmullRom1D(p0, p1, p2, p3, t) {
+  var t2 = t * t, t3 = t2 * t;
+  return 0.5 * (
+    (2 * p1) +
+    (-p0 + p2) * t +
+    (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+    (-p0 + 3 * p1 - 3 * p2 + p3) * t3
+  );
+}
+
+function sampleStationField(stations, idx, field, fallback) {
+  var s = stations[clamp(idx, 0, stations.length - 1)];
+  return typeof s[field] === 'number' ? s[field] : fallback;
+}
+
+/**
+ * Converts a grayscale heightfield canvas into a true RGB tangent-space normal map canvas
+ * using central-difference Sobel gradients (dX, dY).
+ */
+function heightCanvasToNormalCanvas(heightCanvas, strength) {
+  if (!heightCanvas) return null;
+  var w = heightCanvas.width, h = heightCanvas.height;
+  var hCtx = heightCanvas.getContext('2d');
+  var src = hCtx.getImageData(0, 0, w, h).data;
+  var outCanvas = createCanvas(w, h);
+  if (!outCanvas) return null;
+  var oCtx = outCanvas.getContext('2d');
+  var dstImg = oCtx.createImageData(w, h);
+  var dst = dstImg.data;
+  var str = strength || 2.4;
+
+  for (var y = 0; y < h; y++) {
+    var ym = (y - 1 + h) % h;
+    var yp = (y + 1) % h;
+    for (var x = 0; x < w; x++) {
+      var xm = (x - 1 + w) % w;
+      var xp = (x + 1) % w;
+      var tl = src[(ym * w + xm) * 4] / 255;
+      var tc = src[(ym * w + x)  * 4] / 255;
+      var tr = src[(ym * w + xp) * 4] / 255;
+      var ml = src[(y  * w + xm) * 4] / 255;
+      var mr = src[(y  * w + xp) * 4] / 255;
+      var bl = src[(yp * w + xm) * 4] / 255;
+      var bc = src[(yp * w + x)  * 4] / 255;
+      var br = src[(yp * w + xp) * 4] / 255;
+
+      var dx = ((tr + 2 * mr + br) - (tl + 2 * ml + bl)) * str;
+      var dy = ((bl + 2 * bc + br) - (tl + 2 * tc + tr)) * str;
+      var dz = 1.0;
+      var invLen = 1.0 / Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+      var idx = (y * w + x) * 4;
+      dst[idx]     = Math.round(((-dx * invLen) * 0.5 + 0.5) * 255);
+      dst[idx + 1] = Math.round(((-dy * invLen) * 0.5 + 0.5) * 255);
+      dst[idx + 2] = Math.round((( dz * invLen) * 0.5 + 0.5) * 255);
+      dst[idx + 3] = 255;
+    }
+  }
+  oCtx.putImageData(dstImg, 0, 0);
+  return outCanvas;
+}
+
+/**
+ * Asymmetric Catmull-Rom multi-station anatomical body lofter along +Z (tail -> chest/snout).
+ * Supports dorsal withers/spine ridge (ridge), sunken lateral flanks (flankPinch),
+ * and sternum chest keel (chestKeel). Uses non-shared end-caps for silky smooth vertex normals.
+ */
+function loftAnatomicalBody(THREE, key, stations, radialSegs, subSteps) {
+  return getCachedGeo(THREE, key, function() {
+    var rad = radialSegs || 26;
+    var stepsPerSeg = subSteps || 3;
+    var n = stations.length;
+    var rings = [];
+    for (var s = 0; s < n - 1; s++) {
+      var count = (s === n - 2) ? stepsPerSeg + 1 : stepsPerSeg;
+      for (var k = 0; k < count; k++) {
+        var t = k / stepsPerSeg;
+        var z = catmullRom1D(
+          sampleStationField(stations, s - 1, 'z', 0),
+          sampleStationField(stations, s, 'z', 0),
+          sampleStationField(stations, s + 1, 'z', 0),
+          sampleStationField(stations, s + 2, 'z', 0), t
+        );
+        var cy = catmullRom1D(
+          sampleStationField(stations, s - 1, 'y', 0),
+          sampleStationField(stations, s, 'y', 0),
+          sampleStationField(stations, s + 1, 'y', 0),
+          sampleStationField(stations, s + 2, 'y', 0), t
+        );
+        var rx = Math.max(0.002, catmullRom1D(
+          sampleStationField(stations, s - 1, 'rx', 0.1),
+          sampleStationField(stations, s, 'rx', 0.1),
+          sampleStationField(stations, s + 1, 'rx', 0.1),
+          sampleStationField(stations, s + 2, 'rx', 0.1), t
+        ));
+        var ryTop = Math.max(0.002, catmullRom1D(
+          sampleStationField(stations, s - 1, 'ryTop', sampleStationField(stations, s - 1, 'ry', 0.1)),
+          sampleStationField(stations, s, 'ryTop', sampleStationField(stations, s, 'ry', 0.1)),
+          sampleStationField(stations, s + 1, 'ryTop', sampleStationField(stations, s + 1, 'ry', 0.1)),
+          sampleStationField(stations, s + 2, 'ryTop', sampleStationField(stations, s + 2, 'ry', 0.1)), t
+        ));
+        var ryBot = Math.max(0.002, catmullRom1D(
+          sampleStationField(stations, s - 1, 'ryBot', sampleStationField(stations, s - 1, 'ry', 0.1)),
+          sampleStationField(stations, s, 'ryBot', sampleStationField(stations, s, 'ry', 0.1)),
+          sampleStationField(stations, s + 1, 'ryBot', sampleStationField(stations, s + 1, 'ry', 0.1)),
+          sampleStationField(stations, s + 2, 'ryBot', sampleStationField(stations, s + 2, 'ry', 0.1)), t
+        ));
+        var ridge = catmullRom1D(
+          sampleStationField(stations, s - 1, 'ridge', 0),
+          sampleStationField(stations, s, 'ridge', 0),
+          sampleStationField(stations, s + 1, 'ridge', 0),
+          sampleStationField(stations, s + 2, 'ridge', 0), t
+        );
+        var flankPinch = catmullRom1D(
+          sampleStationField(stations, s - 1, 'flankPinch', 0),
+          sampleStationField(stations, s, 'flankPinch', 0),
+          sampleStationField(stations, s + 1, 'flankPinch', 0),
+          sampleStationField(stations, s + 2, 'flankPinch', 0), t
+        );
+        var chestKeel = catmullRom1D(
+          sampleStationField(stations, s - 1, 'chestKeel', 0),
+          sampleStationField(stations, s, 'chestKeel', 0),
+          sampleStationField(stations, s + 1, 'chestKeel', 0),
+          sampleStationField(stations, s + 2, 'chestKeel', 0), t
+        );
+        rings.push({ z: z, y: cy, rx: rx, ryTop: ryTop, ryBot: ryBot, ridge: ridge, flankPinch: flankPinch, chestKeel: chestKeel });
+      }
+    }
+
+    var positions = [];
+    var uvs = [];
+    var indices = [];
+    var ringCount = rings.length;
+
+    for (var i = 0; i < ringCount; i++) {
+      var r = rings[i];
+      var v = i / (ringCount - 1);
+      for (var j = 0; j <= rad; j++) {
+        var u = j / rad;
+        var theta = u * Math.PI * 2;
+        var sTh = Math.sin(theta);
+        var cTh = Math.cos(theta);
+        var ry = cTh >= 0 ? r.ryTop : r.ryBot;
+        var spineBoost = (cTh > 0.55 && r.ridge) ? Math.pow((cTh - 0.55) / 0.45, 2) * r.ridge : 0;
+        var keelDrop = (cTh < -0.55 && r.chestKeel) ? Math.pow((-cTh - 0.55) / 0.45, 2) * r.chestKeel : 0;
+        // Sunken lateral flank indentation around mid-height (|sTh| near 1, cTh near -0.15)
+        var flankIn = r.flankPinch ? Math.pow(Math.abs(sTh), 3) * (1 - Math.abs(cTh + 0.1) * 0.8) * r.flankPinch : 0;
+        var effRx = Math.max(0.002, r.rx - flankIn);
+        var x = sTh * effRx;
+        var y = r.y + cTh * ry + spineBoost - keelDrop;
+        positions.push(x, y, r.z);
+        uvs.push(u, v);
+      }
+    }
+
+    var stride = rad + 1;
+    for (var i2 = 0; i2 < ringCount - 1; i2++) {
+      for (var j2 = 0; j2 < rad; j2++) {
+        var a = i2 * stride + j2;
+        var b = a + 1;
+        var c = a + stride;
+        var d = c + 1;
+        indices.push(a, c, d, a, d, b);
+      }
+    }
+
+    // Smooth-normal-safe non-shared end caps
+    var sCenter = positions.length / 3;
+    positions.push(0, rings[0].y, rings[0].z - 0.002);
+    uvs.push(0.5, 0);
+    var sRing = positions.length / 3;
+    for (var j3 = 0; j3 <= rad; j3++) {
+      positions.push(positions[j3 * 3], positions[j3 * 3 + 1], positions[j3 * 3 + 2]);
+      uvs.push(j3 / rad, 0);
+    }
+    for (var j3b = 0; j3b < rad; j3b++) {
+      indices.push(sCenter, sRing + j3b, sRing + j3b + 1);
+    }
+
+    var eCenter = positions.length / 3;
+    var lastStart = (ringCount - 1) * stride;
+    positions.push(0, rings[ringCount - 1].y, rings[ringCount - 1].z + 0.002);
+    uvs.push(0.5, 1);
+    var eRing = positions.length / 3;
+    for (var j4 = 0; j4 <= rad; j4++) {
+      var src = (lastStart + j4) * 3;
+      positions.push(positions[src], positions[src + 1], positions[src + 2]);
+      uvs.push(j4 / rad, 1);
+    }
+    for (var j4b = 0; j4b < rad; j4b++) {
+      indices.push(eCenter, eRing + j4b + 1, eRing + j4b);
+    }
+
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    g.setIndex(indices);
+    g.computeVertexNormals();
+    return g;
+  });
+}
+
+/**
+ * Parallel-transport smooth curved limb/neck/trunk/tail/mane-lock lofter with non-shared end-caps.
+ */
+function loftCurvedLimb(THREE, key, ptsArray, radiiPairs, segs, radialSegs, wrinkleAmp) {
+  return getCachedGeo(THREE, key, function() {
+    var vecs = ptsArray.map(function(p) { return new THREE.Vector3(p[0], p[1], p[2]); });
+    var curve = new THREE.CatmullRomCurve3(vecs);
+    var nSegs = segs || 16;
+    var rad = radialSegs || 12;
+
+    var frames = curve.computeFrenetFrames(nSegs, false);
+    var tangents = frames.tangents;
+    var normals = [];
+    var binormals = [];
+    var t0 = tangents[0].clone().normalize();
+    var ref = Math.abs(t0.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+    var n0 = new THREE.Vector3().crossVectors(t0, ref).normalize();
+    var b0 = new THREE.Vector3().crossVectors(t0, n0).normalize();
+    normals.push(n0);
+    binormals.push(b0);
+
+    var axis = new THREE.Vector3();
+    for (var i = 1; i <= nSegs; i++) {
+      var prevT = tangents[i - 1];
+      var curT = tangents[i];
+      var curN = normals[i - 1].clone();
+      axis.crossVectors(prevT, curT);
+      var sinA = axis.length();
+      if (sinA > 1e-5) {
+        axis.normalize();
+        var cosA = clamp(prevT.dot(curT), -1, 1);
+        curN.applyAxisAngle(axis, Math.acos(cosA));
+      }
+      curN.normalize();
+      var curB = new THREE.Vector3().crossVectors(curT, curN).normalize();
+      normals.push(curN);
+      binormals.push(curB);
+    }
+
+    var positions = [];
+    var uvs = [];
+    var indices = [];
+    var rLen = radiiPairs.length - 1;
+
+    for (var i2 = 0; i2 <= nSegs; i2++) {
+      var frac = i2 / nSegs;
+      var pt = curve.getPointAt(frac);
+      var rPos = frac * rLen;
+      var rIdx = Math.min(rLen - 1, Math.floor(rPos));
+      var rFrac = rPos - rIdx;
+      var rx = radiiPairs[rIdx][0] + (radiiPairs[rIdx + 1][0] - radiiPairs[rIdx][0]) * rFrac;
+      var ry = radiiPairs[rIdx][1] + (radiiPairs[rIdx + 1][1] - radiiPairs[rIdx][1]) * rFrac;
+      if (wrinkleAmp) {
+        var wr = 1 + Math.sin(frac * Math.PI * 28) * wrinkleAmp;
+        rx *= wr;
+        ry *= wr;
+      }
+      var N = normals[i2];
+      var B = binormals[i2];
+      for (var j = 0; j <= rad; j++) {
+        var u = j / rad;
+        var th = u * Math.PI * 2;
+        var c = Math.cos(th) * rx;
+        var s = Math.sin(th) * ry;
+        positions.push(
+          pt.x + N.x * c + B.x * s,
+          pt.y + N.y * c + B.y * s,
+          pt.z + N.z * c + B.z * s
+        );
+        uvs.push(u, frac);
+      }
+    }
+
+    var stride = rad + 1;
+    for (var i3 = 0; i3 < nSegs; i3++) {
+      for (var j2 = 0; j2 < rad; j2++) {
+        var a = i3 * stride + j2;
+        var b = a + 1;
+        var c2 = a + stride;
+        var d = c2 + 1;
+        indices.push(a, b, d, a, d, c2);
+      }
+    }
+
+    var pStart = curve.getPointAt(0);
+    var sCenterIdx = positions.length / 3;
+    positions.push(pStart.x, pStart.y, pStart.z);
+    uvs.push(0.5, 0);
+    var sRingStart = positions.length / 3;
+    for (var j3 = 0; j3 <= rad; j3++) {
+      positions.push(positions[j3 * 3], positions[j3 * 3 + 1], positions[j3 * 3 + 2]);
+      uvs.push(j3 / rad, 0);
+    }
+    for (var j3b = 0; j3b < rad; j3b++) {
+      indices.push(sCenterIdx, sRingStart + j3b + 1, sRingStart + j3b);
+    }
+
+    var pEnd = curve.getPointAt(1);
+    var eCenterIdx = positions.length / 3;
+    positions.push(pEnd.x, pEnd.y, pEnd.z);
+    uvs.push(0.5, 1);
+    var lastStart = nSegs * stride;
+    var eRingStart = positions.length / 3;
+    for (var j4 = 0; j4 <= rad; j4++) {
+      var src = (lastStart + j4) * 3;
+      positions.push(positions[src], positions[src + 1], positions[src + 2]);
+      uvs.push(j4 / rad, 1);
+    }
+    for (var j4b = 0; j4b < rad; j4b++) {
+      indices.push(eCenterIdx, eRingStart + j4b, eRingStart + j4b + 1);
+    }
+
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    g.setIndex(indices);
+    g.computeVertexNormals();
+    return g;
+  });
+}
+
+/**
+ * True 3-Segment Angulated Quadruped Leg Builder:
+ * - Hind legs: Muscular femur -> forward-angled STIFLE -> rearward-angled HOCK -> slender cannon -> pastern -> hoof/paw
+ * - Forelegs: Muscular humerus -> rearward-angled ELBOW -> tapered forearm -> carpus/KNEE -> slender cannon -> pastern -> hoof/paw
+ * Grounded cleanly at y = 0. Returns { hip, knee, hock, isRear } for smooth multi-joint gait animation.
+ */
+function makeAngulatedLeg(THREE, spec) {
+  var hipGroup = new THREE.Group();
+  hipGroup.position.set(spec.x, spec.hipY, spec.z);
+
+  var H = spec.hipY;
+  var isRear = !!spec.isRear;
+  var ang = typeof spec.angulation === 'number' ? spec.angulation : (isRear ? 1.0 : 0.6);
+  var footH = spec.footH || Math.min(0.085, H * 0.10);
+
+  // 3 vertical drops summing cleanly to H
+  var seg1Y = H * (isRear ? 0.34 : 0.30);
+  var seg2Y = H * (isRear ? 0.32 : 0.34);
+  var seg3Y = H - seg1Y - seg2Y;
+
+  // Authentic skeletal Z offsets for S-curve angulation
+  var z1 = isRear ? (H * 0.11 * ang) : (-H * 0.08 * ang);   // stifle forward / elbow slightly back
+  var z2 = isRear ? (-H * 0.18 * ang) : (H * 0.05 * ang);   // hock swept rearward / carpus forward
+  var z3 = isRear ? (H * 0.08 * ang) : (H * 0.05 * ang);    // forward-angled pastern
+
+  // Segment 1: Muscular thigh / upper arm
+  var g1 = loftCurvedLimb(THREE, spec.key + '_s1', [
+    [0,  0.04, 0],
+    [0, -seg1Y * 0.50, z1 * 0.55],
+    [0, -seg1Y, z1]
+  ], [
+    [spec.topR * 0.94, spec.topR * 1.24],
+    [spec.topR * 0.78, spec.topR * 1.02],
+    [spec.kneeR * 1.08, spec.kneeR * 1.16]
+  ], 10, 12);
+  hipGroup.add(new THREE.Mesh(g1, spec.upperMat));
+
+  // Joint 1 cap (stifle / elbow)
+  var cap1 = new THREE.Mesh(getCachedGeo(THREE, spec.key + '_c1', function() {
+    var g = new THREE.SphereGeometry(spec.kneeR * 1.06, 10, 8);
+    var uv = g.attributes.uv;
+    for (var i = 0; i < uv.count; i++) uv.setX(i, 0.15 + (uv.getX(i) - 0.5) * 0.12);
+    return g;
+  }), spec.upperMat);
+  cap1.position.set(0, -seg1Y, z1);
+  hipGroup.add(cap1);
+
+  var kneeGroup = new THREE.Group();
+  kneeGroup.position.set(0, -seg1Y, z1);
+  hipGroup.add(kneeGroup);
+
+  // Segment 2: Gaskin (tibia) / Forearm (radius)
+  var midMat = spec.midMat || spec.upperMat;
+  var g2 = loftCurvedLimb(THREE, spec.key + '_s2', [
+    [0,  0.01, 0],
+    [0, -seg2Y * 0.50, z2 * 0.52],
+    [0, -seg2Y, z2]
+  ], [
+    [spec.kneeR * 1.02, spec.kneeR * 1.08],
+    [spec.ankleR * 1.22, spec.ankleR * 1.32],
+    [spec.ankleR * 1.04, spec.ankleR * 1.15]
+  ], 10, 12);
+  kneeGroup.add(new THREE.Mesh(g2, midMat));
+
+  // Joint 2 cap (hock / carpus)
+  var cap2 = new THREE.Mesh(getCachedGeo(THREE, spec.key + '_c2', function() {
+    return new THREE.SphereGeometry(spec.ankleR * 1.08, 10, 8);
+  }), spec.lowerMat || midMat);
+  cap2.position.set(0, -seg2Y, z2);
+  kneeGroup.add(cap2);
+
+  var hockGroup = new THREE.Group();
+  hockGroup.position.set(0, -seg2Y, z2);
+  kneeGroup.add(hockGroup);
+
+  // Segment 3: Slender cannon bone + angled pastern
+  var lowMat = spec.lowerMat || midMat;
+  var cannonDrop = -(seg3Y - footH * 0.45);
+  var g3 = loftCurvedLimb(THREE, spec.key + '_s3', [
+    [0, 0.01, 0],
+    [0, cannonDrop * 0.70, z3 * 0.25],
+    [0, cannonDrop, z3]
+  ], [
+    [spec.ankleR * 0.98, spec.ankleR * 1.06],
+    [spec.ankleR * 0.82, spec.ankleR * 0.90],
+    [spec.ankleR * 0.94, spec.ankleR * 1.04]
+  ], 10, 10);
+  hockGroup.add(new THREE.Mesh(g3, lowMat));
+
+  // Sculpted Foot at y = 0
+  var fx = 0, fy = -(seg3Y - footH * 0.5), fz = z3;
+  var fMat = spec.footMat || lowMat;
+  var clawMat = stdMat(THREE, 'v13_claw_dark', { color: 0x161412, roughness: 0.30, metalness: 0.12 });
+
+  if (spec.footType === 'cloven_hoof') {
+    // Two distinct split cloven hoof halves!
+    var halfHoofGeo = getCachedGeo(THREE, spec.key + '_choof', function() {
+      var g = new THREE.CylinderGeometry(spec.ankleR * 0.48, spec.ankleR * 0.62, footH, 8);
+      g.scale(0.88, 1.0, 1.55);
+      return g;
+    });
+    [-1, 1].forEach(function(side) {
+      var hh = new THREE.Mesh(halfHoofGeo, fMat);
+      hh.position.set(side * spec.ankleR * 0.44, fy, fz + spec.ankleR * 0.35);
+      hockGroup.add(hh);
+    });
+  } else if (spec.footType === 'camel_pad') {
+    // Broad cushioned split desert foot
+    var cPadGeo = getCachedGeo(THREE, spec.key + '_cpad', function() {
+      var g = new THREE.SphereGeometry(spec.ankleR * 1.15, 10, 8);
+      g.scale(0.95, 0.48, 1.48);
+      return g;
+    });
+    [-1, 1].forEach(function(side) {
+      var cp = new THREE.Mesh(cPadGeo, fMat);
+      cp.position.set(side * spec.ankleR * 0.48, fy - footH * 0.08, fz + spec.ankleR * 0.38);
+      hockGroup.add(cp);
+    });
+  } else if (spec.footType === 'elephant') {
+    var padGeo = getCachedGeo(THREE, spec.key + '_epad', function() {
+      return new THREE.CylinderGeometry(spec.ankleR * 1.06, spec.ankleR * 1.22, footH, 16);
+    });
+    var pad = new THREE.Mesh(padGeo, lowMat);
+    pad.position.set(fx, fy, fz);
+    hockGroup.add(pad);
+    var nailGeo = getCachedGeo(THREE, spec.key + '_enail', function() {
+      return new THREE.SphereGeometry(spec.ankleR * 0.22, 8, 6);
+    });
+    [-1.1, -0.36, 0.36, 1.1].forEach(function(ni) {
+      var nl = new THREE.Mesh(nailGeo, fMat);
+      nl.position.set(ni * spec.ankleR * 0.42, fy - footH * 0.16, fz + spec.ankleR * 1.12);
+      nl.scale.set(0.85, 0.65, 0.45);
+      hockGroup.add(nl);
+    });
+  } else {
+    // Multi-toed mammalian paw with 3 sculpted toe digits & curved dark claws
+    var pawBase = new THREE.Mesh(getCachedGeo(THREE, spec.key + '_pbase', function() {
+      var g = new THREE.SphereGeometry(spec.ankleR * 1.12, 10, 8);
+      g.scale(1.08, 0.56, 1.28);
+      return g;
+    }), fMat);
+    pawBase.position.set(fx, fy, fz + spec.ankleR * 0.25);
+    hockGroup.add(pawBase);
+
+    var toeGeo = getCachedGeo(THREE, spec.key + '_ptoe', function() {
+      var g = new THREE.SphereGeometry(spec.ankleR * 0.44, 8, 6);
+      g.scale(0.85, 0.62, 1.45);
+      return g;
+    });
+    var clawGeo = getCachedGeo(THREE, spec.key + '_pclaw', function() {
+      var g = new THREE.ConeGeometry(spec.ankleR * 0.14, spec.ankleR * 0.55, 6);
+      g.rotateX(Math.PI * 0.65);
+      return g;
+    });
+    [-1, 0, 1].forEach(function(ti) {
+      var toe = new THREE.Mesh(toeGeo, fMat);
+      toe.position.set(ti * spec.ankleR * 0.56, fy - footH * 0.08, fz + spec.ankleR * (1.12 - Math.abs(ti) * 0.16));
+      hockGroup.add(toe);
+      if (spec.claws !== false) {
+        var cl = new THREE.Mesh(clawGeo, clawMat);
+        cl.position.set(ti * spec.ankleR * 0.56, fy - footH * 0.14, fz + spec.ankleR * (1.55 - Math.abs(ti) * 0.16));
+        hockGroup.add(cl);
+      }
+    });
+  }
+
+  // Seamless organic shoulder/haunch cap at hip + knee/hock spherical blend
+  var jSphGeo = getCachedGeo(THREE, 'v13_joint_sph', function() {
+    var g = new THREE.SphereGeometry(1, 12, 10);
+    var uv = g.attributes.uv;
+    for (var i = 0; i < uv.count; i++) uv.setX(i, 0.15 + (uv.getX(i) - 0.5) * 0.12);
+    return g;
+  });
+  var hipCap = new THREE.Mesh(jSphGeo, spec.upperMat);
+  hipCap.scale.set(spec.topR * 1.04, spec.topR * 1.18, spec.topR * 1.22);
+  hipCap.position.set(0, 0.02, 0);
+  hipGroup.add(hipCap);
+
+  var kneeCap = new THREE.Mesh(jSphGeo, spec.midMat || spec.upperMat);
+  kneeCap.scale.set(spec.kneeR * 1.08, spec.kneeR * 1.08, spec.kneeR * 1.10);
+  kneeGroup.add(kneeCap);
+
+  var hockCap = new THREE.Mesh(jSphGeo, spec.lowerMat || spec.midMat || spec.upperMat);
+  hockCap.scale.set(spec.ankleR * 1.18, spec.ankleR * 1.16, spec.ankleR * 1.22);
+  hockGroup.add(hockCap);
+
+  return { hip: hipGroup, knee: kneeGroup, hock: hockGroup, isRear: isRear };
+}
+
+/* Backwards-compatible alias for any caller using makeArticulatedLeg */
+function makeArticulatedLeg(THREE, spec) {
+  return makeAngulatedLeg(THREE, spec);
+}
+
+/**
+ * Recessed glossy orbital eye with upper eyelid rim for close-up lifelike expression.
+ */
+function makeGlossyEye(THREE, radius, lidMat, irisHex) {
+  var g = new THREE.Group();
+  var irisMat = stdMat(THREE, 'v13_iris_' + (irisHex || 'hazel'), {
+    color: irisHex || 0x6b441e,
+    roughness: 0.14,
+    metalness: 0.10
+  });
+  var pupilMat = stdMat(THREE, 'v13_eye_pupil', { color: 0x050507, roughness: 0.03, metalness: 0.25 });
+  var sclera = new THREE.Mesh(getCachedGeo(THREE, 'v13_eyeball', function() { return new THREE.SphereGeometry(1, 14, 10); }), irisMat);
+  sclera.scale.setScalar(radius);
+  g.add(sclera);
+  var pupil = new THREE.Mesh(getCachedGeo(THREE, 'v13_pupil', function() { return new THREE.SphereGeometry(0.62, 10, 8); }), pupilMat);
+  pupil.scale.setScalar(radius);
+  pupil.position.set(0, 0, radius * 0.48);
+  g.add(pupil);
+  if (lidMat) {
+    var lid = new THREE.Mesh(getCachedGeo(THREE, 'v13_eyelid', function() {
+      return new THREE.TorusGeometry(1.06, 0.20, 6, 14, Math.PI * 1.18);
+    }), lidMat);
+    lid.scale.setScalar(radius);
+    lid.rotation.z = -0.10;
+    g.add(lid);
+  }
+  return g;
+}
+
+function makeRhinarium(THREE, key, rx, ry, rz) {
+  var g = new THREE.Group();
+  var noseMat = stdMat(THREE, 'v13_wet_nose', { color: 0x121010, roughness: 0.14, metalness: 0.12 });
+  var slitMat = stdMat(THREE, 'v13_nostril_slit', { color: 0x050404, roughness: 0.60, metalness: 0.02 });
+  var nGeo = getCachedGeo(THREE, 'v13_rhin_' + key, function() {
+    var geo = new THREE.SphereGeometry(1, 12, 10);
+    geo.scale(rx, ry, rz);
+    return geo;
+  });
+  g.add(new THREE.Mesh(nGeo, noseMat));
+  var sGeo = getCachedGeo(THREE, 'v13_nslit_' + key, function() {
+    var geo = new THREE.SphereGeometry(rx * 0.22, 6, 6);
+    geo.scale(0.65, 1.1, 0.5);
+    return geo;
+  });
+  [-1, 1].forEach(function(side) {
+    var sl = new THREE.Mesh(sGeo, slitMat);
+    sl.position.set(side * rx * 0.44, -ry * 0.08, rz * 0.85);
+    g.add(sl);
+  });
+  return g;
+}
+
+/**
+ * Thin concave sculpted mammalian ear pinna (outer fur + pale inner ear cup).
+ */
+function makeSculptedEar(THREE, key, w, h, outerMat, innerMat) {
+  var g = new THREE.Group();
+  var outerGeo = getCachedGeo(THREE, key + '_outer', function() {
+    var geo = new THREE.SphereGeometry(1, 12, 10, 0, Math.PI, 0, Math.PI);
+    geo.scale(w * 0.5, h * 0.5, w * 0.30);
+    geo.translate(0, h * 0.46, 0);
+    return geo;
+  });
+  g.add(new THREE.Mesh(outerGeo, outerMat));
+  if (innerMat) {
+    var inner = new THREE.Mesh(outerGeo, innerMat);
+    inner.scale.set(0.76, 0.78, 0.50);
+    inner.position.set(0, h * 0.04, w * 0.07);
+    g.add(inner);
+  }
+  return g;
+}
+
+/* ============================================================================
+   512x512 Tangent-Space NormalMap + RoughnessMap + Diffuse PBR Generators
+   ============================================================================ */
+
+function pbrFurMaterial(THREE, key, cfg) {
+  return getCachedMat(THREE, 'v13_fur_mat_' + key, function() {
+    var maps = getCachedTex(THREE, 'v13_fur_maps_' + key, function() {
+      var cDiff = createCanvas(512, 512);
+      var cHeight = createCanvas(512, 512);
+      var cRough = createCanvas(512, 512);
+      if (!cDiff || !cHeight || !cRough) return { map: null, normalMap: null, roughnessMap: null };
+      var gd = cDiff.getContext('2d');
+      var gh = cHeight.getContext('2d');
+      var gr = cRough.getContext('2d');
+      var rand = seededRand(hashStr('v13_fur_' + key));
+
+      var grad = gd.createLinearGradient(0, 0, 512, 0);
+      grad.addColorStop(0.00, cfg.dorsal);
+      grad.addColorStop(0.24, cfg.flank || cfg.dorsal);
+      grad.addColorStop(0.42, cfg.belly || cfg.flank || cfg.dorsal);
+      grad.addColorStop(0.50, cfg.belly || cfg.flank || cfg.dorsal);
+      grad.addColorStop(0.58, cfg.belly || cfg.flank || cfg.dorsal);
+      grad.addColorStop(0.76, cfg.flank || cfg.dorsal);
+      grad.addColorStop(1.00, cfg.dorsal);
+      gd.fillStyle = grad;
+      gd.fillRect(0, 0, 512, 512);
+
+      gh.fillStyle = '#7c7c7c';
+      gh.fillRect(0, 0, 512, 512);
+      gr.fillStyle = '#d4d4d4';
+      gr.fillRect(0, 0, 512, 512);
+
+      // Soft organic coat mottling
+      for (var m = 0; m < 180; m++) {
+        var mx = rand() * 512, my = rand() * 512, mr = 14 + rand() * 36;
+        gd.fillStyle = m % 2 === 0 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.055)';
+        gd.beginPath();
+        gd.arc(mx, my, mr, 0, Math.PI * 2);
+        gd.fill();
+      }
+
+      // 5,500 fine directional fur & guard-hair strands with height + sheen variation
+      var strokeCount = cfg.strokes || 5200;
+      for (var i = 0; i < strokeCount; i++) {
+        var x = rand() * 512;
+        var y = rand() * 512;
+        var len = 5 + rand() * (cfg.hairLen || 12);
+        var w = 1.0 + rand() * 1.1;
+        var light = rand() > 0.48;
+        gd.fillStyle = light ? (cfg.highlight || 'rgba(255,248,236,0.16)') : (cfg.shadow || 'rgba(18,12,8,0.18)');
+        gd.fillRect(x, y, w, len);
+        gh.fillStyle = light ? 'rgba(235,235,235,0.34)' : 'rgba(30,30,30,0.34)';
+        gh.fillRect(x, y, w, len);
+        if (light) {
+          // Guard hair tips catch subtle grazing sheen (lower roughness)
+          gr.fillStyle = 'rgba(145,145,145,0.32)';
+          gr.fillRect(x, y, w, len * 0.6);
+        }
+      }
+
+      var cNorm = heightCanvasToNormalCanvas(cHeight, cfg.normalStrength || 2.2);
+      return {
+        map: makeCanvasTex(THREE, cDiff, { wrap: true }),
+        normalMap: makeCanvasTex(THREE, cNorm, { wrap: true, srgb: false }),
+        roughnessMap: makeCanvasTex(THREE, cRough, { wrap: true, srgb: false })
+      };
+    });
+
+    var ns = cfg.normalScale || 0.72;
+    return new THREE.MeshStandardMaterial({
+      map: maps.map,
+      normalMap: maps.normalMap,
+      normalScale: new THREE.Vector2(ns, ns),
+      roughnessMap: maps.roughnessMap,
+      roughness: cfg.roughness || 0.88,
+      metalness: 0.02
+    });
+  });
+}
+
+function pbrElephantMaterial(THREE) {
+  return getCachedMat(THREE, 'v13_elephant_pbr', function() {
+    var maps = getCachedTex(THREE, 'v13_elephant_maps', function() {
+      var cDiff = createCanvas(512, 512);
+      var cHeight = createCanvas(512, 512);
+      var cRough = createCanvas(512, 512);
+      if (!cDiff || !cHeight || !cRough) return { map: null, normalMap: null, roughnessMap: null };
+      var gd = cDiff.getContext('2d');
+      var gh = cHeight.getContext('2d');
+      var gr = cRough.getContext('2d');
+      var rand = seededRand(90210);
+
+      var grad = gd.createLinearGradient(0, 0, 512, 0);
+      grad.addColorStop(0.0, '#635f5a');
+      grad.addColorStop(0.5, '#78726a');
+      grad.addColorStop(1.0, '#635f5a');
+      gd.fillStyle = grad;
+      gd.fillRect(0, 0, 512, 512);
+      gh.fillStyle = '#929292';
+      gh.fillRect(0, 0, 512, 512);
+      gr.fillStyle = '#e0e0e0';
+      gr.fillRect(0, 0, 512, 512);
+
+      for (var m = 0; m < 130; m++) {
+        gd.fillStyle = m % 2 === 0 ? 'rgba(155,138,116,0.12)' : 'rgba(34,32,30,0.14)';
+        gd.beginPath();
+        gd.arc(rand() * 512, rand() * 512, 16 + rand() * 42, 0, Math.PI * 2);
+        gd.fill();
+      }
+      // Deep leathery hide crack & wrinkle network
+      for (var i = 0; i < 820; i++) {
+        var x = rand() * 512, y = rand() * 512;
+        var dx = (rand() - 0.5) * 72, dy = (rand() - 0.5) * 34;
+        gd.lineWidth = 1.3 + rand() * 1.6;
+        gd.strokeStyle = i % 4 === 0 ? 'rgba(205,198,188,0.18)' : 'rgba(24,22,20,0.38)';
+        gd.beginPath();
+        gd.moveTo(x, y);
+        gd.quadraticCurveTo(x + dx * 0.5, y + dy * 0.5 + (rand() - 0.5) * 14, x + dx, y + dy);
+        gd.stroke();
+
+        gh.lineWidth = 2.4;
+        gh.strokeStyle = i % 4 === 0 ? 'rgba(238,238,238,0.52)' : 'rgba(12,12,12,0.68)';
+        gh.beginPath();
+        gh.moveTo(x, y);
+        gh.quadraticCurveTo(x + dx * 0.5, y + dy * 0.5, x + dx, y + dy);
+        gh.stroke();
+
+        if (i % 4 === 0) {
+          gr.lineWidth = 2.0;
+          gr.strokeStyle = 'rgba(155,155,155,0.45)';
+          gr.beginPath();
+          gr.moveTo(x, y);
+          gr.lineTo(x + dx, y + dy);
+          gr.stroke();
+        }
+      }
+      var cNorm = heightCanvasToNormalCanvas(cHeight, 3.2);
+      return {
+        map: makeCanvasTex(THREE, cDiff, { wrap: true }),
+        normalMap: makeCanvasTex(THREE, cNorm, { wrap: true, srgb: false }),
+        roughnessMap: makeCanvasTex(THREE, cRough, { wrap: true, srgb: false })
+      };
+    });
+    return new THREE.MeshStandardMaterial({
+      map: maps.map,
+      normalMap: maps.normalMap,
+      normalScale: new THREE.Vector2(1.15, 1.15),
+      roughnessMap: maps.roughnessMap,
+      roughness: 0.92,
+      metalness: 0.02
+    });
+  });
+}
+
+function pbrGiraffeMaterial(THREE, variant) {
+  var key = variant || 'reticulated';
+  return getCachedMat(THREE, 'v13_giraffe_pbr_' + key, function() {
+    var maps = getCachedTex(THREE, 'v13_giraffe_maps_' + key, function() {
+      var cDiff = createCanvas(512, 512);
+      var cHeight = createCanvas(512, 512);
+      var cRough = createCanvas(512, 512);
+      if (!cDiff || !cHeight || !cRough) return { map: null, normalMap: null, roughnessMap: null };
+      var gd = cDiff.getContext('2d');
+      var gh = cHeight.getContext('2d');
+      var gr = cRough.getContext('2d');
+      var rand = seededRand(hashStr('v13_gir_' + key));
+
+      gd.fillStyle = '#f2dfb8';
+      gd.fillRect(0, 0, 512, 512);
+      gh.fillStyle = '#808080';
+      gh.fillRect(0, 0, 512, 512);
+      gr.fillStyle = '#d2d2d2';
+      gr.fillRect(0, 0, 512, 512);
+
+      var cell = 64;
+      for (var gy = -1; gy <= 9; gy++) {
+        for (var gx = -1; gx <= 9; gx++) {
+          var cx = gx * cell + (gy % 2) * (cell * 0.5) + (rand() - 0.5) * 14;
+          var cy = gy * cell + (rand() - 0.5) * 14;
+          var r = key === 'masai' ? (18 + rand() * 8) : (23 + rand() * 6);
+          var sides = 5 + Math.floor(rand() * 3);
+          gd.beginPath();
+          for (var s = 0; s < sides; s++) {
+            var a = (s / sides) * Math.PI * 2 + rand() * 0.22;
+            var rad = r * (0.84 + rand() * 0.26);
+            var px = cx + Math.cos(a) * rad, py = cy + Math.sin(a) * rad;
+            if (s === 0) gd.moveTo(px, py); else gd.lineTo(px, py);
+          }
+          gd.closePath();
+          gd.fillStyle = rand() > 0.35 ? '#87461b' : '#6e3612';
+          gd.fill();
+        }
+      }
+      for (var i = 0; i < 3200; i++) {
+        var fx = rand() * 512, fy = rand() * 512;
+        gd.fillStyle = i % 2 === 0 ? 'rgba(255,248,230,0.09)' : 'rgba(30,15,5,0.09)';
+        gd.fillRect(fx, fy, 1.2, 5);
+        gh.fillStyle = i % 2 === 0 ? 'rgba(210,210,210,0.28)' : 'rgba(50,50,50,0.28)';
+        gh.fillRect(fx, fy, 1.2, 5);
+      }
+      var cNorm = heightCanvasToNormalCanvas(cHeight, 1.6);
+      return {
+        map: makeCanvasTex(THREE, cDiff, { wrap: true }),
+        normalMap: makeCanvasTex(THREE, cNorm, { wrap: true, srgb: false }),
+        roughnessMap: makeCanvasTex(THREE, cRough, { wrap: true, srgb: false })
+      };
+    });
+    return new THREE.MeshStandardMaterial({
+      map: maps.map,
+      normalMap: maps.normalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: maps.roughnessMap,
+      roughness: 0.82,
+      metalness: 0.02
+    });
+  });
+}
+
+function pbrFeatherMaterial(THREE, key, baseHex, tipHex, doubleSided) {
+  return getCachedMat(THREE, 'v13_feather_pbr_' + key, function() {
+    var maps = getCachedTex(THREE, 'v13_feather_maps_' + key, function() {
+      var cDiff = createCanvas(512, 256);
+      var cHeight = createCanvas(512, 256);
+      var cRough = createCanvas(512, 256);
+      if (!cDiff || !cHeight || !cRough) return { map: null, normalMap: null, roughnessMap: null };
+      var gd = cDiff.getContext('2d');
+      var gh = cHeight.getContext('2d');
+      var gr = cRough.getContext('2d');
+      gd.fillStyle = baseHex;
+      gd.fillRect(0, 0, 512, 256);
+      gh.fillStyle = '#808080';
+      gh.fillRect(0, 0, 512, 256);
+      gr.fillStyle = '#b8b8b8';
+      gr.fillRect(0, 0, 512, 256);
+      for (var y = 0; y < 256; y += 12) {
+        gd.fillStyle = tipHex;
+        gd.fillRect(0, y, 512, 3);
+        gd.fillStyle = 'rgba(0,0,0,0.22)';
+        gd.fillRect(0, y + 4, 512, 3);
+        gh.fillStyle = '#e0e0e0';
+        gh.fillRect(0, y, 512, 3);
+        gh.fillStyle = '#303030';
+        gh.fillRect(0, y + 4, 512, 3);
+        gr.fillStyle = '#8e8e8e';
+        gr.fillRect(0, y, 512, 2);
+      }
+      for (var x = 0; x < 512; x += 5) {
+        gd.fillStyle = 'rgba(255,255,255,0.05)';
+        gd.fillRect(x, 0, 1, 256);
+        gh.fillStyle = 'rgba(220,220,220,0.22)';
+        gh.fillRect(x, 0, 1, 256);
+      }
+      var cNorm = heightCanvasToNormalCanvas(cHeight, 2.2);
+      return {
+        map: makeCanvasTex(THREE, cDiff, { wrap: true }),
+        normalMap: makeCanvasTex(THREE, cNorm, { wrap: true, srgb: false }),
+        roughnessMap: makeCanvasTex(THREE, cRough, { wrap: true, srgb: false })
+      };
+    });
+    return new THREE.MeshStandardMaterial({
+      map: maps.map,
+      normalMap: maps.normalMap,
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      roughnessMap: maps.roughnessMap,
+      roughness: 0.72,
+      metalness: 0.04,
+      side: doubleSided ? THREE.DoubleSide : THREE.FrontSide
+    });
+  });
+}
+
+function pbrMarineSkinMaterial(THREE, key, cfg) {
+  return getCachedMat(THREE, 'v13_marine_pbr_' + key, function() {
+    var maps = getCachedTex(THREE, 'v13_marine_maps_' + key, function() {
+      var cDiff = createCanvas(512, 512);
+      var cHeight = createCanvas(512, 512);
+      var cRough = createCanvas(512, 512);
+      if (!cDiff || !cHeight || !cRough) return { map: null, normalMap: null, roughnessMap: null };
+      var gd = cDiff.getContext('2d');
+      var gh = cHeight.getContext('2d');
+      var gr = cRough.getContext('2d');
+      var rand = seededRand(hashStr('v13_mar_' + key));
+
+      var grad = gd.createLinearGradient(0, 0, 512, 0);
+      grad.addColorStop(0.00, cfg.dorsal);
+      grad.addColorStop(0.28, cfg.flank || cfg.dorsal);
+      grad.addColorStop(0.42, cfg.belly);
+      grad.addColorStop(0.58, cfg.belly);
+      grad.addColorStop(0.72, cfg.flank || cfg.dorsal);
+      grad.addColorStop(1.00, cfg.dorsal);
+      gd.fillStyle = grad;
+      gd.fillRect(0, 0, 512, 512);
+
+      gh.fillStyle = '#808080';
+      gh.fillRect(0, 0, 512, 512);
+      // Wet glossy marine sheen (low roughness on dorsal, slightly higher on matte scars/pleats)
+      gr.fillStyle = '#484848';
+      gr.fillRect(0, 0, 512, 512);
+
+      if (cfg.pleats) {
+        for (var px = 172; px <= 340; px += 9) {
+          gd.fillStyle = 'rgba(22,34,48,0.46)';
+          gd.fillRect(px, 200, 3, 300);
+          gh.fillStyle = '#181818';
+          gh.fillRect(px, 200, 3, 300);
+          gh.fillStyle = '#e6e6e6';
+          gh.fillRect(px + 3, 200, 3, 300);
+          gr.fillStyle = '#a4a4a4';
+          gr.fillRect(px, 200, 3, 300);
+        }
+        // Barnacle clusters & sea scars
+        for (var b = 0; b < 140; b++) {
+          var bx = rand() * 512, by = rand() * 512, br = 2 + rand() * 5.5;
+          gd.fillStyle = rand() > 0.58 ? 'rgba(225,232,238,0.32)' : 'rgba(14,20,28,0.22)';
+          gd.beginPath();
+          gd.arc(bx, by, br, 0, Math.PI * 2);
+          gd.fill();
+          gh.fillStyle = 'rgba(240,240,240,0.5)';
+          gh.beginPath();
+          gh.arc(bx, by, br * 0.8, 0, Math.PI * 2);
+          gh.fill();
+          gr.fillStyle = '#c8c8c8';
+          gr.beginPath();
+          gr.arc(bx, by, br, 0, Math.PI * 2);
+          gr.fill();
+        }
+      } else {
+        for (var i = 0; i < 240; i++) {
+          var sx = rand() * 512, sy = rand() * 512, sl = 18 + rand() * 42;
+          gd.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+          gd.fillRect(sx, sy, 2, sl);
+          gh.fillStyle = i % 2 === 0 ? 'rgba(160,160,160,0.25)' : 'rgba(95,95,95,0.25)';
+          gh.fillRect(sx, sy, 2, sl);
+        }
+      }
+      var cNorm = heightCanvasToNormalCanvas(cHeight, cfg.pleats ? 3.0 : 1.4);
+      return {
+        map: makeCanvasTex(THREE, cDiff, { wrap: true }),
+        normalMap: makeCanvasTex(THREE, cNorm, { wrap: true, srgb: false }),
+        roughnessMap: makeCanvasTex(THREE, cRough, { wrap: true, srgb: false })
+      };
+    });
+    var ns = cfg.pleats ? 1.15 : 0.45;
+    return new THREE.MeshStandardMaterial({
+      map: maps.map,
+      normalMap: maps.normalMap,
+      normalScale: new THREE.Vector2(ns, ns),
+      roughnessMap: maps.roughnessMap,
+      roughness: cfg.roughness || 0.24,
+      metalness: cfg.metalness || 0.14
+    });
+  });
+}
+
+function pbrTurtleShellMaterial(THREE, variant) {
+  var key = variant || 'green';
+  return getCachedMat(THREE, 'v13_turtle_pbr_' + key, function() {
+    var maps = getCachedTex(THREE, 'v13_turtle_maps_' + key, function() {
+      var cDiff = createCanvas(512, 512);
+      var cHeight = createCanvas(512, 512);
+      var cRough = createCanvas(512, 512);
+      if (!cDiff || !cHeight || !cRough) return { map: null, normalMap: null, roughnessMap: null };
+      var gd = cDiff.getContext('2d');
+      var gh = cHeight.getContext('2d');
+      var gr = cRough.getContext('2d');
+      var isHawk = key === 'hawksbill';
+
+      gd.fillStyle = isHawk ? '#c99b50' : '#a8985e';
+      gd.fillRect(0, 0, 512, 512);
+      gh.fillStyle = '#242424';
+      gh.fillRect(0, 0, 512, 512);
+      gr.fillStyle = '#d8d8d8';
+      gr.fillRect(0, 0, 512, 512);
+
+      var rx = 60, ry = 54;
+      for (var row = -1; row <= 10; row++) {
+        for (var col = -1; col <= 10; col++) {
+          var cx = col * rx * 1.55;
+          var cy = row * ry * 1.75 + (col % 2) * (ry * 0.875);
+          gd.beginPath(); gh.beginPath(); gr.beginPath();
+          for (var k = 0; k < 6; k++) {
+            var a = (k / 6) * Math.PI * 2 + Math.PI / 6;
+            var px = cx + Math.cos(a) * (rx * 0.88);
+            var py = cy + Math.sin(a) * (ry * 0.88);
+            if (k === 0) { gd.moveTo(px, py); gh.moveTo(px, py); gr.moveTo(px, py); }
+            else { gd.lineTo(px, py); gh.lineTo(px, py); gr.lineTo(px, py); }
+          }
+          gd.closePath(); gh.closePath(); gr.closePath();
+
+          var radGrad = gd.createRadialGradient(cx, cy, 4, cx, cy, rx * 0.9);
+          radGrad.addColorStop(0.0, isHawk ? '#b86f28' : '#658042');
+          radGrad.addColorStop(0.65, isHawk ? '#542d14' : '#354a26');
+          radGrad.addColorStop(1.0, isHawk ? '#361a0a' : '#243318');
+          gd.fillStyle = radGrad;
+          gd.fill();
+          gd.lineWidth = 5;
+          gd.strokeStyle = isHawk ? '#e2b462' : '#c2b06e';
+          gd.stroke();
+
+          var hGrad = gh.createRadialGradient(cx, cy, 4, cx, cy, rx * 0.9);
+          hGrad.addColorStop(0.0, '#f2f2f2');
+          hGrad.addColorStop(0.85, '#b8b8b8');
+          hGrad.addColorStop(1.0, '#181818');
+          gh.fillStyle = hGrad;
+          gh.fill();
+
+          gr.fillStyle = '#5c5c5c';
+          gr.fill();
+          gr.lineWidth = 7;
+          gr.strokeStyle = '#e0e0e0';
+          gr.stroke();
+        }
+      }
+      var cNorm = heightCanvasToNormalCanvas(cHeight, 3.2);
+      return {
+        map: makeCanvasTex(THREE, cDiff, { wrap: true }),
+        normalMap: makeCanvasTex(THREE, cNorm, { wrap: true, srgb: false }),
+        roughnessMap: makeCanvasTex(THREE, cRough, { wrap: true, srgb: false })
+      };
+    });
+    return new THREE.MeshStandardMaterial({
+      map: maps.map,
+      normalMap: maps.normalMap,
+      normalScale: new THREE.Vector2(1.2, 1.2),
+      roughnessMap: maps.roughnessMap,
+      roughness: 0.34,
+      metalness: 0.10
+    });
+  });
 }
 
 /* === marine.js === */
@@ -2926,13 +4102,1899 @@ function buildDolphinShark(THREE, opts) {
   return root;
 }
 
-/* === core.js === */
-/* RachelLivingWorldPack — Core Catalog, Asset Builder & Zero-Alloc Animation Engine */
+/* === wildlife_land_a.js === */
+/* RachelLivingWorldPack v1.3.0 — Ultra-Realism Temperate & Arctic Land Wildlife (6 Species)
+   Whitetail Deer, Black Bear, Red Fox, Polar Bear, Gray Wolf, Emperor Penguin.
+   Asymmetric muscular torsos, 3-segment angulated limbs, sculpted skulls & 512x512 Normal+Roughness PBR. */
 
-var VERSION = '1.0.0';
+/* 1. Whitetail Deer (v1.3.0 — Angulated Hock Legs, Split Cloven Hooves, Brow-Tine Antlers) */
+function buildWhitetailDeerV2(THREE, opts) {
+  opts = opts || {};
+  var rand = seededRand(opts.seed || 1402);
+  var variant = opts.variant || 'buck';
+  var root = new THREE.Group();
+
+  var coatMat = pbrFurMaterial(THREE, 'deer_fawn_v13', {
+    dorsal: '#835630', flank: '#a57448', belly: '#f2ead8',
+    highlight: 'rgba(255,244,225,0.18)', shadow: 'rgba(32,18,8,0.18)',
+    normalScale: 0.65, roughness: 0.84
+  });
+  var creamMat = stdMat(THREE, 'v13_deer_cream', { color: 0xf4ede0, roughness: 0.82, metalness: 0.02 });
+  var innerEarMat = stdMat(THREE, 'v13_inner_ear', { color: 0xdfbda6, roughness: 0.80, metalness: 0.02 });
+  var hoofMat = stdMat(THREE, 'v13_hoof_dark', { color: 0x181412, roughness: 0.30, metalness: 0.14 });
+  var antlerMat = stdMat(THREE, 'v13_antler_bone', { color: 0xdcccb0, roughness: 0.56, metalness: 0.04 });
+
+  // Asymmetric deer torso with crisp withers, deep chest keel, sunken flank & muscular rump
+  var torsoGeo = loftAnatomicalBody(THREE, 'v13_deer_torso', [
+    { z: -0.62, y: 0.90, rx: 0.075, ryTop: 0.08, ryBot: 0.08 },
+    { z: -0.46, y: 0.94, rx: 0.21,  ryTop: 0.22, ryBot: 0.17 },
+    { z: -0.18, y: 0.93, rx: 0.185, ryTop: 0.19, ryBot: 0.135, flankPinch: 0.032 },
+    { z:  0.14, y: 0.91, rx: 0.215, ryTop: 0.23, ryBot: 0.23,  chestKeel: 0.035 },
+    { z:  0.42, y: 0.95, rx: 0.195, ryTop: 0.25, ryBot: 0.20,  ridge: 0.035, chestKeel: 0.02 },
+    { z:  0.58, y: 0.93, rx: 0.11,  ryTop: 0.12, ryBot: 0.12 }
+  ], 26, 3);
+  root.add(new THREE.Mesh(torsoGeo, coatMat));
+
+  // White chest bib
+  var bib = new THREE.Mesh(getCachedGeo(THREE, 'v13_deer_bib', function() {
+    var g = new THREE.SphereGeometry(0.13, 12, 10);
+    g.scale(0.75, 1.35, 0.85);
+    return g;
+  }), creamMat);
+  bib.position.set(0, 0.88, 0.51);
+  root.add(bib);
+
+  var neckPivot = new THREE.Group();
+  neckPivot.position.set(0, 0.98, 0.44);
+  root.add(neckPivot);
+
+  var neckGeo = loftCurvedLimb(THREE, 'v13_deer_neck', [
+    [0, -0.05, -0.04],
+    [0,  0.16,  0.10],
+    [0,  0.39,  0.20],
+    [0,  0.54,  0.24]
+  ], [[0.14, 0.185], [0.105, 0.14], [0.082, 0.105], [0.072, 0.088]], 16, 16);
+  neckPivot.add(new THREE.Mesh(neckGeo, coatMat));
+
+  var headGroup = new THREE.Group();
+  headGroup.position.set(0, 0.54, 0.25);
+  neckPivot.add(headGroup);
+
+  // Delicate sculpted deer skull with orbital cheek width, distinct nasal bridge & slender muzzle
+  var headGeo = loftAnatomicalBody(THREE, 'v13_deer_head', [
+    { z: -0.09, y:  0.02, rx: 0.062, ryTop: 0.072, ryBot: 0.060 },
+    { z:  0.02, y:  0.035, rx: 0.094, ryTop: 0.092, ryBot: 0.074 },
+    { z:  0.12, y:  0.005, rx: 0.060, ryTop: 0.056, ryBot: 0.050 },
+    { z:  0.25, y: -0.022, rx: 0.038, ryTop: 0.036, ryBot: 0.032 },
+    { z:  0.32, y: -0.025, rx: 0.026, ryTop: 0.024, ryBot: 0.020 }
+  ], 20, 3);
+  headGroup.add(new THREE.Mesh(headGeo, coatMat));
+
+  // White throat patch under jaw
+  var throat = new THREE.Mesh(getCachedGeo(THREE, 'v13_deer_throat', function() {
+    var g = new THREE.SphereGeometry(0.052, 8, 8);
+    g.scale(0.85, 0.65, 1.35);
+    return g;
+  }), creamMat);
+  throat.position.set(0, -0.036, 0.01); throat.scale.set(0.75, 0.50, 1.05);
+  headGroup.add(throat);
+
+  var nose = makeRhinarium(THREE, 'deer', 0.030, 0.024, 0.022);
+  nose.position.set(0, -0.020, 0.322);
+  headGroup.add(nose);
+
+  [-1, 1].forEach(function(s) {
+    var eye = makeGlossyEye(THREE, 0.020, coatMat);
+    eye.position.set(s * 0.074, 0.035, 0.082);
+    headGroup.add(eye);
+    var ear = makeSculptedEar(THREE, 'v13_deer_ear', 0.090, 0.19, coatMat, innerEarMat);
+    ear.position.set(s * 0.068, 0.082, -0.02);
+    ear.rotation.set(-0.22, s * 0.38, -s * 0.58);
+    headGroup.add(ear);
+  });
+
+  // Sweeping multi-tine branching antlers with pearled burr & brow tines on buck
+  if (variant !== 'doe') {
+    var burrGeo = getCachedGeo(THREE, 'v13_antler_burr', function() { return new THREE.TorusGeometry(0.022, 0.008, 6, 10); });
+    [-1, 1].forEach(function(s) {
+      var beam = new THREE.Group();
+      beam.position.set(s * 0.046, 0.095, 0.00);
+      var burr = new THREE.Mesh(burrGeo, antlerMat);
+      burr.rotation.x = Math.PI / 2;
+      beam.add(burr);
+
+      var mainGeo = loftCurvedLimb(THREE, 'v13_ant_main_' + s, [
+        [0, 0, 0], [s * 0.13, 0.16, -0.05], [s * 0.26, 0.31, 0.04], [s * 0.21, 0.42, 0.21]
+      ], [[0.019, 0.019], [0.014, 0.014], [0.010, 0.010], [0.004, 0.004]], 14, 8);
+      beam.add(new THREE.Mesh(mainGeo, antlerMat));
+
+      // Brow tine near base
+      var browGeo = loftCurvedLimb(THREE, 'v13_ant_brow_' + s, [
+        [s * 0.03, 0.04, -0.01], [s * 0.04, 0.10, 0.05], [s * 0.03, 0.14, 0.07]
+      ], [[0.009, 0.009], [0.006, 0.006], [0.003, 0.003]], 6, 6);
+      beam.add(new THREE.Mesh(browGeo, antlerMat));
+
+      var t1Geo = loftCurvedLimb(THREE, 'v13_ant_t1_' + s, [
+        [s * 0.12, 0.15, -0.04], [s * 0.14, 0.27, 0.04], [s * 0.13, 0.36, 0.10]
+      ], [[0.011, 0.011], [0.007, 0.007], [0.003, 0.003]], 8, 6);
+      beam.add(new THREE.Mesh(t1Geo, antlerMat));
+
+      var t2Geo = loftCurvedLimb(THREE, 'v13_ant_t2_' + s, [
+        [s * 0.22, 0.28, 0.01], [s * 0.25, 0.41, 0.04], [s * 0.22, 0.50, 0.08]
+      ], [[0.010, 0.010], [0.006, 0.006], [0.003, 0.003]], 8, 6);
+      beam.add(new THREE.Mesh(t2Geo, antlerMat));
+      headGroup.add(beam);
+    });
+  }
+
+  var tailPivot = new THREE.Group();
+  tailPivot.position.set(0, 0.94, -0.58);
+  root.add(tailPivot);
+  var tailGeo = loftCurvedLimb(THREE, 'v13_deer_tail', [
+    [0, 0, 0], [0, -0.08, -0.09], [0, -0.23, -0.11]
+  ], [[0.046, 0.036], [0.068, 0.046], [0.018, 0.018]], 10, 10);
+  tailPivot.add(new THREE.Mesh(tailGeo, creamMat));
+
+  // 4 authentic 3-segment angulated deer legs with sharp hocks & split cloven hooves
+  var legs = [
+    makeAngulatedLeg(THREE, { key: 'v13_deer_fl', x: -0.145, hipY: 0.87, z:  0.34, angulation: 0.55, topR: 0.082, kneeR: 0.040, ankleR: 0.024, footH: 0.065, footType: 'cloven_hoof', upperMat: coatMat, midMat: coatMat, lowerMat: coatMat, footMat: hoofMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_deer_fr', x:  0.145, hipY: 0.87, z:  0.34, angulation: 0.55, topR: 0.082, kneeR: 0.040, ankleR: 0.024, footH: 0.065, footType: 'cloven_hoof', upperMat: coatMat, midMat: coatMat, lowerMat: coatMat, footMat: hoofMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_deer_rl', x: -0.150, hipY: 0.89, z: -0.38, isRear: true, angulation: 1.05, topR: 0.105, kneeR: 0.048, ankleR: 0.026, footH: 0.065, footType: 'cloven_hoof', upperMat: coatMat, midMat: coatMat, lowerMat: coatMat, footMat: hoofMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_deer_rr', x:  0.150, hipY: 0.89, z: -0.38, isRear: true, angulation: 1.05, topR: 0.105, kneeR: 0.048, ankleR: 0.026, footH: 0.065, footType: 'cloven_hoof', upperMat: coatMat, midMat: coatMat, lowerMat: coatMat, footMat: hoofMat })
+  ];
+  legs.forEach(function(l) { root.add(l.hip); });
+
+  root.userData.animRig = {
+    type: 'deer_graze_trot',
+    behavior: 'graze_trot',
+    legs: legs,
+    neck: neckPivot,
+    tail: tailPivot,
+    strideAmp: 0.28,
+    speed: 2.6,
+    phase: rand() * Math.PI * 2
+  };
+  return root;
+}
+
+/* 2. Black Bear / Grizzly Bear (v1.3.0 — Ursine Skull, Scapular Hump, Plantigrade Clawed Paws) */
+function buildBlackBearV2(THREE, opts) {
+  opts = opts || {};
+  var rand = seededRand(opts.seed || 1503);
+  var variant = opts.variant || 'black';
+  var isBlack = variant === 'black';
+  var root = new THREE.Group();
+
+  var furMat = pbrFurMaterial(THREE, 'bear_v13_' + variant, {
+    dorsal: isBlack ? '#191b20' : '#52341f',
+    flank:  isBlack ? '#262930' : '#6c482c',
+    belly:  isBlack ? '#1e2026' : '#593a23',
+    highlight: isBlack ? 'rgba(140,155,180,0.16)' : 'rgba(220,180,140,0.18)',
+    shadow: 'rgba(8,6,4,0.24)',
+    normalScale: 0.95,
+    roughness: 0.88
+  });
+  var snoutMat = stdMat(THREE, 'v13_bear_snout_' + variant, { color: isBlack ? 0x6e5846 : 0x8a6648, roughness: 0.76, metalness: 0.02 });
+  var pawMat = stdMat(THREE, 'v13_paw_dark', { color: 0x181615, roughness: 0.52, metalness: 0.04 });
+
+  var torsoGeo = loftAnatomicalBody(THREE, 'v13_bear_torso', [
+    { z: -0.86, y: 0.78, rx: 0.14, ryTop: 0.14, ryBot: 0.14 },
+    { z: -0.64, y: 0.83, rx: 0.39, ryTop: 0.40, ryBot: 0.34 },
+    { z: -0.22, y: 0.80, rx: 0.44, ryTop: 0.40, ryBot: 0.43, flankPinch: 0.02 },
+    { z:  0.28, y: 0.87, rx: 0.44, ryTop: 0.50, ryBot: 0.38, ridge: 0.075 },
+    { z:  0.60, y: 0.86, rx: 0.34, ryTop: 0.36, ryBot: 0.30 },
+    { z:  0.76, y: 0.85, rx: 0.22, ryTop: 0.22, ryBot: 0.20 }
+  ], 26, 3);
+  root.add(new THREE.Mesh(torsoGeo, furMat));
+
+  var headPivot = new THREE.Group();
+  headPivot.position.set(0, 0.88, 0.72);
+  root.add(headPivot);
+
+  var headGeo = loftAnatomicalBody(THREE, 'v13_bear_head', [
+    { z: -0.08, y:  0.02, rx: 0.25, ryTop: 0.25, ryBot: 0.21 },
+    { z:  0.08, y:  0.07, rx: 0.265, ryTop: 0.26, ryBot: 0.21 },
+    { z:  0.20, y:  0.03, rx: 0.185, ryTop: 0.155, ryBot: 0.14 },
+    { z:  0.30, y: -0.02, rx: 0.112, ryTop: 0.095, ryBot: 0.092 },
+    { z:  0.43, y: -0.035, rx: 0.086, ryTop: 0.074, ryBot: 0.070 },
+    { z:  0.49, y: -0.035, rx: 0.048, ryTop: 0.044, ryBot: 0.042 }
+  ], 22, 3);
+  headPivot.add(new THREE.Mesh(headGeo, furMat));
+
+  var muzzlePatch = new THREE.Mesh(getCachedGeo(THREE, 'v13_bear_muzzle', function() {
+    var g = new THREE.SphereGeometry(0.096, 12, 10);
+    g.scale(0.95, 0.78, 1.38);
+    return g;
+  }), snoutMat);
+  muzzlePatch.position.set(0, -0.03, 0.37);
+  headPivot.add(muzzlePatch);
+
+  var nose = makeRhinarium(THREE, 'bear', 0.052, 0.042, 0.038);
+  nose.position.set(0, -0.015, 0.478);
+  headPivot.add(nose);
+
+  [-1, 1].forEach(function(s) {
+    var eye = makeGlossyEye(THREE, 0.022, furMat);
+    eye.position.set(s * 0.118, 0.065, 0.255);
+    headPivot.add(eye);
+    var ear = makeSculptedEar(THREE, 'v13_bear_ear', 0.11, 0.11, furMat, snoutMat);
+    ear.position.set(s * 0.17, 0.18, 0.06);
+    ear.rotation.z = -s * 0.25;
+    headPivot.add(ear);
+  });
+
+  var tail = new THREE.Mesh(getCachedGeo(THREE, 'v13_bear_tail', function() { return new THREE.SphereGeometry(0.09, 8, 6); }), furMat);
+  tail.position.set(0, 0.80, -0.86);
+  root.add(tail);
+
+  var legs = [
+    makeAngulatedLeg(THREE, { key: 'v13_bear_fl', x: -0.28, hipY: 0.69, z:  0.40, angulation: 0.45, topR: 0.175, kneeR: 0.130, ankleR: 0.105, footH: 0.10, footType: 'paw', upperMat: furMat, midMat: furMat, lowerMat: furMat, footMat: pawMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_bear_fr', x:  0.28, hipY: 0.69, z:  0.40, angulation: 0.45, topR: 0.175, kneeR: 0.130, ankleR: 0.105, footH: 0.10, footType: 'paw', upperMat: furMat, midMat: furMat, lowerMat: furMat, footMat: pawMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_bear_rl', x: -0.27, hipY: 0.69, z: -0.46, isRear: true, angulation: 0.72, topR: 0.195, kneeR: 0.135, ankleR: 0.105, footH: 0.10, footType: 'paw', upperMat: furMat, midMat: furMat, lowerMat: furMat, footMat: pawMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_bear_rr', x:  0.27, hipY: 0.69, z: -0.46, isRear: true, angulation: 0.72, topR: 0.195, kneeR: 0.135, ankleR: 0.105, footH: 0.10, footType: 'paw', upperMat: furMat, midMat: furMat, lowerMat: furMat, footMat: pawMat })
+  ];
+  legs.forEach(function(l) { root.add(l.hip); });
+
+  root.userData.animRig = {
+    type: 'quadruped',
+    behavior: 'graze_trot',
+    legs: legs,
+    neck: headPivot,
+    strideAmp: 0.22,
+    speed: 1.9,
+    phase: rand() * Math.PI * 2
+  };
+  return root;
+}
+
+/* 3. Red Fox (v1.3.0 — Sharp Canine Skull, Angulated Digitigrade Legs, Lush White-Tipped Brush) */
+function buildRedFox(THREE, opts) {
+  opts = opts || {};
+  var rand = seededRand(opts.seed || 2101);
+  var variant = opts.variant || 'red';
+  var isCross = variant === 'cross';
+  var root = new THREE.Group();
+
+  var coatMat = pbrFurMaterial(THREE, 'fox_v13_' + variant, {
+    dorsal: isCross ? '#6b361a' : '#bd4a18',
+    flank:  isCross ? '#9e542a' : '#d96926',
+    belly:  '#f6f0e6',
+    highlight: 'rgba(255,222,178,0.18)',
+    shadow: 'rgba(38,12,4,0.18)',
+    normalScale: 0.70,
+    roughness: 0.84
+  });
+  var whiteMat = stdMat(THREE, 'v13_fox_white', { color: 0xf7f3ec, roughness: 0.82, metalness: 0.02 });
+  var darkMat = stdMat(THREE, 'v13_fox_dark', { color: 0x191513, roughness: 0.56, metalness: 0.04 });
+
+  var torsoGeo = loftAnatomicalBody(THREE, 'v13_fox_torso', [
+    { z: -0.37, y: 0.36, rx: 0.055, ryTop: 0.06, ryBot: 0.055 },
+    { z: -0.24, y: 0.38, rx: 0.125, ryTop: 0.12, ryBot: 0.105 },
+    { z: -0.04, y: 0.37, rx: 0.108, ryTop: 0.11, ryBot: 0.09, flankPinch: 0.018 },
+    { z:  0.16, y: 0.37, rx: 0.130, ryTop: 0.13, ryBot: 0.138, chestKeel: 0.018 },
+    { z:  0.30, y: 0.40, rx: 0.102, ryTop: 0.11, ryBot: 0.105 },
+    { z:  0.36, y: 0.41, rx: 0.065, ryTop: 0.07, ryBot: 0.065 }
+  ], 22, 3);
+  root.add(new THREE.Mesh(torsoGeo, coatMat));
+
+  var headPivot = new THREE.Group();
+  headPivot.position.set(0, 0.43, 0.32);
+  root.add(headPivot);
+
+  var headGeo = loftAnatomicalBody(THREE, 'v13_fox_head', [
+    { z: -0.04, y:  0.01, rx: 0.074, ryTop: 0.078, ryBot: 0.062 },
+    { z:  0.06, y:  0.025, rx: 0.098, ryTop: 0.088, ryBot: 0.070 },
+    { z:  0.16, y: -0.01, rx: 0.052, ryTop: 0.045, ryBot: 0.040 },
+    { z:  0.28, y: -0.02, rx: 0.026, ryTop: 0.022, ryBot: 0.020 },
+    { z:  0.32, y: -0.02, rx: 0.015, ryTop: 0.014, ryBot: 0.013 }
+  ], 20, 3);
+  headPivot.add(new THREE.Mesh(headGeo, coatMat));
+
+  var nose = makeRhinarium(THREE, 'fox', 0.020, 0.017, 0.016);
+  nose.position.set(0, -0.016, 0.325);
+  headPivot.add(nose);
+
+  [-1, 1].forEach(function(s) {
+    var eye = makeGlossyEye(THREE, 0.015, coatMat);
+    eye.position.set(s * 0.060, 0.032, 0.132);
+    headPivot.add(eye);
+    var ear = makeSculptedEar(THREE, 'v13_fox_ear', 0.080, 0.15, darkMat, whiteMat);
+    ear.position.set(s * 0.068, 0.07, 0.03);
+    ear.rotation.set(-0.08, s * 0.25, -s * 0.22);
+    headPivot.add(ear);
+  });
+
+  var tailPivot = new THREE.Group();
+  tailPivot.position.set(0, 0.36, -0.35);
+  root.add(tailPivot);
+  var tailGeo = loftCurvedLimb(THREE, 'v13_fox_tail', [
+    [0, 0, 0], [0, -0.03, -0.15], [0, -0.07, -0.31], [0, -0.06, -0.45]
+  ], [[0.038, 0.038], [0.082, 0.074], [0.086, 0.078], [0.048, 0.048]], 14, 14);
+  tailPivot.add(new THREE.Mesh(tailGeo, coatMat));
+  var tipGeo = loftCurvedLimb(THREE, 'v13_fox_ttip', [
+    [0, -0.06, -0.43], [0, -0.05, -0.51], [0, -0.04, -0.58]
+  ], [[0.050, 0.050], [0.035, 0.035], [0.008, 0.008]], 8, 10);
+  tailPivot.add(new THREE.Mesh(tipGeo, whiteMat));
+
+  var legs = [
+    makeAngulatedLeg(THREE, { key: 'v13_fox_fl', x: -0.085, hipY: 0.35, z:  0.19, angulation: 0.55, topR: 0.050, kneeR: 0.026, ankleR: 0.017, footH: 0.036, footType: 'paw', upperMat: coatMat, midMat: darkMat, lowerMat: darkMat, footMat: darkMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_fox_fr', x:  0.085, hipY: 0.35, z:  0.19, angulation: 0.55, topR: 0.050, kneeR: 0.026, ankleR: 0.017, footH: 0.036, footType: 'paw', upperMat: coatMat, midMat: darkMat, lowerMat: darkMat, footMat: darkMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_fox_rl', x: -0.088, hipY: 0.36, z: -0.21, isRear: true, angulation: 1.05, topR: 0.062, kneeR: 0.029, ankleR: 0.017, footH: 0.036, footType: 'paw', upperMat: coatMat, midMat: darkMat, lowerMat: darkMat, footMat: darkMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_fox_rr', x:  0.088, hipY: 0.36, z: -0.21, isRear: true, angulation: 1.05, topR: 0.062, kneeR: 0.029, ankleR: 0.017, footH: 0.036, footType: 'paw', upperMat: coatMat, midMat: darkMat, lowerMat: darkMat, footMat: darkMat })
+  ];
+  legs.forEach(function(l) { root.add(l.hip); });
+
+  root.userData.animRig = {
+    type: 'quadruped',
+    behavior: 'graze_trot',
+    legs: legs,
+    neck: headPivot,
+    tail: tailPivot,
+    strideAmp: 0.34,
+    speed: 3.6,
+    phase: rand() * Math.PI * 2
+  };
+  return root;
+}
+
+/* 4. Polar Bear (v1.3.0 — Streamlined Arctic Neck, Roman-Nosed Skull, Broad Clawed Paws) */
+function buildPolarBear(THREE, opts) {
+  opts = opts || {};
+  var rand = seededRand(opts.seed || 2808);
+  var root = new THREE.Group();
+
+  var furMat = pbrFurMaterial(THREE, 'polar_bear_v13', {
+    dorsal: '#ece8dc', flank: '#f4f1e8', belly: '#e4dfd0',
+    highlight: 'rgba(255,255,255,0.24)', shadow: 'rgba(130,126,115,0.16)',
+    normalScale: 0.85, roughness: 0.88
+  });
+
+  var torsoGeo = loftAnatomicalBody(THREE, 'v13_pbear_torso', [
+    { z: -0.98, y: 0.90, rx: 0.16, ryTop: 0.16, ryBot: 0.16 },
+    { z: -0.72, y: 0.97, rx: 0.45, ryTop: 0.48, ryBot: 0.38 },
+    { z: -0.22, y: 0.92, rx: 0.47, ryTop: 0.44, ryBot: 0.46, flankPinch: 0.02 },
+    { z:  0.30, y: 0.92, rx: 0.43, ryTop: 0.43, ryBot: 0.40 },
+    { z:  0.66, y: 0.93, rx: 0.32, ryTop: 0.32, ryBot: 0.28 },
+    { z:  0.86, y: 0.94, rx: 0.23, ryTop: 0.23, ryBot: 0.20 }
+  ], 26, 3);
+  root.add(new THREE.Mesh(torsoGeo, furMat));
+
+  var headPivot = new THREE.Group();
+  headPivot.position.set(0, 0.94, 0.78);
+  root.add(headPivot);
+
+  var neckHeadGeo = loftAnatomicalBody(THREE, 'v13_pbear_head', [
+    { z: -0.08, y: 0.00, rx: 0.25, ryTop: 0.25, ryBot: 0.22 },
+    { z:  0.20, y: 0.04, rx: 0.21, ryTop: 0.205, ryBot: 0.18 },
+    { z:  0.44, y: 0.085, rx: 0.20, ryTop: 0.195, ryBot: 0.165 },
+    { z:  0.58, y: 0.025, rx: 0.125, ryTop: 0.105, ryBot: 0.10 },
+    { z:  0.79, y: -0.005, rx: 0.078, ryTop: 0.066, ryBot: 0.062 },
+    { z:  0.87, y: -0.005, rx: 0.044, ryTop: 0.038, ryBot: 0.036 }
+  ], 22, 3);
+  headPivot.add(new THREE.Mesh(neckHeadGeo, furMat));
+
+  var nose = makeRhinarium(THREE, 'pbear', 0.048, 0.040, 0.036);
+  nose.position.set(0, 0.006, 0.89);
+  headPivot.add(nose);
+
+  [-1, 1].forEach(function(s) {
+    var eye = makeGlossyEye(THREE, 0.021, furMat);
+    eye.position.set(s * 0.102, 0.078, 0.59);
+    headPivot.add(eye);
+    var ear = makeSculptedEar(THREE, 'v13_pbear_ear', 0.09, 0.09, furMat, furMat);
+    ear.position.set(s * 0.135, 0.18, 0.37);
+    ear.rotation.z = -s * 0.22;
+    headPivot.add(ear);
+  });
+
+  var tail = new THREE.Mesh(getCachedGeo(THREE, 'v13_pbear_tail', function() { return new THREE.SphereGeometry(0.10, 8, 6); }), furMat);
+  tail.position.set(0, 0.92, -0.98);
+  root.add(tail);
+
+  var legs = [
+    makeAngulatedLeg(THREE, { key: 'v13_pbear_fl', x: -0.31, hipY: 0.75, z:  0.44, angulation: 0.45, topR: 0.19, kneeR: 0.145, ankleR: 0.122, footH: 0.11, footType: 'paw', upperMat: furMat, midMat: furMat, lowerMat: furMat, footMat: furMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_pbear_fr', x:  0.31, hipY: 0.75, z:  0.44, angulation: 0.45, topR: 0.19, kneeR: 0.145, ankleR: 0.122, footH: 0.11, footType: 'paw', upperMat: furMat, midMat: furMat, lowerMat: furMat, footMat: furMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_pbear_rl', x: -0.31, hipY: 0.77, z: -0.52, isRear: true, angulation: 0.72, topR: 0.21, kneeR: 0.150, ankleR: 0.124, footH: 0.11, footType: 'paw', upperMat: furMat, midMat: furMat, lowerMat: furMat, footMat: furMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_pbear_rr', x:  0.31, hipY: 0.77, z: -0.52, isRear: true, angulation: 0.72, topR: 0.21, kneeR: 0.150, ankleR: 0.124, footH: 0.11, footType: 'paw', upperMat: furMat, midMat: furMat, lowerMat: furMat, footMat: furMat })
+  ];
+  legs.forEach(function(l) { root.add(l.hip); });
+
+  root.userData.animRig = {
+    type: 'quadruped',
+    behavior: 'graze_trot',
+    legs: legs,
+    neck: headPivot,
+    strideAmp: 0.20,
+    speed: 1.7,
+    phase: rand() * Math.PI * 2
+  };
+  return root;
+}
+
+/* 5. Gray Wolf (v1.3.0 — Athletic Narrow-Chest Canine, Angulated Hock Legs & Clawed Paws) */
+function buildGrayWolf(THREE, opts) {
+  opts = opts || {};
+  var rand = seededRand(opts.seed || 2909);
+  var variant = opts.variant || 'timber';
+  var isWhite = variant === 'arctic_white';
+  var root = new THREE.Group();
+
+  var coatMat = pbrFurMaterial(THREE, 'wolf_v13_' + variant, {
+    dorsal: isWhite ? '#e2e6eb' : '#4e5258',
+    flank:  isWhite ? '#eef0f4' : '#85888c',
+    belly:  isWhite ? '#f5f7fa' : '#dbd8ce',
+    highlight: 'rgba(245,248,255,0.20)',
+    shadow: 'rgba(18,20,24,0.22)',
+    normalScale: 0.80,
+    roughness: 0.85
+  });
+  var paleMat = stdMat(THREE, 'v13_wolf_pale', { color: 0xe2dfd6, roughness: 0.84, metalness: 0.02 });
+  var pawMat = stdMat(THREE, 'v13_wolf_paw', { color: isWhite ? 0xc8ccd2 : 0x3b3d42, roughness: 0.72, metalness: 0.04 });
+
+  var torsoGeo = loftAnatomicalBody(THREE, 'v13_wolf_torso', [
+    { z: -0.55, y: 0.60, rx: 0.07, ryTop: 0.08, ryBot: 0.07 },
+    { z: -0.38, y: 0.63, rx: 0.17, ryTop: 0.175, ryBot: 0.14 },
+    { z: -0.12, y: 0.62, rx: 0.15, ryTop: 0.16, ryBot: 0.115, flankPinch: 0.026 },
+    { z:  0.18, y: 0.62, rx: 0.188, ryTop: 0.20, ryBot: 0.215, chestKeel: 0.028 },
+    { z:  0.42, y: 0.67, rx: 0.172, ryTop: 0.195, ryBot: 0.18, ridge: 0.02 },
+    { z:  0.54, y: 0.70, rx: 0.118, ryTop: 0.13, ryBot: 0.12 }
+  ], 24, 3);
+  root.add(new THREE.Mesh(torsoGeo, coatMat));
+
+  var headPivot = new THREE.Group();
+  headPivot.position.set(0, 0.73, 0.48);
+  root.add(headPivot);
+
+  var headGeo = loftAnatomicalBody(THREE, 'v13_wolf_head', [
+    { z: -0.05, y:  0.00, rx: 0.115, ryTop: 0.12, ryBot: 0.10 },
+    { z:  0.08, y:  0.032, rx: 0.135, ryTop: 0.125, ryBot: 0.102 },
+    { z:  0.22, y: -0.01, rx: 0.072, ryTop: 0.064, ryBot: 0.058 },
+    { z:  0.37, y: -0.022, rx: 0.042, ryTop: 0.038, ryBot: 0.034 },
+    { z:  0.42, y: -0.022, rx: 0.024, ryTop: 0.022, ryBot: 0.020 }
+  ], 20, 3);
+  headPivot.add(new THREE.Mesh(headGeo, coatMat));
+
+  var nose = makeRhinarium(THREE, 'wolf', 0.028, 0.024, 0.022);
+  nose.position.set(0, -0.016, 0.428);
+  headPivot.add(nose);
+
+  [-1, 1].forEach(function(s) {
+    var eye = makeGlossyEye(THREE, 0.017, coatMat);
+    eye.position.set(s * 0.076, 0.044, 0.18);
+    headPivot.add(eye);
+    var ear = makeSculptedEar(THREE, 'v13_wolf_ear', 0.090, 0.155, coatMat, paleMat);
+    ear.position.set(s * 0.088, 0.11, 0.04);
+    ear.rotation.set(-0.08, s * 0.22, -s * 0.18);
+    headPivot.add(ear);
+  });
+
+  var tailPivot = new THREE.Group();
+  tailPivot.position.set(0, 0.61, -0.53);
+  root.add(tailPivot);
+  var tailGeo = loftCurvedLimb(THREE, 'v13_wolf_tail', [
+    [0, 0, 0], [0, -0.08, -0.17], [0, -0.21, -0.35], [0, -0.25, -0.52]
+  ], [[0.044, 0.044], [0.076, 0.070], [0.072, 0.068], [0.020, 0.020]], 14, 12);
+  tailPivot.add(new THREE.Mesh(tailGeo, coatMat));
+
+  var legs = [
+    makeAngulatedLeg(THREE, { key: 'v13_wolf_fl', x: -0.135, hipY: 0.58, z:  0.30, angulation: 0.55, topR: 0.076, kneeR: 0.040, ankleR: 0.028, footH: 0.055, footType: 'paw', upperMat: coatMat, midMat: coatMat, lowerMat: coatMat, footMat: pawMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_wolf_fr', x:  0.135, hipY: 0.58, z:  0.30, angulation: 0.55, topR: 0.076, kneeR: 0.040, ankleR: 0.028, footH: 0.055, footType: 'paw', upperMat: coatMat, midMat: coatMat, lowerMat: coatMat, footMat: pawMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_wolf_rl', x: -0.138, hipY: 0.59, z: -0.34, isRear: true, angulation: 1.05, topR: 0.094, kneeR: 0.044, ankleR: 0.028, footH: 0.055, footType: 'paw', upperMat: coatMat, midMat: coatMat, lowerMat: coatMat, footMat: pawMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_wolf_rr', x:  0.138, hipY: 0.59, z: -0.34, isRear: true, angulation: 1.05, topR: 0.094, kneeR: 0.044, ankleR: 0.028, footH: 0.055, footType: 'paw', upperMat: coatMat, midMat: coatMat, lowerMat: coatMat, footMat: pawMat })
+  ];
+  legs.forEach(function(l) { root.add(l.hip); });
+
+  root.userData.animRig = {
+    type: 'quadruped',
+    behavior: 'graze_trot',
+    legs: legs,
+    neck: headPivot,
+    tail: tailPivot,
+    strideAmp: 0.32,
+    speed: 3.1,
+    phase: rand() * Math.PI * 2
+  };
+  return root;
+}
+
+/* 6. Emperor Penguin (v1.3.0 — Fusiform Hydrodynamic Loft + Vivid Golden Gradient + Swept Flippers) */
+function buildPenguin(THREE, opts) {
+  opts = opts || {};
+  var rand = seededRand(opts.seed || 3010);
+  var root = new THREE.Group();
+  var bodyPivot = new THREE.Group();
+  bodyPivot.position.y = 0.05;
+  root.add(bodyPivot);
+
+  var blackMat = stdMat(THREE, 'v13_peng_black', { color: 0x161a22, roughness: 0.34, metalness: 0.12 });
+  var bellyMat = stdMat(THREE, 'penguin_belly', {
+    map: texPenguinPlumage(THREE),
+    roughness: 0.44,
+    metalness: 0.04
+  });
+  var goldMat = stdMat(THREE, 'v13_peng_gold', { color: 0xf6a91e, roughness: 0.42, metalness: 0.04 });
+  var footMat = stdMat(THREE, 'v13_peng_foot', { color: 0x20232a, roughness: 0.65, metalness: 0.04 });
+
+  var bodyGeo = loftCurvedLimb(THREE, 'v13_peng_body', [
+    [0, 0.06, -0.02],
+    [0, 0.28,  0.00],
+    [0, 0.56,  0.01],
+    [0, 0.80,  0.01],
+    [0, 0.96,  0.02],
+    [0, 1.08,  0.01]
+  ], [
+    [0.14, 0.13],
+    [0.20, 0.19],
+    [0.19, 0.18],
+    [0.13, 0.13],
+    [0.115, 0.125],
+    [0.042, 0.048]
+  ], 20, 20);
+  bodyPivot.add(new THREE.Mesh(bodyGeo, blackMat));
+
+  var belly = new THREE.Mesh(getCachedGeo(THREE, 'v13_peng_belly', function() {
+    var g = new THREE.SphereGeometry(0.184, 18, 16);
+    g.scale(0.90, 2.15, 0.62);
+    return g;
+  }), bellyMat);
+  belly.position.set(0, 0.49, 0.095);
+  bodyPivot.add(belly);
+
+  [-1, 1].forEach(function(s) {
+    var patch = new THREE.Mesh(getCachedGeo(THREE, 'v13_peng_ear', function() {
+      var g = new THREE.SphereGeometry(0.058, 10, 8);
+      g.scale(0.55, 1.48, 1.12);
+      return g;
+    }), goldMat);
+    patch.position.set(s * 0.092, 0.91, 0.04);
+    bodyPivot.add(patch);
+    var eye = makeGlossyEye(THREE, 0.015, blackMat);
+    eye.position.set(s * 0.072, 0.98, 0.096);
+    bodyPivot.add(eye);
+  });
+
+  var billGeo = loftCurvedLimb(THREE, 'v13_peng_bill', [
+    [0, 0.96, 0.11], [0, 0.94, 0.21], [0, 0.912, 0.275]
+  ], [[0.028, 0.026], [0.018, 0.016], [0.004, 0.004]], 10, 10);
+  bodyPivot.add(new THREE.Mesh(billGeo, blackMat));
+  var billStripe = new THREE.Mesh(getCachedGeo(THREE, 'v13_peng_bstripe', function() { return new THREE.BoxGeometry(0.020, 0.012, 0.10); }), goldMat);
+  billStripe.position.set(0, 0.934, 0.19);
+  bodyPivot.add(billStripe);
+
+  var flipGeo = getCachedGeo(THREE, 'v13_peng_flipper', function() {
+    var s = new THREE.Shape();
+    s.moveTo(0, 0.06);
+    s.quadraticCurveTo(0.095, -0.14, 0.05, -0.41);
+    s.quadraticCurveTo(0.0, -0.46, -0.05, -0.32);
+    s.quadraticCurveTo(-0.06, -0.12, 0, 0.06);
+    var g = new THREE.ExtrudeGeometry(s, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 2 });
+    g.rotateY(Math.PI / 2);
+    g.translate(-0.011, 0, 0);
+    return g;
+  });
+  var leftFlipper = new THREE.Group();
+  leftFlipper.position.set(-0.185, 0.72, 0.0);
+  leftFlipper.rotation.z = -0.22;
+  leftFlipper.add(new THREE.Mesh(flipGeo, blackMat));
+  bodyPivot.add(leftFlipper);
+
+  var rightFlipper = new THREE.Group();
+  rightFlipper.position.set(0.185, 0.72, 0.0);
+  rightFlipper.rotation.z = 0.22;
+  rightFlipper.add(new THREE.Mesh(flipGeo, blackMat));
+  bodyPivot.add(rightFlipper);
+
+  var footGeo = getCachedGeo(THREE, 'v13_peng_foot', function() {
+    var s = new THREE.Shape();
+    s.moveTo(-0.03, -0.06);
+    s.lineTo(-0.078, 0.125);
+    s.quadraticCurveTo(0, 0.155, 0.078, 0.125);
+    s.lineTo(0.03, -0.06);
+    s.closePath();
+    var g = new THREE.ExtrudeGeometry(s, { depth: 0.026, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 1 });
+    g.rotateX(Math.PI / 2);
+    g.translate(0, 0.032, 0);
+    return g;
+  });
+  var leftFoot = new THREE.Mesh(footGeo, footMat);
+  leftFoot.position.set(-0.09, 0, 0.02);
+  root.add(leftFoot);
+  var rightFoot = new THREE.Mesh(footGeo, footMat);
+  rightFoot.position.set(0.09, 0, 0.02);
+  root.add(rightFoot);
+
+  root.userData.animRig = {
+    type: 'waddle',
+    behavior: 'waddle',
+    bodyPivot: bodyPivot,
+    leftFlipper: leftFlipper,
+    rightFlipper: rightFlipper,
+    leftFoot: leftFoot,
+    rightFoot: rightFoot,
+    speed: 4.5,
+    phase: rand() * Math.PI * 2
+  };
+  return root;
+}
+
+/* === wildlife_land_b.js === */
+/* RachelLivingWorldPack v1.3.0 — Ultra-Realism Savanna, Desert & Avian Wildlife (6 Species)
+   African Elephant, Giraffe, Lion (32 sculpted mane locks!), Camel, Bald Eagle / Hawk, Geese Flock.
+   True skeletal/muscular lofting, 3-segment angulated legs & 512x512 Normal+Roughness PBR. */
+
+/* 7. African Elephant (v1.3.0 — Domed Skull, Multi-Ringed Trunk w/ Dual-Lip Tip, 3D Ear Veins) */
+function buildAfricanElephant(THREE, opts) {
+  opts = opts || {};
+  var rand = seededRand(opts.seed || 2202);
+  var variant = opts.variant || 'bull';
+  var isBull = variant === 'bull';
+  var root = new THREE.Group();
+
+  var skinMat = pbrElephantMaterial(THREE, 'elephant_v13');
+  var ivoryMat = stdMat(THREE, 'v13_ivory', { color: 0xf4ecd8, roughness: 0.24, metalness: 0.08 });
+  var nailMat = stdMat(THREE, 'v13_ele_nail', { color: 0x3b3835, roughness: 0.56, metalness: 0.05 });
+
+  var torsoGeo = loftAnatomicalBody(THREE, 'v13_ele_torso', [
+    { z: -1.78, y: 1.88, rx: 0.28, ryTop: 0.28, ryBot: 0.26 },
+    { z: -1.40, y: 2.04, rx: 0.86, ryTop: 0.86, ryBot: 0.74 },
+    { z: -0.60, y: 2.04, rx: 1.04, ryTop: 0.90, ryBot: 0.96, flankPinch: 0.04 },
+    { z:  0.34, y: 2.15, rx: 1.02, ryTop: 1.05, ryBot: 0.92, ridge: 0.08 },
+    { z:  1.05, y: 2.28, rx: 0.88, ryTop: 0.96, ryBot: 0.78 },
+    { z:  1.42, y: 2.24, rx: 0.64, ryTop: 0.68, ryBot: 0.58 }
+  ], 28, 3);
+  root.add(new THREE.Mesh(torsoGeo, skinMat));
+
+  var headGroup = new THREE.Group();
+  headGroup.position.set(0, 2.38, 1.54);
+  root.add(headGroup);
+
+  var craniumGeo = loftAnatomicalBody(THREE, 'v13_ele_head', [
+    { z: -0.32, y:  0.04, rx: 0.54, ryTop: 0.62, ryBot: 0.46 },
+    { z:  0.06, y:  0.14, rx: 0.64, ryTop: 0.76, ryBot: 0.50, ridge: 0.04 },
+    { z:  0.42, y: -0.02, rx: 0.48, ryTop: 0.52, ryBot: 0.42 },
+    { z:  0.66, y: -0.22, rx: 0.30, ryTop: 0.28, ryBot: 0.28 }
+  ], 24, 3);
+  headGroup.add(new THREE.Mesh(craniumGeo, skinMat));
+
+  // Huge thin scalloped African ears with 3D branching ear-vein relief!
+  var earGeo = getCachedGeo(THREE, 'v13_ele_ear', function() {
+    var s = new THREE.Shape();
+    s.moveTo(0, 0.32);
+    s.bezierCurveTo(0.46, 0.62, 1.08, 0.54, 1.18, 0.06);
+    s.bezierCurveTo(1.22, -0.36, 0.92, -0.78, 0.50, -0.94);
+    s.bezierCurveTo(0.24, -1.00, 0.06, -0.62, 0, -0.30);
+    s.closePath();
+    var g = new THREE.ExtrudeGeometry(s, { depth: 0.048, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.018, bevelSegments: 2 });
+    g.translate(0, 0, -0.024);
+    return g;
+  });
+  var veinGeo1 = loftCurvedLimb(THREE, 'v13_ele_vein1', [[0.06, 0.04, 0.03], [0.46, 0.14, 0.03], [0.92, 0.06, 0.03]], [[0.018, 0.014], [0.012, 0.010], [0.005, 0.005]], 8, 6);
+  var veinGeo2 = loftCurvedLimb(THREE, 'v13_ele_vein2', [[0.06, -0.06, 0.03], [0.44, -0.26, 0.03], [0.76, -0.58, 0.03]], [[0.016, 0.012], [0.011, 0.009], [0.004, 0.004]], 8, 6);
+  var veinGeo3 = loftCurvedLimb(THREE, 'v13_ele_vein3', [[0.38, 0.12, 0.03], [0.68, 0.32, 0.03], [0.96, 0.34, 0.03]], [[0.011, 0.009], [0.008, 0.007], [0.004, 0.004]], 6, 6);
+
+  var leftEar = new THREE.Group();
+  leftEar.position.set(-0.46, 0.18, -0.02);
+  leftEar.scale.x = -1;
+  leftEar.rotation.y = 0.44;
+  leftEar.add(new THREE.Mesh(earGeo, skinMat), new THREE.Mesh(veinGeo1, skinMat), new THREE.Mesh(veinGeo2, skinMat), new THREE.Mesh(veinGeo3, skinMat));
+  headGroup.add(leftEar);
+
+  var rightEar = new THREE.Group();
+  rightEar.position.set(0.46, 0.18, -0.02);
+  rightEar.rotation.y = -0.44;
+  rightEar.add(new THREE.Mesh(earGeo, skinMat), new THREE.Mesh(veinGeo1, skinMat), new THREE.Mesh(veinGeo2, skinMat), new THREE.Mesh(veinGeo3, skinMat));
+  headGroup.add(rightEar);
+
+  // Sculpted tusk sheaths + curved tapered ivory tusks
+  var tuskScale = isBull ? 1.0 : 0.62;
+  [-1, 1].forEach(function(s) {
+    var sheathGeo = loftCurvedLimb(THREE, 'v13_tusk_sheath_' + s, [
+      [s * 0.25, -0.22, 0.46], [s * 0.29, -0.34, 0.64]
+    ], [[0.11, 0.11], [0.088, 0.088]], 6, 10);
+    headGroup.add(new THREE.Mesh(sheathGeo, skinMat));
+
+    var tuskGeo = loftCurvedLimb(THREE, 'v13_ele_tusk_' + s, [
+      [s * 0.27, -0.28, 0.56],
+      [s * 0.36, -0.50, 0.96],
+      [s * 0.42, -0.46, 1.44],
+      [s * 0.36, -0.24, 1.82]
+    ], [[0.082, 0.082], [0.068, 0.068], [0.044, 0.044], [0.008, 0.008]], 14, 12);
+    var tusk = new THREE.Mesh(tuskGeo, ivoryMat);
+    tusk.scale.setScalar(tuskScale);
+    headGroup.add(tusk);
+
+    var eye = makeGlossyEye(THREE, 0.042, skinMat, 0x261a12);
+    eye.position.set(s * 0.46, 0.14, 0.42);
+    headGroup.add(eye);
+  });
+
+  // Multi-ringed wrinkled prehensile trunk with dual-lip finger tip
+  var trunkPivot = new THREE.Group();
+  trunkPivot.position.set(0, -0.24, 0.60);
+  headGroup.add(trunkPivot);
+
+  var trunkGeo = loftCurvedLimb(THREE, 'v13_ele_trunk', [
+    [0,  0.00,  0.00],
+    [0, -0.50,  0.22],
+    [0, -1.04,  0.24],
+    [0, -1.52,  0.10],
+    [0, -1.80,  0.26]
+  ], [
+    [0.24, 0.25],
+    [0.18, 0.19],
+    [0.135, 0.14],
+    [0.10, 0.105],
+    [0.062, 0.056]
+  ], 26, 16, 0.065);
+  trunkPivot.add(new THREE.Mesh(trunkGeo, skinMat));
+
+  // Prehensile upper & lower trunk lips
+  var lipGeo = getCachedGeo(THREE, 'v13_trunk_lip', function() { return new THREE.ConeGeometry(0.032, 0.08, 8); });
+  var topLip = new THREE.Mesh(lipGeo, skinMat);
+  topLip.position.set(0, -1.78, 0.30);
+  topLip.rotation.x = 1.25;
+  var botLip = new THREE.Mesh(lipGeo, skinMat);
+  botLip.position.set(0, -1.84, 0.27);
+  botLip.rotation.x = 1.85;
+  trunkPivot.add(topLip, botLip);
+
+  var tailPivot = new THREE.Group();
+  tailPivot.position.set(0, 1.94, -1.74);
+  root.add(tailPivot);
+  var tailGeo = loftCurvedLimb(THREE, 'v13_ele_tail', [
+    [0, 0, 0], [0, -0.44, -0.10], [0, -0.96, -0.14]
+  ], [[0.065, 0.065], [0.036, 0.036], [0.024, 0.024]], 10, 8);
+  tailPivot.add(new THREE.Mesh(tailGeo, skinMat));
+  var tuft = new THREE.Mesh(getCachedGeo(THREE, 'v13_ele_tuft', function() { return new THREE.ConeGeometry(0.065, 0.22, 8); }), nailMat);
+  tuft.position.set(0, -1.04, -0.14);
+  tuft.rotation.x = Math.PI;
+  tailPivot.add(tuft);
+
+  var legs = [
+    makeAngulatedLeg(THREE, { key: 'v13_ele_fl', x: -0.60, hipY: 1.54, z:  0.80, angulation: 0.22, topR: 0.34, kneeR: 0.27, ankleR: 0.24, footH: 0.20, footType: 'elephant', upperMat: skinMat, midMat: skinMat, lowerMat: skinMat, footMat: nailMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_ele_fr', x:  0.60, hipY: 1.54, z:  0.80, angulation: 0.22, topR: 0.34, kneeR: 0.27, ankleR: 0.24, footH: 0.20, footType: 'elephant', upperMat: skinMat, midMat: skinMat, lowerMat: skinMat, footMat: nailMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_ele_rl', x: -0.58, hipY: 1.54, z: -0.96, isRear: true, angulation: 0.32, topR: 0.36, kneeR: 0.27, ankleR: 0.24, footH: 0.20, footType: 'elephant', upperMat: skinMat, midMat: skinMat, lowerMat: skinMat, footMat: nailMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_ele_rr', x:  0.58, hipY: 1.54, z: -0.96, isRear: true, angulation: 0.32, topR: 0.36, kneeR: 0.27, ankleR: 0.24, footH: 0.20, footType: 'elephant', upperMat: skinMat, midMat: skinMat, lowerMat: skinMat, footMat: nailMat })
+  ];
+  legs.forEach(function(l) { root.add(l.hip); });
+
+  root.userData.animRig = {
+    type: 'elephant',
+    behavior: 'elephant_walk',
+    legs: legs,
+    trunk: trunkPivot,
+    leftEar: leftEar,
+    rightEar: rightEar,
+    tail: tailPivot,
+    strideAmp: 0.16,
+    speed: 1.35,
+    phase: rand() * Math.PI * 2
+  };
+  return root;
+}
+
+/* 8. Giraffe (v1.3.0 — Paired Tufted Ossicones + Median Bump, Sloped Withers, Cloven Hooves) */
+function buildGiraffe(THREE, opts) {
+  opts = opts || {};
+  var rand = seededRand(opts.seed || 2303);
+  var root = new THREE.Group();
+
+  var coatMat = pbrGiraffeMaterial(THREE, 'giraffe_v13');
+  var maneMat = stdMat(THREE, 'v13_gir_mane', { color: 0x3b2210, roughness: 0.88, metalness: 0.02 });
+  var hoofMat = stdMat(THREE, 'v13_gir_hoof', { color: 0x1e1814, roughness: 0.34, metalness: 0.12 });
+
+  var torsoGeo = loftAnatomicalBody(THREE, 'v13_gir_torso', [
+    { z: -0.86, y: 2.04, rx: 0.16, ryTop: 0.18, ryBot: 0.16 },
+    { z: -0.58, y: 2.16, rx: 0.42, ryTop: 0.44, ryBot: 0.36 },
+    { z: -0.10, y: 2.28, rx: 0.46, ryTop: 0.48, ryBot: 0.40, flankPinch: 0.03 },
+    { z:  0.46, y: 2.48, rx: 0.48, ryTop: 0.62, ryBot: 0.46, ridge: 0.06, chestKeel: 0.04 },
+    { z:  0.80, y: 2.52, rx: 0.34, ryTop: 0.38, ryBot: 0.32 }
+  ], 24, 3);
+  root.add(new THREE.Mesh(torsoGeo, coatMat));
+
+  var neckPivot = new THREE.Group();
+  neckPivot.position.set(0, 2.54, 0.56);
+  root.add(neckPivot);
+
+  var neckGeo = loftCurvedLimb(THREE, 'v13_gir_neck', [
+    [0, -0.06, -0.06],
+    [0,  0.76,  0.18],
+    [0,  1.62,  0.34],
+    [0,  2.36,  0.46]
+  ], [[0.27, 0.34], [0.20, 0.25], [0.15, 0.18], [0.115, 0.135]], 20, 16);
+  neckPivot.add(new THREE.Mesh(neckGeo, coatMat));
+
+  var maneGeo = loftCurvedLimb(THREE, 'v13_gir_mane', [
+    [0,  0.04, -0.34],
+    [0,  0.82, -0.08],
+    [0,  1.64,  0.14],
+    [0,  2.32,  0.32]
+  ], [[0.04, 0.075], [0.038, 0.075], [0.034, 0.068], [0.025, 0.048]], 16, 8);
+  neckPivot.add(new THREE.Mesh(maneGeo, maneMat));
+
+  var headGroup = new THREE.Group();
+  headGroup.position.set(0, 2.38, 0.48);
+  neckPivot.add(headGroup);
+
+  var headGeo = loftAnatomicalBody(THREE, 'v13_gir_head', [
+    { z: -0.10, y:  0.02, rx: 0.10, ryTop: 0.11, ryBot: 0.09 },
+    { z:  0.06, y:  0.04, rx: 0.135, ryTop: 0.14, ryBot: 0.11 },
+    { z:  0.24, y: -0.02, rx: 0.086, ryTop: 0.084, ryBot: 0.076 },
+    { z:  0.48, y: -0.08, rx: 0.066, ryTop: 0.060, ryBot: 0.056 },
+    { z:  0.56, y: -0.08, rx: 0.040, ryTop: 0.038, ryBot: 0.034 }
+  ], 20, 3);
+  headGroup.add(new THREE.Mesh(headGeo, coatMat));
+
+  // Median forehead bump (authentic giraffe cranial boss)
+  var boss = new THREE.Mesh(getCachedGeo(THREE, 'v13_gir_boss', function() { return new THREE.SphereGeometry(0.036, 8, 8); }), coatMat);
+  boss.position.set(0, 0.125, 0.16);
+  headGroup.add(boss);
+
+  var nose = makeRhinarium(THREE, 'giraffe', 0.044, 0.034, 0.028);
+  nose.position.set(0, -0.075, 0.565);
+  headGroup.add(nose);
+
+  var ossGeo = getCachedGeo(THREE, 'v13_gir_oss', function() { return new THREE.CylinderGeometry(0.020, 0.028, 0.19, 8); });
+  var ossTipGeo = getCachedGeo(THREE, 'v13_gir_osstip', function() { return new THREE.SphereGeometry(0.032, 8, 6); });
+  [-1, 1].forEach(function(s) {
+    var oss = new THREE.Mesh(ossGeo, coatMat);
+    oss.position.set(s * 0.062, 0.21, 0.02);
+    oss.rotation.z = -s * 0.10;
+    headGroup.add(oss);
+    var tip = new THREE.Mesh(ossTipGeo, maneMat);
+    tip.position.set(s * 0.072, 0.305, 0.02);
+    headGroup.add(tip);
+
+    var eye = makeGlossyEye(THREE, 0.026, coatMat);
+    eye.position.set(s * 0.112, 0.055, 0.15);
+    headGroup.add(eye);
+
+    var ear = makeSculptedEar(THREE, 'v13_gir_ear', 0.095, 0.20, coatMat, maneMat);
+    ear.position.set(s * 0.11, 0.10, -0.05);
+    ear.rotation.set(-0.18, s * 0.32, -s * 0.92);
+    headGroup.add(ear);
+  });
+
+  var tailPivot = new THREE.Group();
+  tailPivot.position.set(0, 2.08, -0.84);
+  root.add(tailPivot);
+  var tailGeo = loftCurvedLimb(THREE, 'v13_gir_tail', [
+    [0, 0, 0], [0, -0.44, -0.07], [0, -0.96, -0.09]
+  ], [[0.034, 0.034], [0.020, 0.020], [0.016, 0.016]], 10, 8);
+  tailPivot.add(new THREE.Mesh(tailGeo, coatMat));
+  var tuft = new THREE.Mesh(getCachedGeo(THREE, 'v13_gir_tuft', function() { return new THREE.ConeGeometry(0.056, 0.24, 8); }), maneMat);
+  tuft.position.set(0, -1.04, -0.09);
+  tuft.rotation.x = Math.PI;
+  tailPivot.add(tuft);
+
+  var legs = [
+    makeAngulatedLeg(THREE, { key: 'v13_gir_fl', x: -0.28, hipY: 2.22, z:  0.52, angulation: 0.45, topR: 0.138, kneeR: 0.074, ankleR: 0.052, footH: 0.13, footType: 'cloven_hoof', upperMat: coatMat, midMat: coatMat, lowerMat: coatMat, footMat: hoofMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_gir_fr', x:  0.28, hipY: 2.22, z:  0.52, angulation: 0.45, topR: 0.138, kneeR: 0.074, ankleR: 0.052, footH: 0.13, footType: 'cloven_hoof', upperMat: coatMat, midMat: coatMat, lowerMat: coatMat, footMat: hoofMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_gir_rl', x: -0.27, hipY: 2.00, z: -0.56, isRear: true, angulation: 0.92, topR: 0.158, kneeR: 0.078, ankleR: 0.052, footH: 0.13, footType: 'cloven_hoof', upperMat: coatMat, midMat: coatMat, lowerMat: coatMat, footMat: hoofMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_gir_rr', x:  0.27, hipY: 2.00, z: -0.56, isRear: true, angulation: 0.92, topR: 0.158, kneeR: 0.078, ankleR: 0.052, footH: 0.13, footType: 'cloven_hoof', upperMat: coatMat, midMat: coatMat, lowerMat: coatMat, footMat: hoofMat })
+  ];
+  legs.forEach(function(l) { root.add(l.hip); });
+
+  root.userData.animRig = {
+    type: 'quadruped',
+    behavior: 'graze_trot',
+    legs: legs,
+    neck: neckPivot,
+    tail: tailPivot,
+    strideAmp: 0.18,
+    speed: 1.5,
+    phase: rand() * Math.PI * 2
+  };
+  return root;
+}
+
+/* 9. African Lion (v1.3.0 — 32 Sculpted Sweeping Shaggy Mane Locks, Feline Skull & Angulated Legs) */
+function buildLion(THREE, opts) {
+  opts = opts || {};
+  var rand = seededRand(opts.seed || 2404);
+  var variant = opts.variant || 'male';
+  var isMale = variant === 'male';
+  var root = new THREE.Group();
+
+  var coatMat = pbrFurMaterial(THREE, 'lion_v13', {
+    dorsal: '#ba893c', flank: '#cf9e4e', belly: '#ebd8ae',
+    highlight: 'rgba(255,244,210,0.18)', shadow: 'rgba(54,32,8,0.18)',
+    normalScale: 0.65, roughness: 0.80
+  });
+  var maneMat = pbrFurMaterial(THREE, 'lion_mane_v13', {
+    dorsal: '#3e210b', flank: '#593214', belly: '#2b1506',
+    highlight: 'rgba(180,120,62,0.22)', shadow: 'rgba(12,6,2,0.28)',
+    normalScale: 1.15, roughness: 0.92
+  });
+  var maneDarkMat = stdMat(THREE, 'v13_lion_mane_dark', { color: 0x311908, roughness: 0.92, metalness: 0.02 });
+  var whiskerPadMat = stdMat(THREE, 'v13_lion_pad', { color: 0xe6d4b0, roughness: 0.78, metalness: 0.02 });
+
+  // Sleek muscular feline torso with distinct withers & sunken waist/flanks
+  var torsoGeo = loftAnatomicalBody(THREE, 'v13_lion_torso', [
+    { z: -0.78, y: 0.74, rx: 0.11, ryTop: 0.11, ryBot: 0.10 },
+    { z: -0.54, y: 0.77, rx: 0.25, ryTop: 0.25, ryBot: 0.21 },
+    { z: -0.16, y: 0.76, rx: 0.21, ryTop: 0.22, ryBot: 0.165, flankPinch: 0.035 },
+    { z:  0.24, y: 0.76, rx: 0.275, ryTop: 0.28, ryBot: 0.285, chestKeel: 0.03 },
+    { z:  0.58, y: 0.82, rx: 0.265, ryTop: 0.31, ryBot: 0.25, ridge: 0.035 },
+    { z:  0.76, y: 0.83, rx: 0.20, ryTop: 0.22, ryBot: 0.18 }
+  ], 26, 3);
+  root.add(new THREE.Mesh(torsoGeo, coatMat));
+
+  var headPivot = new THREE.Group();
+  headPivot.position.set(0, 0.85, 0.74);
+  root.add(headPivot);
+
+  // Authentic feline skull: broad zygomatic cheeks, prominent brow, squared muzzle & whisker pads
+  var headGeo = loftAnatomicalBody(THREE, 'v13_lion_head', [
+    { z: -0.06, y:  0.00, rx: 0.19, ryTop: 0.19, ryBot: 0.17 },
+    { z:  0.10, y:  0.03, rx: 0.215, ryTop: 0.205, ryBot: 0.175 },
+    { z:  0.24, y: -0.015, rx: 0.145, ryTop: 0.125, ryBot: 0.115 },
+    { z:  0.34, y: -0.025, rx: 0.105, ryTop: 0.092, ryBot: 0.088 },
+    { z:  0.39, y: -0.025, rx: 0.065, ryTop: 0.060, ryBot: 0.056 }
+  ], 22, 3);
+  headPivot.add(new THREE.Mesh(headGeo, coatMat));
+
+  // Broad squared whisker pads & chin
+  [-1, 1].forEach(function(s) {
+    var pad = new THREE.Mesh(getCachedGeo(THREE, 'v13_lion_wpad', function() {
+      var g = new THREE.SphereGeometry(0.058, 10, 8);
+      g.scale(1.0, 0.85, 1.15);
+      return g;
+    }), whiskerPadMat);
+    pad.position.set(s * 0.056, -0.052, 0.345);
+    headPivot.add(pad);
+  });
+  var chin = new THREE.Mesh(getCachedGeo(THREE, 'v13_lion_chin', function() { return new THREE.SphereGeometry(0.048, 8, 8); }), whiskerPadMat);
+  chin.position.set(0, -0.095, 0.33);
+  headPivot.add(chin);
+
+  var nose = makeRhinarium(THREE, 'lion', 0.048, 0.036, 0.030);
+  nose.position.set(0, -0.008, 0.402);
+  headPivot.add(nose);
+
+  [-1, 1].forEach(function(s) {
+    var eye = makeGlossyEye(THREE, 0.024, coatMat, 0xc98a22);
+    eye.position.set(s * 0.105, 0.060, 0.245);
+    headPivot.add(eye);
+    var ear = makeSculptedEar(THREE, 'v13_lion_ear', 0.105, 0.105, coatMat, maneDarkMat);
+    ear.position.set(s * 0.16, 0.165, 0.08);
+    ear.rotation.z = -s * 0.34;
+    headPivot.add(ear);
+  });
+
+  // v1.3.0: 48 slender, staggered, wavy fur-textured shaggy mane locks sweeping naturally over crown, cheeks & shoulders
+  if (isMale) {
+    var maneMedMat = pbrFurMaterial(THREE, 'lion_mane_med_v13', {
+      dorsal: '#4f2c10', flank: '#6b3e18', belly: '#3a1e09',
+      highlight: 'rgba(205,148,78,0.22)', shadow: 'rgba(14,7,2,0.26)',
+      normalScale: 1.20, roughness: 0.92
+    });
+    var lockThinA = loftCurvedLimb(THREE, 'v13_mane_thin_a', [
+      [0, 0, 0], [0, 0.055, -0.16], [0, 0.015, -0.36], [0, -0.06, -0.52]
+    ], [[0.052, 0.042], [0.058, 0.046], [0.036, 0.028], [0.006, 0.006]], 10, 8);
+    var lockThinB = loftCurvedLimb(THREE, 'v13_mane_thin_b', [
+      [0, 0, 0], [0, 0.035, -0.13], [0, -0.025, -0.28], [0, -0.075, -0.40]
+    ], [[0.046, 0.038], [0.050, 0.040], [0.030, 0.024], [0.005, 0.005]], 8, 8);
+
+    for (var i = 0; i < 18; i++) {
+      var a1 = (i / 18) * Math.PI * 2;
+      var jitter1 = ((i * 7) % 5 - 2) * 0.015;
+      var l1 = new THREE.Mesh(i % 2 === 0 ? lockThinB : lockThinA, i % 3 === 0 ? maneMat : maneMedMat);
+      l1.position.set(Math.sin(a1) * (0.165 + jitter1), Math.cos(a1) * (0.165 + jitter1) + 0.015, 0.14 - Math.abs(Math.sin(a1)) * 0.04);
+      l1.rotation.z = -a1 + jitter1 * 3.0;
+      l1.rotation.x = 0.22 + (i % 3) * 0.06;
+      headPivot.add(l1);
+    }
+    for (var j = 0; j < 18; j++) {
+      var a2 = ((j + 0.5) / 18) * Math.PI * 2;
+      var jitter2 = ((j * 11) % 5 - 2) * 0.018;
+      var l2 = new THREE.Mesh(lockThinA, j % 2 === 0 ? maneMat : maneMedMat);
+      l2.position.set(Math.sin(a2) * (0.205 + jitter2), Math.cos(a2) * (0.205 + jitter2) - 0.01, -0.02);
+      l2.rotation.z = -a2 + jitter2 * 2.5;
+      l2.rotation.x = 0.28 + (j % 2) * 0.08;
+      l2.scale.set(1.10, 1.12, 1.12);
+      headPivot.add(l2);
+    }
+    for (var k = 0; k < 12; k++) {
+      var a3 = ((k + 0.25) / 12) * Math.PI * 2;
+      var l3 = new THREE.Mesh(lockThinA, k % 2 === 0 ? maneMedMat : maneMat);
+      l3.position.set(Math.sin(a3) * 0.23, Math.cos(a3) * 0.22 - 0.04, -0.18);
+      l3.rotation.z = -a3;
+      l3.rotation.x = 0.34;
+      l3.scale.set(1.18, 1.15, 1.15);
+      headPivot.add(l3);
+    }
+    for (var c = -2; c <= 2; c++) {
+      var cl = new THREE.Mesh(lockThinB, maneMat);
+      cl.position.set(c * 0.055, -0.17, 0.06 - Math.abs(c) * 0.02);
+      cl.rotation.x = -0.92;
+      cl.rotation.y = c * 0.16;
+      headPivot.add(cl);
+    }
+  }
+  var tailPivot = new THREE.Group();
+  tailPivot.position.set(0, 0.74, -0.76);
+  root.add(tailPivot);
+  var tailGeo = loftCurvedLimb(THREE, 'v13_lion_tail', [
+    [0, 0, 0], [0, -0.12, -0.26], [0, -0.25, -0.58], [0, -0.19, -0.84]
+  ], [[0.038, 0.038], [0.028, 0.028], [0.024, 0.024], [0.020, 0.020]], 14, 10);
+  tailPivot.add(new THREE.Mesh(tailGeo, coatMat));
+  var tuft = new THREE.Mesh(getCachedGeo(THREE, 'v13_lion_tuft', function() {
+    var g = new THREE.SphereGeometry(0.068, 10, 8);
+    g.scale(0.85, 0.9, 1.85);
+    return g;
+  }), maneDarkMat);
+  tuft.position.set(0, -0.18, -0.88);
+  tailPivot.add(tuft);
+
+  var legs = [
+    makeAngulatedLeg(THREE, { key: 'v13_lion_fl', x: -0.20, hipY: 0.70, z:  0.46, angulation: 0.50, topR: 0.128, kneeR: 0.080, ankleR: 0.058, footH: 0.085, footType: 'paw', upperMat: coatMat, midMat: coatMat, lowerMat: coatMat, footMat: coatMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_lion_fr', x:  0.20, hipY: 0.70, z:  0.46, angulation: 0.50, topR: 0.128, kneeR: 0.080, ankleR: 0.058, footH: 0.085, footType: 'paw', upperMat: coatMat, midMat: coatMat, lowerMat: coatMat, footMat: coatMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_lion_rl', x: -0.20, hipY: 0.72, z: -0.46, isRear: true, angulation: 0.95, topR: 0.155, kneeR: 0.086, ankleR: 0.058, footH: 0.085, footType: 'paw', upperMat: coatMat, midMat: coatMat, lowerMat: coatMat, footMat: coatMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_lion_rr', x:  0.20, hipY: 0.72, z: -0.46, isRear: true, angulation: 0.95, topR: 0.155, kneeR: 0.086, ankleR: 0.058, footH: 0.085, footType: 'paw', upperMat: coatMat, midMat: coatMat, lowerMat: coatMat, footMat: coatMat })
+  ];
+  legs.forEach(function(l) { root.add(l.hip); });
+
+  root.userData.animRig = {
+    type: 'quadruped',
+    behavior: 'graze_trot',
+    legs: legs,
+    neck: headPivot,
+    tail: tailPivot,
+    strideAmp: 0.28,
+    speed: 2.3,
+    phase: rand() * Math.PI * 2
+  };
+  return root;
+}
+
+/* 10. Dromedary Camel (v1.3.0 — Camelid Skull, Throat Wool Ruff, Blended Hump, Split Pads) */
+function buildCamel(THREE, opts) {
+  opts = opts || {};
+  var rand = seededRand(opts.seed || 2505);
+  var root = new THREE.Group();
+
+  var coatMat = pbrFurMaterial(THREE, 'camel_v13', {
+    dorsal: '#b58e5a', flank: '#cfa874', belly: '#e5cfab',
+    highlight: 'rgba(255,244,220,0.18)', shadow: 'rgba(65,42,16,0.18)',
+    normalScale: 0.85, roughness: 0.88
+  });
+  var woolMat = stdMat(THREE, 'v13_camel_wool', { color: 0x9b7444, roughness: 0.94, metalness: 0.02 });
+  var padMat = stdMat(THREE, 'v13_camel_pad', { color: 0x4b3b2a, roughness: 0.82, metalness: 0.03 });
+
+  var torsoGeo = loftAnatomicalBody(THREE, 'v13_camel_torso', [
+    { z: -0.96, y: 1.38, rx: 0.16, ryTop: 0.18, ryBot: 0.16 },
+    { z: -0.62, y: 1.44, rx: 0.42, ryTop: 0.46, ryBot: 0.36, flankPinch: 0.04 },
+    { z: -0.02, y: 1.46, rx: 0.48, ryTop: 0.92, ryBot: 0.44, flankPinch: 0.04, ridge: 0.04 },
+    { z:  0.56, y: 1.44, rx: 0.44, ryTop: 0.50, ryBot: 0.40, chestKeel: 0.05 },
+    { z:  0.90, y: 1.38, rx: 0.28, ryTop: 0.30, ryBot: 0.28 }
+  ], 26, 3);
+  root.add(new THREE.Mesh(torsoGeo, coatMat));
+
+  var neckPivot = new THREE.Group();
+  neckPivot.position.set(0, 1.30, 0.82);
+  root.add(neckPivot);
+
+  var neckGeo = loftCurvedLimb(THREE, 'v13_camel_neck', [
+    [0,  0.04, -0.04],
+    [0, -0.10,  0.34],
+    [0,  0.20,  0.64],
+    [0,  0.64,  0.74],
+    [0,  0.92,  0.80]
+  ], [[0.24, 0.28], [0.20, 0.25], [0.16, 0.20], [0.135, 0.155], [0.115, 0.13]], 20, 16);
+  neckPivot.add(new THREE.Mesh(neckGeo, coatMat));
+
+  // Shaggy throat wool ruff hanging under curved neck
+  var woolGeo = loftCurvedLimb(THREE, 'v13_camel_wool', [
+    [0, -0.16, 0.22], [0, -0.18, 0.46], [0, 0.12, 0.72]
+  ], [[0.09, 0.12], [0.10, 0.13], [0.06, 0.08]], 10, 10);
+  neckPivot.add(new THREE.Mesh(woolGeo, woolMat));
+
+  var headGroup = new THREE.Group();
+  headGroup.position.set(0, 0.95, 0.82);
+  neckPivot.add(headGroup);
+
+  var headGeo = loftAnatomicalBody(THREE, 'v13_camel_head', [
+    { z: -0.08, y:  0.02, rx: 0.11, ryTop: 0.12, ryBot: 0.10 },
+    { z:  0.08, y:  0.04, rx: 0.145, ryTop: 0.15, ryBot: 0.115 },
+    { z:  0.26, y: -0.02, rx: 0.098, ryTop: 0.095, ryBot: 0.088 },
+    { z:  0.46, y: -0.05, rx: 0.084, ryTop: 0.078, ryBot: 0.078 },
+    { z:  0.54, y: -0.05, rx: 0.050, ryTop: 0.048, ryBot: 0.046 }
+  ], 20, 3);
+  headGroup.add(new THREE.Mesh(headGeo, coatMat));
+
+  var nose = makeRhinarium(THREE, 'camel', 0.042, 0.028, 0.024);
+  nose.position.set(0, -0.024, 0.542);
+  headGroup.add(nose);
+
+  [-1, 1].forEach(function(s) {
+    var eye = makeGlossyEye(THREE, 0.026, coatMat);
+    eye.position.set(s * 0.122, 0.058, 0.165);
+    headGroup.add(eye);
+    var ear = makeSculptedEar(THREE, 'v13_camel_ear', 0.068, 0.090, coatMat, woolMat);
+    ear.position.set(s * 0.115, 0.11, -0.02);
+    ear.rotation.z = -s * 0.40;
+    headGroup.add(ear);
+  });
+
+  var tailPivot = new THREE.Group();
+  tailPivot.position.set(0, 1.38, -0.94);
+  root.add(tailPivot);
+  var tailGeo = loftCurvedLimb(THREE, 'v13_camel_tail', [
+    [0, 0, 0], [0, -0.32, -0.08], [0, -0.60, -0.10]
+  ], [[0.040, 0.040], [0.028, 0.028], [0.024, 0.024]], 8, 8);
+  tailPivot.add(new THREE.Mesh(tailGeo, coatMat));
+
+  var legs = [
+    makeAngulatedLeg(THREE, { key: 'v13_cam_fl', x: -0.26, hipY: 1.30, z:  0.60, angulation: 0.45, topR: 0.135, kneeR: 0.082, ankleR: 0.058, footH: 0.11, footType: 'camel_pad', upperMat: coatMat, midMat: coatMat, lowerMat: coatMat, footMat: padMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_cam_fr', x:  0.26, hipY: 1.30, z:  0.60, angulation: 0.45, topR: 0.135, kneeR: 0.082, ankleR: 0.058, footH: 0.11, footType: 'camel_pad', upperMat: coatMat, midMat: coatMat, lowerMat: coatMat, footMat: padMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_cam_rl', x: -0.25, hipY: 1.30, z: -0.64, isRear: true, angulation: 0.90, topR: 0.155, kneeR: 0.086, ankleR: 0.058, footH: 0.11, footType: 'camel_pad', upperMat: coatMat, midMat: coatMat, lowerMat: coatMat, footMat: padMat }),
+    makeAngulatedLeg(THREE, { key: 'v13_cam_rr', x:  0.25, hipY: 1.30, z: -0.64, isRear: true, angulation: 0.90, topR: 0.155, kneeR: 0.086, ankleR: 0.058, footH: 0.11, footType: 'camel_pad', upperMat: coatMat, midMat: coatMat, lowerMat: coatMat, footMat: padMat })
+  ];
+  legs.forEach(function(l) { root.add(l.hip); });
+
+  root.userData.animRig = {
+    type: 'quadruped',
+    behavior: 'graze_trot',
+    legs: legs,
+    neck: neckPivot,
+    tail: tailPivot,
+    strideAmp: 0.22,
+    speed: 1.8,
+    phase: rand() * Math.PI * 2
+  };
+  return root;
+}
+
+/* 11. Bald Eagle / Red-Tailed Hawk (v1.3.0 — Overhanging Brow, Hooked Beak, 7 Splayed Primaries) */
+function buildSoaringEagleV2(THREE, opts) {
+  opts = opts || {};
+  var rand = seededRand(opts.seed || 1604);
+  var variant = opts.variant || 'bald_eagle';
+  var isEagle = variant === 'bald_eagle';
+  var root = new THREE.Group();
+  var flyer = new THREE.Group();
+  flyer.position.y = 0.34;
+  root.add(flyer);
+
+  var plumageMat = pbrFeatherMaterial(THREE, 'eagle_v13_' + variant, {
+    base: isEagle ? '#322218' : '#653e22',
+    dark: '#18100a',
+    light: isEagle ? '#4e3728' : '#8a5d36',
+    normalScale: 0.95
+  });
+  var whiteMat = stdMat(THREE, 'v13_eagle_white', { color: 0xf7f5ef, roughness: 0.72, metalness: 0.02 });
+  var beakMat = stdMat(THREE, 'v13_eagle_beak', { color: 0xf4b622, roughness: 0.32, metalness: 0.08 });
+  var talonMat = stdMat(THREE, 'v13_eagle_talon', { color: 0x161412, roughness: 0.28, metalness: 0.16 });
+
+  var bodyGeo = loftAnatomicalBody(THREE, 'v13_eagle_body', [
+    { z: -0.32, y: 0.00, rx: 0.042, ryTop: 0.036, ryBot: 0.036 },
+    { z: -0.10, y: 0.00, rx: 0.118, ryTop: 0.095, ryBot: 0.105 },
+    { z:  0.14, y: 0.01, rx: 0.142, ryTop: 0.115, ryBot: 0.130, chestKeel: 0.02 },
+    { z:  0.34, y: 0.03, rx: 0.090, ryTop: 0.082, ryBot: 0.078 }
+  ], 20, 3);
+  flyer.add(new THREE.Mesh(bodyGeo, plumageMat));
+
+  // Head + overhanging raptor brow ridge
+  var headGeo = loftAnatomicalBody(THREE, 'v13_eagle_head', [
+    { z: 0.30, y: 0.03, rx: 0.092, ryTop: 0.086, ryBot: 0.080 },
+    { z: 0.44, y: 0.05, rx: 0.080, ryTop: 0.080, ryBot: 0.068 },
+    { z: 0.54, y: 0.05, rx: 0.050, ryTop: 0.050, ryBot: 0.042 }
+  ], 18, 2);
+  flyer.add(new THREE.Mesh(headGeo, isEagle ? whiteMat : plumageMat));
+
+  // Yellow cere + sharply hooked raptor beak
+  var beakGeo = loftCurvedLimb(THREE, 'v13_eagle_beak', [
+    [0, 0.052, 0.52], [0, 0.050, 0.61], [0, 0.026, 0.66], [0, -0.008, 0.65]
+  ], [[0.034, 0.034], [0.024, 0.028], [0.014, 0.018], [0.003, 0.004]], 10, 10);
+  flyer.add(new THREE.Mesh(beakGeo, beakMat));
+
+  // Fierce raptor brow ridges + piercing amber-ringed eyes
+  var browGeo = getCachedGeo(THREE, 'v13_eagle_brow', function() { return new THREE.BoxGeometry(0.026, 0.012, 0.052); });
+  [-1, 1].forEach(function(s) {
+    var eye = makeGlossyEye(THREE, 0.018, beakMat, 0xe8b520);
+    eye.position.set(s * 0.058, 0.066, 0.49);
+    flyer.add(eye);
+    var brow = new THREE.Mesh(browGeo, isEagle ? whiteMat : plumageMat);
+    brow.position.set(s * 0.060, 0.082, 0.495);
+    brow.rotation.z = -s * 0.25;
+    flyer.add(brow);
+  });
+
+  // Feathered tarsi + curved black talons tucked beneath tail
+  [-1, 1].forEach(function(s) {
+    var foot = new THREE.Mesh(getCachedGeo(THREE, 'v13_eagle_foot', function() { return new THREE.CylinderGeometry(0.016, 0.014, 0.09, 6); }), beakMat);
+    foot.position.set(s * 0.055, -0.09, -0.10);
+    foot.rotation.x = 1.15;
+    flyer.add(foot);
+    var talon = new THREE.Mesh(getCachedGeo(THREE, 'v13_eagle_talon', function() { return new THREE.ConeGeometry(0.008, 0.04, 6); }), talonMat);
+    talon.position.set(s * 0.055, -0.115, -0.15);
+    talon.rotation.x = -0.8;
+    flyer.add(talon);
+  });
+
+  var tailGeo = getCachedGeo(THREE, 'v13_eagle_tail', function() {
+    var s = new THREE.Shape();
+    s.moveTo(-0.045, 0);
+    s.lineTo(-0.19, -0.36);
+    s.quadraticCurveTo(0, -0.44, 0.19, -0.36);
+    s.lineTo(0.045, 0);
+    s.closePath();
+    var g = new THREE.ExtrudeGeometry(s, { depth: 0.016, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.005, bevelSegments: 1 });
+    g.rotateX(Math.PI / 2);
+    g.translate(0, 0.008, 0);
+    return g;
+  });
+  var tailMesh = new THREE.Mesh(tailGeo, isEagle ? whiteMat : plumageMat);
+  tailMesh.position.set(0, 0.0, -0.30);
+  flyer.add(tailMesh);
+
+  // Sculpted airfoil wing + 7 individually separated splayed primary flight feathers!
+  var wingGeo = getCachedGeo(THREE, 'v13_eagle_wing', function() {
+    var s = new THREE.Shape();
+    s.moveTo(0, 0.18);
+    s.bezierCurveTo(0.32, 0.25, 0.68, 0.21, 0.94, 0.10);
+    s.lineTo(0.88, -0.18);
+    s.bezierCurveTo(0.56, -0.25, 0.24, -0.20, 0, -0.16);
+    s.closePath();
+    var g = new THREE.ExtrudeGeometry(s, { depth: 0.024, bevelEnabled: true, bevelThickness: 0.010, bevelSize: 0.010, bevelSegments: 2 });
+    g.rotateX(-Math.PI / 2);
+    return g;
+  });
+  var featherGeo = getCachedGeo(THREE, 'v13_eagle_prim', function() {
+    var s = new THREE.Shape();
+    s.moveTo(0, 0.022);
+    s.quadraticCurveTo(0.18, 0.020, 0.34, 0.003);
+    s.quadraticCurveTo(0.18, -0.020, 0, -0.022);
+    s.closePath();
+    var g = new THREE.ExtrudeGeometry(s, { depth: 0.008, bevelEnabled: false });
+    g.rotateX(-Math.PI / 2);
+    return g;
+  });
+
+  function buildWing(side) {
+    var piv = new THREE.Group();
+    piv.position.set(side * 0.11, 0.04, 0.10);
+    var m = new THREE.Mesh(wingGeo, plumageMat);
+    m.scale.x = side;
+    piv.add(m);
+    for (var i = 0; i < 7; i++) {
+      var f = new THREE.Mesh(featherGeo, plumageMat);
+      f.scale.x = side;
+      f.position.set(side * (0.86 - i * 0.032), 0.014 + i * 0.005, 0.08 - i * 0.042);
+      f.rotation.y = side * (-0.30 + i * 0.11);
+      f.rotation.z = side * (0.14 - i * 0.014);
+      piv.add(f);
+    }
+    return piv;
+  }
+
+  var leftWing = buildWing(-1);
+  var rightWing = buildWing(1);
+  flyer.add(leftWing, rightWing);
+
+  root.userData.animRig = {
+    type: 'bird',
+    behavior: 'soar',
+    flyer: flyer,
+    leftWing: leftWing,
+    rightWing: rightWing,
+    flapSpeed: 3.4,
+    baseY: 0.34,
+    phase: rand() * Math.PI * 2
+  };
+  return root;
+}
+
+/* 12. Geese Flock (v1.3.0 — Authentic Canada Goose Silhouette & Layered V-Formation) */
+function buildGeeseFlock(THREE, opts) {
+  opts = opts || {};
+  var rand = seededRand(opts.seed || 2606);
+  var count = Math.max(3, Math.min(7, opts.count || 5));
+  var root = new THREE.Group();
+
+  var bodyMat = pbrFeatherMaterial(THREE, 'goose_v13', {
+    base: '#7a6856', dark: '#3c3127', light: '#a28f7b', normalScale: 0.75
+  });
+  var blackMat = stdMat(THREE, 'v13_goose_black', { color: 0x181a1e, roughness: 0.65, metalness: 0.05 });
+  var whiteMat = stdMat(THREE, 'v13_goose_white', { color: 0xf4f3ee, roughness: 0.76, metalness: 0.02 });
+
+  var bodyGeo = loftAnatomicalBody(THREE, 'v13_goose_body', [
+    { z: -0.22, y: 0, rx: 0.036, ryTop: 0.030, ryBot: 0.030 },
+    { z:  0.00, y: 0, rx: 0.112, ryTop: 0.090, ryBot: 0.098 },
+    { z:  0.22, y: 0.01, rx: 0.072, ryTop: 0.068, ryBot: 0.068 }
+  ], 16, 2);
+  var neckGeo = loftCurvedLimb(THREE, 'v13_goose_neck', [
+    [0, 0.01, 0.20], [0, 0.04, 0.38], [0, 0.05, 0.54]
+  ], [[0.046, 0.048], [0.034, 0.036], [0.036, 0.040]], 10, 10);
+  var billGeo = getCachedGeo(THREE, 'v13_goose_bill', function() {
+    var g = new THREE.ConeGeometry(0.020, 0.078, 8);
+    g.rotateX(Math.PI / 2);
+    return g;
+  });
+  var wingGeo = getCachedGeo(THREE, 'v13_goose_wing', function() {
+    var s = new THREE.Shape();
+    s.moveTo(0, 0.10);
+    s.quadraticCurveTo(0.28, 0.15, 0.62, 0.03);
+    s.lineTo(0.56, -0.09);
+    s.quadraticCurveTo(0.26, -0.13, 0, -0.09);
+    s.closePath();
+    var g = new THREE.ExtrudeGeometry(s, { depth: 0.015, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1 });
+    g.rotateX(-Math.PI / 2);
+    return g;
+  });
+
+  var birds = [];
+  for (var i = 0; i < count; i++) {
+    var b = new THREE.Group();
+    var rank = Math.ceil(i / 2);
+    var side = i === 0 ? 0 : (i % 2 === 1 ? -1 : 1);
+    var baseY = 0.28 + (i % 2) * 0.06;
+    b.position.set(side * rank * 0.85, baseY, -rank * 0.72);
+    b.add(new THREE.Mesh(bodyGeo, bodyMat));
+    b.add(new THREE.Mesh(neckGeo, blackMat));
+
+    var chin = new THREE.Mesh(getCachedGeo(THREE, 'v13_goose_chin', function() { return new THREE.SphereGeometry(0.034, 8, 6); }), whiteMat);
+    chin.position.set(0, 0.044, 0.545);
+    chin.scale.set(1.20, 0.72, 0.72);
+    b.add(chin);
+
+    var bill = new THREE.Mesh(billGeo, blackMat);
+    bill.position.set(0, 0.044, 0.605);
+    b.add(bill);
+
+    var lw = new THREE.Group();
+    lw.position.set(-0.08, 0.02, 0.04);
+    var lwm = new THREE.Mesh(wingGeo, bodyMat);
+    lwm.scale.x = -1;
+    lw.add(lwm);
+
+    var rw = new THREE.Group();
+    rw.position.set(0.08, 0.02, 0.04);
+    rw.add(new THREE.Mesh(wingGeo, bodyMat));
+
+    b.add(lw, rw);
+    root.add(b);
+    birds.push({ group: b, leftWing: lw, rightWing: rw, baseY: baseY, phase: rand() * Math.PI * 2 });
+  }
+
+  root.userData.animRig = {
+    type: 'flock',
+    behavior: 'flock_flap',
+    birds: birds,
+    flapSpeed: 6.4,
+    phase: rand() * Math.PI * 2
+  };
+  return root;
+}
+
+/* === wildlife_marine_v2.js === */
+/* RachelLivingWorldPack v1.3.0 — Ultra-Realism Marine Wildlife (4 Species)
+   Humpback Whale, Bottlenose Dolphin Pod, Sea Turtle (3D raised scutes!), Great White Shark.
+   Wet glossy blubber & dermal-denticle 512x512 Normal+Roughness PBR + hydrodynamic lofting. */
+
+/* 13. Humpback Whale (v1.3.0 — Wet Glossy Blubber, Ventral Pleats, Flipper Tubercles & Scalloped Fluke) */
+function buildHumpbackWhaleV2(THREE, opts) {
+  opts = opts || {};
+  var rand = seededRand(opts.seed || 2707);
+  var root = new THREE.Group();
+  var body = new THREE.Group();
+  body.position.y = 1.65;
+  root.add(body);
+
+  var skinMat = pbrMarineSkinMaterial(THREE, 'whale_v13', {
+    dorsal: '#1f2d3c', flank: '#304358', belly: '#c6d2dc',
+    pleats: true, barnacles: true, roughness: 0.24, normalScale: 0.85
+  });
+  var barnacleMat = stdMat(THREE, 'v13_barnacle', { color: 0xe6e8e4, roughness: 0.78, metalness: 0.04 });
+
+  var hullGeo = loftAnatomicalBody(THREE, 'v13_whale_body', [
+    { z: -5.4, y:  0.00, rx: 0.20, ryTop: 0.28, ryBot: 0.26 },
+    { z: -3.2, y:  0.06, rx: 0.60, ryTop: 0.76, ryBot: 0.60 },
+    { z: -0.8, y:  0.14, rx: 1.24, ryTop: 1.18, ryBot: 0.96 },
+    { z:  1.8, y:  0.06, rx: 1.48, ryTop: 1.12, ryBot: 1.38 },
+    { z:  4.0, y: -0.02, rx: 1.18, ryTop: 0.68, ryBot: 1.12 },
+    { z:  5.8, y:  0.04, rx: 0.56, ryTop: 0.28, ryBot: 0.44 },
+    { z:  6.4, y:  0.08, rx: 0.16, ryTop: 0.10, ryBot: 0.14 }
+  ], 28, 3);
+  body.add(new THREE.Mesh(hullGeo, skinMat));
+
+  // Signature humpback dorsal hump
+  var hump = new THREE.Mesh(getCachedGeo(THREE, 'v13_whale_hump', function() {
+    var g = new THREE.SphereGeometry(0.44, 12, 10);
+    g.scale(0.50, 0.76, 1.95);
+    return g;
+  }), skinMat);
+  hump.position.set(0, 1.06, -1.70);
+  body.add(hump);
+
+  // Rostrum tubercles & pale barnacle clusters along jaw/snout
+  var tubGeo = getCachedGeo(THREE, 'v13_whale_tub', function() { return new THREE.SphereGeometry(0.08, 8, 6); });
+  for (var t = 0; t < 6; t++) {
+    [-1, 1].forEach(function(s) {
+      var tb = new THREE.Mesh(tubGeo, t % 2 === 0 ? barnacleMat : skinMat);
+      tb.position.set(s * (0.28 + t * 0.11), 0.36 + t * 0.04, 5.75 - t * 0.45);
+      body.add(tb);
+    });
+  }
+
+  // Eyes
+  [-1, 1].forEach(function(s) {
+    var eye = makeGlossyEye(THREE, 0.075, skinMat, 0x10141c);
+    eye.position.set(s * 1.24, 0.06, 3.65);
+    body.add(eye);
+  });
+
+  // Iconic long curved humpback pectoral fins with scalloped leading-edge tubercles!
+  var pecGeo = getCachedGeo(THREE, 'v13_whale_pec', function() {
+    var s = new THREE.Shape();
+    s.moveTo(0, 0.42);
+    s.bezierCurveTo(1.15, 0.56, 2.55, 0.24, 3.90, -0.50);
+    s.quadraticCurveTo(4.06, -0.74, 3.62, -0.84);
+    s.bezierCurveTo(2.40, -0.52, 1.15, -0.44, 0, -0.42);
+    s.closePath();
+    var g = new THREE.ExtrudeGeometry(s, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 2 });
+    g.rotateX(-Math.PI / 2);
+    g.translate(0, 0.08, 0);
+    return g;
+  });
+  function addFlipperTubercles(grp, side) {
+    for (var k = 0; k < 6; k++) {
+      var bump = new THREE.Mesh(tubGeo, skinMat);
+      bump.scale.set(1.25, 0.9, 1.25);
+      bump.position.set(side * (0.65 + k * 0.56), 0.02, 0.44 - k * 0.15);
+      grp.add(bump);
+    }
+  }
+  var leftPec = new THREE.Group();
+  leftPec.position.set(-1.32, -0.34, 1.85);
+  var lpm = new THREE.Mesh(pecGeo, skinMat);
+  lpm.scale.x = -1;
+  leftPec.add(lpm);
+  addFlipperTubercles(leftPec, -1);
+
+  var rightPec = new THREE.Group();
+  rightPec.position.set(1.32, -0.34, 1.85);
+  rightPec.add(new THREE.Mesh(pecGeo, skinMat));
+  addFlipperTubercles(rightPec, 1);
+  body.add(leftPec, rightPec);
+
+  // Scalloped deeply notched whale fluke
+  var tailPivot = new THREE.Group();
+  tailPivot.position.set(0, 0.0, -5.2);
+  body.add(tailPivot);
+  var flukeGeo = getCachedGeo(THREE, 'v13_whale_fluke', function() {
+    var s = new THREE.Shape();
+    s.moveTo(0, 0.25);
+    s.bezierCurveTo(1.15, 0.16, 2.25, -0.45, 2.90, -1.25);
+    s.quadraticCurveTo(2.40, -1.48, 1.65, -1.20);
+    s.quadraticCurveTo(0.75, -0.92, 0.18, -0.78);
+    s.lineTo(0, -1.04);
+    s.lineTo(-0.18, -0.78);
+    s.quadraticCurveTo(-0.75, -0.92, -1.65, -1.20);
+    s.quadraticCurveTo(-2.40, -1.48, -2.90, -1.25);
+    s.bezierCurveTo(-2.25, -0.45, -1.15, 0.16, 0, 0.25);
+    var g = new THREE.ExtrudeGeometry(s, { depth: 0.13, bevelEnabled: true, bevelThickness: 0.045, bevelSize: 0.045, bevelSegments: 2 });
+    g.rotateX(Math.PI / 2);
+    g.translate(0, 0.065, 0);
+    return g;
+  });
+  tailPivot.add(new THREE.Mesh(flukeGeo, skinMat));
+
+  root.userData.animRig = {
+    type: 'whale',
+    behavior: 'swim_glide',
+    body: body,
+    tailPivot: tailPivot,
+    leftPec: leftPec,
+    rightPec: rightPec,
+    baseY: 1.65,
+    speed: 1.35,
+    phase: rand() * Math.PI * 2
+  };
+  return root;
+}
+
+/* 14. Bottlenose Dolphin Pod (v1.3.0 — Curved Melon, Bottle-Rostrum, Wet Glossy Countershading) */
+function buildDolphinPod(THREE, opts) {
+  opts = opts || {};
+  var rand = seededRand(opts.seed || 3111);
+  var count = Math.max(2, Math.min(5, opts.count || 3));
+  var root = new THREE.Group();
+
+  var skinMat = pbrMarineSkinMaterial(THREE, 'dolphin_v13', {
+    dorsal: '#40566b', flank: '#6f879d', belly: '#e4ecf2',
+    roughness: 0.18, normalScale: 0.45
+  });
+
+  var bodyGeo = loftAnatomicalBody(THREE, 'v13_dolp_body', [
+    { z: -1.18, y:  0.00, rx: 0.046, ryTop: 0.068, ryBot: 0.064 },
+    { z: -0.72, y:  0.02, rx: 0.145, ryTop: 0.17,  ryBot: 0.15 },
+    { z: -0.05, y:  0.03, rx: 0.255, ryTop: 0.26,  ryBot: 0.24 },
+    { z:  0.54, y:  0.02, rx: 0.23,  ryTop: 0.24,  ryBot: 0.20 },
+    { z:  0.86, y:  0.03, rx: 0.155, ryTop: 0.18,  ryBot: 0.12 },
+    { z:  1.06, y: -0.02, rx: 0.072, ryTop: 0.056, ryBot: 0.052 },
+    { z:  1.30, y: -0.035, rx: 0.042, ryTop: 0.032, ryBot: 0.032 },
+    { z:  1.38, y: -0.035, rx: 0.018, ryTop: 0.016, ryBot: 0.016 }
+  ], 24, 3);
+
+  var dorsalGeo = getCachedGeo(THREE, 'v13_dolp_dorsal', function() {
+    var s = new THREE.Shape();
+    s.moveTo(0, 0);
+    s.quadraticCurveTo(0.18, 0.20, 0.34, 0.35);
+    s.quadraticCurveTo(0.18, 0.16, 0.22, 0);
+    s.closePath();
+    var g = new THREE.ExtrudeGeometry(s, { depth: 0.036, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 2 });
+    g.rotateY(-Math.PI / 2);
+    g.translate(0.018, 0, 0);
+    return g;
+  });
+
+  var pecGeo = getCachedGeo(THREE, 'v13_dolp_pec', function() {
+    var s = new THREE.Shape();
+    s.moveTo(0, 0.08);
+    s.quadraticCurveTo(0.24, 0.04, 0.42, -0.18);
+    s.quadraticCurveTo(0.22, -0.20, 0, -0.12);
+    s.closePath();
+    var g = new THREE.ExtrudeGeometry(s, { depth: 0.028, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2 });
+    g.rotateX(-Math.PI / 2);
+    return g;
+  });
+
+  var flukeGeo = getCachedGeo(THREE, 'v13_dolp_fluke', function() {
+    var s = new THREE.Shape();
+    s.moveTo(0, 0.06);
+    s.quadraticCurveTo(0.26, -0.05, 0.48, -0.30);
+    s.quadraticCurveTo(0.24, -0.26, 0.05, -0.15);
+    s.lineTo(0, -0.23);
+    s.lineTo(-0.05, -0.15);
+    s.quadraticCurveTo(-0.24, -0.26, -0.48, -0.30);
+    s.quadraticCurveTo(-0.26, -0.05, 0, 0.06);
+    var g = new THREE.ExtrudeGeometry(s, { depth: 0.026, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 1 });
+    g.rotateX(Math.PI / 2);
+    g.translate(0, 0.013, 0);
+    return g;
+  });
+
+  var offsets = [
+    [0, 0.48, 0.35],
+    [-1.12, 0.40, -0.58],
+    [1.12, 0.44, -0.78],
+    [-0.58, 0.36, -1.68],
+    [0.72, 0.38, -1.78]
+  ];
+  var members = [];
+  for (var i = 0; i < count; i++) {
+    var d = new THREE.Group();
+    var off = offsets[i] || [0, 0.45, -i];
+    d.position.set(off[0], off[1], off[2]);
+    d.add(new THREE.Mesh(bodyGeo, skinMat));
+
+    var dorsal = new THREE.Mesh(dorsalGeo, skinMat);
+    dorsal.position.set(0, 0.24, 0.08);
+    d.add(dorsal);
+
+    var lp = new THREE.Mesh(pecGeo, skinMat);
+    lp.scale.x = -1;
+    lp.position.set(-0.21, -0.08, 0.38);
+    var rp = new THREE.Mesh(pecGeo, skinMat);
+    rp.position.set(0.21, -0.08, 0.38);
+    d.add(lp, rp);
+
+    [-1, 1].forEach(function(s) {
+      var eye = makeGlossyEye(THREE, 0.019, skinMat, 0x10141c);
+      eye.position.set(s * 0.145, 0.032, 0.84);
+      d.add(eye);
+    });
+
+    var tailPiv = new THREE.Group();
+    tailPiv.position.set(0, 0.0, -1.16);
+    tailPiv.add(new THREE.Mesh(flukeGeo, skinMat));
+    d.add(tailPiv);
+
+    root.add(d);
+    members.push({ group: d, tailPivot: tailPiv, baseY: off[1], phase: rand() * Math.PI * 2 });
+  }
+
+  root.userData.animRig = {
+    type: 'dolphin_pod',
+    behavior: 'porpoise',
+    members: members,
+    speed: 3.1,
+    phase: rand() * Math.PI * 2
+  };
+  return root;
+}
+
+/* 15. Green Sea Turtle (v1.3.0 — 3D Sculpted Raised Hexagonal Scutes + Hydrofoil Flippers) */
+function buildSeaTurtle(THREE, opts) {
+  opts = opts || {};
+  var rand = seededRand(opts.seed || 3212);
+  var root = new THREE.Group();
+  var body = new THREE.Group();
+  body.position.y = 0.24;
+  root.add(body);
+
+  var shellMat = pbrTurtleShellMaterial(THREE, 'turtle_shell_v13');
+  var skinMat = pbrFurMaterial(THREE, 'turtle_skin_v13', {
+    dorsal: '#4d6741', flank: '#688255', belly: '#c6ba8c',
+    highlight: 'rgba(215,228,175,0.22)', shadow: 'rgba(22,34,18,0.24)',
+    normalScale: 0.90, roughness: 0.44
+  });
+  var plastronMat = stdMat(THREE, 'v13_turtle_plastron', { color: 0xddd1a2, roughness: 0.50, metalness: 0.04 });
+
+  // Hydrodynamic teardrop domed carapace
+  var shellGeo = getCachedGeo(THREE, 'v13_turtle_shell', function() {
+    var g = new THREE.SphereGeometry(0.56, 26, 18, 0, Math.PI * 2, 0, Math.PI * 0.52);
+    g.scale(0.86, 0.46, 1.15);
+    return g;
+  });
+  body.add(new THREE.Mesh(shellGeo, shellMat));
+
+  // 3D sculpted raised hexagonal vertebral + costal scute domes across carapace!
+  var scuteGeo = getCachedGeo(THREE, 'v13_turtle_scute', function() {
+    var g = new THREE.CylinderGeometry(0.088, 0.118, 0.032, 6);
+    g.scale(1.0, 1.0, 1.12);
+    return g;
+  });
+  // 5 central vertebral scutes along spine
+  var vertZ = [0.36, 0.18, 0.0, -0.18, -0.36];
+  var vertY = [0.175, 0.232, 0.246, 0.230, 0.172];
+  for (var v = 0; v < vertZ.length; v++) {
+    var vs = new THREE.Mesh(scuteGeo, shellMat);
+    vs.position.set(0, vertY[v], vertZ[v]);
+    vs.rotation.x = vertZ[v] * 0.55;
+    body.add(vs);
+  }
+  // 4 pairs of lateral costal scutes
+  var cosZ = [0.24, 0.06, -0.12, -0.28];
+  var cosX = [0.21, 0.25, 0.24, 0.19];
+  var cosY = [0.165, 0.188, 0.180, 0.148];
+  for (var c = 0; c < cosZ.length; c++) {
+    [-1, 1].forEach(function(s) {
+      var cs = new THREE.Mesh(scuteGeo, shellMat);
+      cs.position.set(s * cosX[c], cosY[c], cosZ[c]);
+      cs.rotation.z = -s * 0.42;
+      cs.rotation.x = cosZ[c] * 0.40;
+      cs.scale.set(1.12, 0.85, 1.05);
+      body.add(cs);
+    });
+  }
+
+  // Marginal shell rim + pale plastron
+  var rim = new THREE.Mesh(getCachedGeo(THREE, 'v13_turtle_rim', function() {
+    var g = new THREE.TorusGeometry(0.49, 0.036, 8, 28);
+    g.rotateX(Math.PI / 2);
+    g.scale(0.96, 1.0, 1.28);
+    return g;
+  }), shellMat);
+  rim.position.y = 0.008;
+  body.add(rim);
+
+  var plastron = new THREE.Mesh(getCachedGeo(THREE, 'v13_turtle_plas', function() {
+    var g = new THREE.CylinderGeometry(0.43, 0.37, 0.06, 20);
+    g.scale(0.92, 1.0, 1.22);
+    return g;
+  }), plastronMat);
+  plastron.position.y = -0.025;
+  body.add(plastron);
+
+  // Sculpted turtle neck & beaked head
+  var headGeo = loftAnatomicalBody(THREE, 'v13_turtle_head', [
+    { z: 0.50, y: 0.01, rx: 0.088, ryTop: 0.072, ryBot: 0.072 },
+    { z: 0.68, y: 0.04, rx: 0.095, ryTop: 0.084, ryBot: 0.074 },
+    { z: 0.84, y: 0.03, rx: 0.072, ryTop: 0.062, ryBot: 0.056 },
+    { z: 0.92, y: 0.01, rx: 0.036, ryTop: 0.030, ryBot: 0.028 }
+  ], 18, 2);
+  body.add(new THREE.Mesh(headGeo, skinMat));
+
+  [-1, 1].forEach(function(s) {
+    var eye = makeGlossyEye(THREE, 0.019, skinMat);
+    eye.position.set(s * 0.076, 0.062, 0.78);
+    body.add(eye);
+  });
+
+  // Sweeping hydrofoil front flippers
+  var frontFlipGeo = getCachedGeo(THREE, 'v13_turtle_ff', function() {
+    var s = new THREE.Shape();
+    s.moveTo(0, 0.10);
+    s.bezierCurveTo(0.24, 0.16, 0.54, 0.04, 0.74, -0.22);
+    s.quadraticCurveTo(0.66, -0.32, 0.44, -0.22);
+    s.bezierCurveTo(0.26, -0.13, 0.10, -0.10, 0, -0.08);
+    s.closePath();
+    var g = new THREE.ExtrudeGeometry(s, { depth: 0.030, bevelEnabled: true, bevelThickness: 0.010, bevelSize: 0.010, bevelSegments: 2 });
+    g.rotateX(-Math.PI / 2);
+    return g;
+  });
+  var leftFront = new THREE.Group();
+  leftFront.position.set(-0.37, 0.0, 0.34);
+  var lfm = new THREE.Mesh(frontFlipGeo, skinMat);
+  lfm.scale.x = -1;
+  leftFront.add(lfm);
+
+  var rightFront = new THREE.Group();
+  rightFront.position.set(0.37, 0.0, 0.34);
+  rightFront.add(new THREE.Mesh(frontFlipGeo, skinMat));
+  body.add(leftFront, rightFront);
+
+  var rearFlipGeo = getCachedGeo(THREE, 'v13_turtle_rf', function() {
+    var s = new THREE.Shape();
+    s.moveTo(0, 0.06);
+    s.quadraticCurveTo(0.18, 0.02, 0.28, -0.19);
+    s.quadraticCurveTo(0.12, -0.23, 0, -0.07);
+    s.closePath();
+    var g = new THREE.ExtrudeGeometry(s, { depth: 0.024, bevelEnabled: true, bevelThickness: 0.007, bevelSize: 0.007, bevelSegments: 1 });
+    g.rotateX(-Math.PI / 2);
+    return g;
+  });
+  [-1, 1].forEach(function(s) {
+    var rf = new THREE.Mesh(rearFlipGeo, skinMat);
+    rf.scale.x = s;
+    rf.position.set(s * 0.26, -0.01, -0.50);
+    body.add(rf);
+  });
+
+  root.userData.animRig = {
+    type: 'sea_turtle',
+    behavior: 'swim_glide',
+    body: body,
+    leftFlipper: leftFront,
+    rightFlipper: rightFront,
+    baseY: 0.24,
+    speed: 2.2,
+    phase: rand() * Math.PI * 2
+  };
+  return root;
+}
+
+/* 16. Great White Shark (v1.3.0 — Lamnid Torpedo, Underslung Jaw & Teeth, 5 Gills, Caudal Keel) */
+function buildGreatWhiteShark(THREE, opts) {
+  opts = opts || {};
+  var rand = seededRand(opts.seed || 1705);
+  var root = new THREE.Group();
+  var body = new THREE.Group();
+  body.position.y = 0.56;
+  root.add(body);
+
+  var skinMat = pbrMarineSkinMaterial(THREE, 'shark_v13', {
+    dorsal: '#424e5b', flank: '#6c7988', belly: '#eff3f7',
+    roughness: 0.20, normalScale: 0.55
+  });
+  var darkMat = stdMat(THREE, 'v13_shark_gill', { color: 0x182028, roughness: 0.45, metalness: 0.12 });
+  var toothMat = stdMat(THREE, 'v13_shark_tooth', { color: 0xf6f6f2, roughness: 0.24, metalness: 0.06 });
+
+  var hullGeo = loftAnatomicalBody(THREE, 'v13_shark_body', [
+    { z: -2.06, y:  0.00, rx: 0.10, ryTop: 0.10, ryBot: 0.10 },
+    { z: -1.32, y:  0.01, rx: 0.22, ryTop: 0.25, ryBot: 0.22 },
+    { z: -0.28, y:  0.04, rx: 0.42, ryTop: 0.45, ryBot: 0.40 },
+    { z:  0.74, y:  0.02, rx: 0.44, ryTop: 0.42, ryBot: 0.42 },
+    { z:  1.52, y:  0.00, rx: 0.30, ryTop: 0.26, ryBot: 0.24 },
+    { z:  2.02, y:  0.03, rx: 0.14, ryTop: 0.12, ryBot: 0.09 },
+    { z:  2.26, y:  0.04, rx: 0.03, ryTop: 0.03, ryBot: 0.02 }
+  ], 26, 3);
+  body.add(new THREE.Mesh(hullGeo, skinMat));
+
+  // Underslung curved shark jaw + subtle pale tooth edge
+  var mouth = new THREE.Mesh(getCachedGeo(THREE, 'v13_shark_mouth', function() {
+    var g = new THREE.TorusGeometry(0.15, 0.022, 8, 16, Math.PI);
+    g.rotateX(Math.PI / 2);
+    g.scale(1.15, 1.0, 0.78);
+    return g;
+  }), darkMat);
+  mouth.position.set(0, -0.175, 1.62);
+  body.add(mouth);
+
+  var teeth = new THREE.Mesh(getCachedGeo(THREE, 'v13_shark_teeth', function() {
+    var g = new THREE.TorusGeometry(0.145, 0.010, 6, 16, Math.PI);
+    g.rotateX(Math.PI / 2);
+    g.scale(1.15, 1.0, 0.78);
+    return g;
+  }), toothMat);
+  teeth.position.set(0, -0.162, 1.63);
+  body.add(teeth);
+
+  // Tall curved falcate dorsal fin with signature trailing-edge notch
+  var dorsalGeo = getCachedGeo(THREE, 'v13_shark_dorsal', function() {
+    var s = new THREE.Shape();
+    s.moveTo(-0.34, 0);
+    s.bezierCurveTo(-0.08, 0.38, 0.14, 0.64, 0.24, 0.76);
+    s.quadraticCurveTo(0.20, 0.34, 0.34, 0.06);
+    s.lineTo(0.40, 0);
+    s.closePath();
+    var g = new THREE.ExtrudeGeometry(s, { depth: 0.056, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.018, bevelSegments: 2 });
+    g.rotateY(-Math.PI / 2);
+    g.translate(0.028, 0, 0);
+    return g;
+  });
+  var dorsal = new THREE.Mesh(dorsalGeo, skinMat);
+  dorsal.position.set(0, 0.40, 0.22);
+  body.add(dorsal);
+
+  // Small second dorsal fin + pronounced lateral caudal keels
+  var d2 = new THREE.Mesh(dorsalGeo, skinMat);
+  d2.scale.setScalar(0.28);
+  d2.position.set(0, 0.20, -1.26);
+  body.add(d2);
+
+  var keelGeo = getCachedGeo(THREE, 'v13_shark_keel', function() { return new THREE.BoxGeometry(0.14, 0.024, 0.52); });
+  [-1, 1].forEach(function(s) {
+    var keel = new THREE.Mesh(keelGeo, skinMat);
+    keel.position.set(s * 0.12, 0.0, -1.78);
+    body.add(keel);
+  });
+
+  // Swept curved pectoral fins
+  var pecGeo = getCachedGeo(THREE, 'v13_shark_pec', function() {
+    var s = new THREE.Shape();
+    s.moveTo(0, 0.20);
+    s.bezierCurveTo(0.40, 0.12, 0.80, -0.18, 1.04, -0.56);
+    s.quadraticCurveTo(0.68, -0.58, 0.36, -0.34);
+    s.lineTo(0, -0.20);
+    s.closePath();
+    var g = new THREE.ExtrudeGeometry(s, { depth: 0.048, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.014, bevelSegments: 2 });
+    g.rotateX(-Math.PI / 2);
+    return g;
+  });
+  [-1, 1].forEach(function(s) {
+    var p = new THREE.Mesh(pecGeo, skinMat);
+    p.scale.x = s;
+    p.position.set(s * 0.36, -0.20, 0.82);
+    p.rotation.z = -s * 0.26;
+    body.add(p);
+
+    // 5 sharp vertical gill slits sculpted flush along exact flank curvature
+    var gillGeo = getCachedGeo(THREE, 'v13_shark_gslit', function() { return new THREE.BoxGeometry(0.026, 0.22, 0.016); });
+    var gillX = [0.365, 0.382, 0.398, 0.412, 0.422];
+    for (var g = 0; g < 5; g++) {
+      var slit = new THREE.Mesh(gillGeo, darkMat);
+      slit.position.set(s * gillX[g], -0.01, 1.24 - g * 0.082);
+      slit.rotation.y = s * (0.14 - g * 0.02);
+      body.add(slit);
+    }
+
+    var eye = makeGlossyEye(THREE, 0.026, skinMat, 0x0b0e14);
+    eye.position.set(s * 0.24, 0.055, 1.68);
+    body.add(eye);
+  });
+
+  // Asymmetric lunate caudal fin
+  var tailPivot = new THREE.Group();
+  tailPivot.position.set(0, 0, -2.02);
+  body.add(tailPivot);
+  var caudalGeo = getCachedGeo(THREE, 'v13_shark_caudal', function() {
+    var s = new THREE.Shape();
+    s.moveTo(0, 0.10);
+    s.bezierCurveTo(0.24, 0.42, 0.56, 0.72, 0.78, 0.90);
+    s.quadraticCurveTo(0.46, 0.34, 0.36, 0.04);
+    s.quadraticCurveTo(0.44, -0.28, 0.64, -0.68);
+    s.bezierCurveTo(0.38, -0.44, 0.16, -0.20, 0, -0.10);
+    s.closePath();
+    var g = new THREE.ExtrudeGeometry(s, { depth: 0.050, bevelEnabled: true, bevelThickness: 0.016, bevelSize: 0.016, bevelSegments: 2 });
+    g.rotateY(-Math.PI / 2);
+    g.translate(0.025, 0, 0);
+    return g;
+  });
+  tailPivot.add(new THREE.Mesh(caudalGeo, skinMat));
+
+  root.userData.animRig = {
+    type: 'shark',
+    behavior: 'swim_glide',
+    body: body,
+    tailPivot: tailPivot,
+    baseY: 0.56,
+    speed: 2.6,
+    phase: rand() * Math.PI * 2
+  };
+  return root;
+}
+
+/* === core.js === */
+/* RachelLivingWorldPack v1.3.0 — Core Catalog, WILDLIFE_BIOMES Metadata, Asset Builder & Zero-Alloc Animation Engine */
+
+var VERSION = '1.3.0';
 
 var CATALOG = [
-  /* Ocean Vessels & Marine Hazards (6) */
+  /* Ocean Vessels & Marine Hazards (6 — v1.0.0 preserved) */
   {
     id: 'container_ship',
     name: 'Large Container Cargo Ship',
@@ -2994,7 +6056,7 @@ var CATALOG = [
     animated: true
   },
 
-  /* Biome Flora (6) */
+  /* Biome Flora (6 — v1.0.0 preserved) */
   {
     id: 'broadleaf_tree',
     name: 'Broadleaf Oak/Maple Tree',
@@ -3056,7 +6118,7 @@ var CATALOG = [
     animated: false
   },
 
-  /* Wildlife & Generic Pedestrians (6) */
+  /* Generic Pedestrian (1 — v1.0.0 preserved) */
   {
     id: 'pedestrian',
     name: 'Generic Articulated Pedestrian',
@@ -3067,9 +6129,11 @@ var CATALOG = [
     supportedOpts: ['seed', 'variant', 'scale', 'castShadow', 'receiveShadow'],
     animated: true
   },
+
+  /* v1.1.0 Expanded Earth Wildlife — North America / Temperate Forest & Plains (5) */
   {
-    id: 'white_tailed_deer',
-    name: 'White-Tailed Deer',
+    id: 'whitetail_deer',
+    name: 'Whitetail Deer',
     category: 'wildlife',
     dimensions: { widthM: 0.6, lengthM: 1.7, heightM: 1.55 },
     grounding: 'ground_y0',
@@ -3078,25 +6142,121 @@ var CATALOG = [
     animated: true
   },
   {
-    id: 'bear',
-    name: 'Grizzly/Black Bear',
+    id: 'black_bear',
+    name: 'Black Bear',
     category: 'wildlife',
     dimensions: { widthM: 0.95, lengthM: 2.1, heightM: 1.35 },
     grounding: 'ground_y0',
-    variants: ['grizzly', 'black'],
+    variants: ['black', 'grizzly'],
     supportedOpts: ['seed', 'variant', 'scale', 'castShadow', 'receiveShadow'],
     animated: true
   },
   {
-    id: 'soaring_bird',
-    name: 'Soaring Eagle/Seagull',
+    id: 'red_fox',
+    name: 'Red Fox',
     category: 'wildlife',
-    dimensions: { wingspanM: 2.3, lengthM: 0.9, hoverHeightM: 1.65 },
-    grounding: 'aerial_hover',
-    variants: ['eagle', 'seagull'],
+    dimensions: { widthM: 0.35, lengthM: 1.05, heightM: 0.58 },
+    grounding: 'ground_y0',
+    variants: ['red', 'cross'],
     supportedOpts: ['seed', 'variant', 'scale', 'castShadow', 'receiveShadow'],
     animated: true
   },
+  {
+    id: 'soaring_eagle',
+    name: 'Bald Eagle / Hawk',
+    category: 'wildlife',
+    dimensions: { wingspanM: 2.3, lengthM: 0.95, hoverHeightM: 1.65 },
+    grounding: 'aerial_hover',
+    variants: ['bald_eagle', 'red_tailed_hawk'],
+    supportedOpts: ['seed', 'variant', 'scale', 'castShadow', 'receiveShadow'],
+    animated: true
+  },
+  {
+    id: 'geese_flock',
+    name: 'Migrating Geese Flock (V-Formation)',
+    category: 'wildlife',
+    dimensions: { widthM: 7.2, lengthM: 4.2, hoverHeightM: 2.1 },
+    grounding: 'aerial_hover',
+    variants: ['canada_v', 'compact_v'],
+    supportedOpts: ['seed', 'variant', 'scale', 'castShadow', 'receiveShadow'],
+    animated: true
+  },
+
+  /* v1.1.0 Expanded Earth Wildlife — Savanna & Desert (4) */
+  {
+    id: 'african_elephant',
+    name: 'African Elephant',
+    category: 'wildlife',
+    dimensions: { widthM: 2.1, lengthM: 5.2, heightM: 3.3 },
+    grounding: 'ground_y0',
+    variants: ['bull', 'cow'],
+    supportedOpts: ['seed', 'variant', 'scale', 'castShadow', 'receiveShadow'],
+    animated: true
+  },
+  {
+    id: 'giraffe',
+    name: 'Giraffe',
+    category: 'wildlife',
+    dimensions: { widthM: 1.1, lengthM: 2.3, heightM: 5.0 },
+    grounding: 'ground_y0',
+    variants: ['reticulated', 'masai'],
+    supportedOpts: ['seed', 'variant', 'scale', 'castShadow', 'receiveShadow'],
+    animated: true
+  },
+  {
+    id: 'lion',
+    name: 'African Lion',
+    category: 'wildlife',
+    dimensions: { widthM: 0.72, lengthM: 2.3, heightM: 1.18 },
+    grounding: 'ground_y0',
+    variants: ['male', 'lioness'],
+    supportedOpts: ['seed', 'variant', 'scale', 'castShadow', 'receiveShadow'],
+    animated: true
+  },
+  {
+    id: 'camel',
+    name: 'Dromedary Camel',
+    category: 'wildlife',
+    dimensions: { widthM: 0.9, lengthM: 2.6, heightM: 2.2 },
+    grounding: 'ground_y0',
+    variants: ['dromedary', 'bactrian'],
+    supportedOpts: ['seed', 'variant', 'scale', 'castShadow', 'receiveShadow'],
+    animated: true
+  },
+
+  /* v1.1.0 Expanded Earth Wildlife — Arctic / Alpine (3) */
+  {
+    id: 'polar_bear',
+    name: 'Polar Bear',
+    category: 'wildlife',
+    dimensions: { widthM: 1.05, lengthM: 2.5, heightM: 1.45 },
+    grounding: 'ground_y0',
+    variants: ['arctic'],
+    supportedOpts: ['seed', 'variant', 'scale', 'castShadow', 'receiveShadow'],
+    animated: true
+  },
+  {
+    id: 'gray_wolf',
+    name: 'Gray Wolf',
+    category: 'wildlife',
+    dimensions: { widthM: 0.5, lengthM: 1.7, heightM: 0.92 },
+    grounding: 'ground_y0',
+    variants: ['timber', 'arctic_white'],
+    supportedOpts: ['seed', 'variant', 'scale', 'castShadow', 'receiveShadow'],
+    animated: true
+  },
+  {
+    id: 'penguin',
+    name: 'Emperor Penguin',
+    category: 'wildlife',
+    dimensions: { widthM: 0.45, depthM: 0.4, heightM: 1.15 },
+    grounding: 'ground_y0',
+    variants: ['emperor'],
+    supportedOpts: ['seed', 'variant', 'scale', 'castShadow', 'receiveShadow'],
+    animated: true
+  },
+
+  /* v1.1.0 Expanded Earth Wildlife — Marine Ocean & Coastal (4) */
   {
     id: 'humpback_whale',
     name: 'Breaching Humpback Whale',
@@ -3108,18 +6268,252 @@ var CATALOG = [
     animated: true
   },
   {
-    id: 'dolphin_shark',
-    name: 'Dolphin/Shark',
+    id: 'dolphin_pod',
+    name: 'Bottlenose Dolphin Pod',
     category: 'wildlife',
-    dimensions: { lengthM: 3.2, widthM: 1.15, heightM: 0.95 },
+    dimensions: { widthM: 7.4, lengthM: 6.2, heightM: 1.6 },
     grounding: 'waterline_y0',
-    variants: ['dolphin', 'shark'],
+    variants: ['pod_5', 'pod_3'],
+    supportedOpts: ['seed', 'variant', 'scale', 'castShadow', 'receiveShadow'],
+    animated: true
+  },
+  {
+    id: 'sea_turtle',
+    name: 'Sea Turtle',
+    category: 'wildlife',
+    dimensions: { widthM: 1.45, lengthM: 1.45, heightM: 0.45 },
+    grounding: 'waterline_y0',
+    variants: ['green', 'hawksbill'],
+    supportedOpts: ['seed', 'variant', 'scale', 'castShadow', 'receiveShadow'],
+    animated: true
+  },
+  {
+    id: 'shark',
+    name: 'Great White Shark',
+    category: 'wildlife',
+    dimensions: { lengthM: 4.6, widthM: 1.65, heightM: 1.35 },
+    grounding: 'waterline_y0',
+    variants: ['great_white', 'reef'],
     supportedOpts: ['seed', 'variant', 'scale', 'castShadow', 'receiveShadow'],
     animated: true
   }
 ];
 
+/* Biome metadata for all 16 v1.1.0 wildlife species + v1.0.0 wildlife aliases */
+var WILDLIFE_BIOMES = {
+  /* Temperate Forest & Plains */
+  whitetail_deer: {
+    biome: 'temperate',
+    biomes: ['temperate'],
+    cruiseMps: 2.2,
+    fleeMps: 9.5,
+    fleeRadiusM: 28,
+    behavior: 'graze_trot',
+    habitat: 'land',
+    typicalGroupSize: [2, 6]
+  },
+  black_bear: {
+    biome: 'temperate',
+    biomes: ['temperate'],
+    cruiseMps: 1.6,
+    fleeMps: 7.5,
+    fleeRadiusM: 32,
+    behavior: 'graze_trot',
+    habitat: 'land',
+    typicalGroupSize: [1, 2]
+  },
+  red_fox: {
+    biome: 'temperate',
+    biomes: ['temperate'],
+    cruiseMps: 2.4,
+    fleeMps: 10.5,
+    fleeRadiusM: 24,
+    behavior: 'graze_trot',
+    habitat: 'land',
+    typicalGroupSize: [1, 2]
+  },
+  soaring_eagle: {
+    biome: 'temperate',
+    biomes: ['temperate', 'arctic'],
+    cruiseMps: 13.5,
+    fleeMps: 22.0,
+    fleeRadiusM: 45,
+    behavior: 'soar_circle',
+    habitat: 'air',
+    typicalGroupSize: [1, 2]
+  },
+  geese_flock: {
+    biome: 'temperate',
+    biomes: ['temperate', 'arctic'],
+    cruiseMps: 16.0,
+    fleeMps: 24.0,
+    fleeRadiusM: 50,
+    behavior: 'v_flock',
+    habitat: 'air',
+    typicalGroupSize: [5, 7]
+  },
+
+  /* Savanna & Desert */
+  african_elephant: {
+    biome: 'savanna',
+    biomes: ['savanna'],
+    cruiseMps: 1.8,
+    fleeMps: 6.5,
+    fleeRadiusM: 35,
+    behavior: 'graze_trot',
+    habitat: 'land',
+    typicalGroupSize: [2, 6]
+  },
+  giraffe: {
+    biome: 'savanna',
+    biomes: ['savanna'],
+    cruiseMps: 2.1,
+    fleeMps: 11.0,
+    fleeRadiusM: 35,
+    behavior: 'graze_trot',
+    habitat: 'land',
+    typicalGroupSize: [2, 5]
+  },
+  lion: {
+    biome: 'savanna',
+    biomes: ['savanna'],
+    cruiseMps: 2.0,
+    fleeMps: 12.5,
+    fleeRadiusM: 30,
+    behavior: 'graze_trot',
+    habitat: 'land',
+    typicalGroupSize: [2, 5]
+  },
+  camel: {
+    biome: 'desert',
+    biomes: ['desert'],
+    cruiseMps: 1.9,
+    fleeMps: 8.5,
+    fleeRadiusM: 28,
+    behavior: 'graze_trot',
+    habitat: 'land',
+    typicalGroupSize: [2, 6]
+  },
+
+  /* Arctic / Alpine */
+  polar_bear: {
+    biome: 'arctic',
+    biomes: ['arctic'],
+    cruiseMps: 1.5,
+    fleeMps: 7.0,
+    fleeRadiusM: 35,
+    behavior: 'graze_trot',
+    habitat: 'land',
+    typicalGroupSize: [1, 2]
+  },
+  gray_wolf: {
+    biome: 'arctic',
+    biomes: ['arctic', 'temperate'],
+    cruiseMps: 2.8,
+    fleeMps: 12.0,
+    fleeRadiusM: 32,
+    behavior: 'graze_trot',
+    habitat: 'land',
+    typicalGroupSize: [3, 6]
+  },
+  penguin: {
+    biome: 'arctic',
+    biomes: ['arctic'],
+    cruiseMps: 0.9,
+    fleeMps: 2.6,
+    fleeRadiusM: 18,
+    behavior: 'waddle',
+    habitat: 'land',
+    typicalGroupSize: [4, 12]
+  },
+
+  /* Marine — Ocean & Coastal */
+  humpback_whale: {
+    biome: 'ocean',
+    biomes: ['ocean', 'arctic'],
+    cruiseMps: 2.8,
+    fleeMps: 6.5,
+    fleeRadiusM: 65,
+    behavior: 'swim_breach',
+    habitat: 'water',
+    typicalGroupSize: [1, 3]
+  },
+  dolphin_pod: {
+    biome: 'ocean',
+    biomes: ['ocean', 'tropical'],
+    cruiseMps: 5.5,
+    fleeMps: 11.5,
+    fleeRadiusM: 40,
+    behavior: 'porpoise',
+    habitat: 'water',
+    typicalGroupSize: [3, 5]
+  },
+  sea_turtle: {
+    biome: 'tropical',
+    biomes: ['tropical', 'ocean'],
+    cruiseMps: 1.4,
+    fleeMps: 4.5,
+    fleeRadiusM: 20,
+    behavior: 'swim_breach',
+    habitat: 'water',
+    typicalGroupSize: [1, 3]
+  },
+  shark: {
+    biome: 'ocean',
+    biomes: ['ocean', 'tropical'],
+    cruiseMps: 2.6,
+    fleeMps: 10.5,
+    fleeRadiusM: 45,
+    behavior: 'swim_breach',
+    habitat: 'water',
+    typicalGroupSize: [1, 2]
+  },
+
+  /* v1.0.0 Backwards-Compatible Wildlife Aliases */
+  white_tailed_deer: {
+    biome: 'temperate',
+    biomes: ['temperate'],
+    cruiseMps: 2.2,
+    fleeMps: 9.5,
+    fleeRadiusM: 28,
+    behavior: 'graze_trot',
+    habitat: 'land',
+    typicalGroupSize: [2, 6]
+  },
+  bear: {
+    biome: 'temperate',
+    biomes: ['temperate', 'arctic'],
+    cruiseMps: 1.6,
+    fleeMps: 7.5,
+    fleeRadiusM: 32,
+    behavior: 'graze_trot',
+    habitat: 'land',
+    typicalGroupSize: [1, 2]
+  },
+  soaring_bird: {
+    biome: 'temperate',
+    biomes: ['temperate', 'ocean'],
+    cruiseMps: 13.0,
+    fleeMps: 21.0,
+    fleeRadiusM: 42,
+    behavior: 'soar_circle',
+    habitat: 'air',
+    typicalGroupSize: [1, 3]
+  },
+  dolphin_shark: {
+    biome: 'ocean',
+    biomes: ['ocean', 'tropical'],
+    cruiseMps: 4.5,
+    fleeMps: 10.5,
+    fleeRadiusM: 40,
+    behavior: 'porpoise',
+    habitat: 'water',
+    typicalGroupSize: [1, 4]
+  }
+};
+
 var BUILDERS = {
+  /* Marine & Flora (v1.0.0) */
   container_ship: buildContainerShip,
   cruise_ship: buildCruiseShip,
   oil_tanker: buildOilTanker,
@@ -3133,11 +6527,37 @@ var BUILDERS = {
   flowering_shrub: buildFloweringShrub,
   rock_outcrop: buildRockOutcrop,
   pedestrian: buildPedestrian,
-  white_tailed_deer: buildWhiteTailedDeer,
-  bear: buildBear,
+
+  /* v1.1.0 Expanded Wildlife (16) */
+  whitetail_deer: buildWhitetailDeerV2,
+  black_bear: buildBlackBearV2,
+  red_fox: buildRedFox,
+  soaring_eagle: buildSoaringEagleV2,
+  geese_flock: buildGeeseFlock,
+  african_elephant: buildAfricanElephant,
+  giraffe: buildGiraffe,
+  lion: buildLion,
+  camel: buildCamel,
+  polar_bear: buildPolarBear,
+  gray_wolf: buildGrayWolf,
+  penguin: buildPenguin,
+  humpback_whale: buildHumpbackWhaleV2,
+  dolphin_pod: buildDolphinPod,
+  sea_turtle: buildSeaTurtle,
+  shark: buildGreatWhiteShark,
+
+  /* v1.0.0 Backwards-Compatible Aliases */
+  white_tailed_deer: buildWhitetailDeerV2,
+  bear: function(THREE, opts) { return buildBlackBearV2(THREE, Object.assign({ variant: 'grizzly' }, opts)); },
   soaring_bird: buildSoaringBird,
-  humpback_whale: buildHumpbackWhale,
   dolphin_shark: buildDolphinShark
+};
+
+var ALIAS_META = {
+  white_tailed_deer: { category: 'wildlife', variants: ['buck', 'doe'] },
+  bear: { category: 'wildlife', variants: ['grizzly', 'black'] },
+  soaring_bird: { category: 'wildlife', variants: ['eagle', 'seagull'] },
+  dolphin_shark: { category: 'wildlife', variants: ['dolphin', 'shark'] }
 };
 
 var CATALOG_BY_ID = {};
@@ -3163,18 +6583,41 @@ function getCatalog() {
   return out;
 }
 
+function getWildlifeBiomes() {
+  var out = {};
+  var keys = Object.keys(WILDLIFE_BIOMES);
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    var b = WILDLIFE_BIOMES[k];
+    out[k] = {
+      biome: b.biome,
+      biomes: b.biomes.slice(),
+      cruiseMps: b.cruiseMps,
+      fleeMps: b.fleeMps,
+      fleeRadiusM: b.fleeRadiusM,
+      behavior: b.behavior,
+      habitat: b.habitat,
+      typicalGroupSize: b.typicalGroupSize.slice()
+    };
+  }
+  return out;
+}
+
 function buildAsset(THREE, id, opts) {
   if (!THREE) throw new Error('RachelLivingWorldPack.buildAsset requires THREE');
   var builder = BUILDERS[id];
   if (!builder) throw new Error('RachelLivingWorldPack: unknown asset id "' + id + '"');
   opts = opts || {};
-  var meta = CATALOG_BY_ID[id];
+  var meta = CATALOG_BY_ID[id] || ALIAS_META[id];
   var group = builder(THREE, opts);
   group.name = 'RachelLivingWorld_' + id;
   group.userData.assetId = id;
   group.userData.category = meta.category;
   group.userData.variant = opts.variant || meta.variants[0];
   group.userData.packVersion = VERSION;
+  if (WILDLIFE_BIOMES[id]) {
+    group.userData.biomeMeta = WILDLIFE_BIOMES[id];
+  }
 
   if (typeof opts.scale === 'number' && opts.scale > 0 && opts.scale !== 1) {
     group.scale.setScalar(opts.scale);
@@ -3185,42 +6628,51 @@ function buildAsset(THREE, id, opts) {
 
 /**
  * Smoothly animates any living/dynamic asset based on mesh.userData.animRig.
- * Zero allocations per frame; safe no-op on static assets.
+ * Zero allocations per frame; 100% backwards-compatible when opts is omitted.
+ * @param {THREE.Object3D} mesh
+ * @param {number} timeSec
+ * @param {{ mode?: 'cruise'|'graze'|'flee'|'idle', flee?: boolean, speedScale?: number, phaseOffset?: number }} [opts]
  */
-function animateLivingAsset(mesh, timeSec) {
+function animateLivingAsset(mesh, timeSec, opts) {
   if (!mesh || !mesh.userData || !mesh.userData.animRig) return;
   var rig = mesh.userData.animRig;
   var t = (typeof timeSec === 'number' && isFinite(timeSec)) ? timeSec : 0;
-  var ph = rig.phase || 0;
+  var mode = (opts && opts.mode) ? opts.mode : ((opts && opts.flee) ? 'flee' : 'cruise');
+  var isFlee = (mode === 'flee') || !!(opts && opts.flee);
+  var isGraze = mode === 'graze';
+  var isIdle = mode === 'idle';
+  var speedScale = (opts && typeof opts.speedScale === 'number' && isFinite(opts.speedScale)) ? opts.speedScale : 1.0;
+  var ph = (rig.phase || 0) + ((opts && typeof opts.phaseOffset === 'number' && isFinite(opts.phaseOffset)) ? opts.phaseOffset : 0);
+  var cadence = speedScale * (isFlee ? 1.85 : (isIdle ? 0.35 : 1.0));
 
   if (rig.type === 'vessel') {
-    var s = t * (rig.speed || 0.6) + ph;
+    var s = t * (rig.speed || 0.6) * speedScale + ph;
     rig.hull.rotation.x = Math.sin(s) * rig.rollAmp;
     rig.hull.rotation.z = Math.cos(s * 0.77) * rig.pitchAmp;
     rig.hull.position.y = Math.sin(s * 0.9) * rig.heaveAmp;
-    if (rig.radar) rig.radar.rotation.y = t * 2.2;
+    if (rig.radar) rig.radar.rotation.y = t * 2.2 * speedScale;
   } else if (rig.type === 'sailboat') {
-    var sb = t * 1.15 + ph;
+    var sb = t * 1.15 * speedScale + ph;
     rig.hull.rotation.x = rig.baseHeel + Math.sin(sb) * 0.045;
     rig.hull.rotation.z = Math.cos(sb * 0.85) * 0.025;
     rig.hull.position.y = Math.sin(sb * 1.1) * 0.10;
     if (rig.sailRig) rig.sailRig.rotation.y = Math.sin(sb * 0.6) * 0.05;
   } else if (rig.type === 'iceberg') {
-    var ib = t * 0.35 + ph;
+    var ib = t * 0.35 * speedScale + ph;
     rig.hull.position.y = Math.sin(ib) * 0.22;
     rig.hull.rotation.z = Math.cos(ib * 0.7) * 0.015;
     rig.hull.rotation.x = Math.sin(ib * 0.6) * 0.012;
   } else if (rig.type === 'coral') {
     var fans = rig.fans;
     for (var fi = 0; fi < fans.length; fi++) {
-      fans[fi].rotation.z = Math.sin(t * 1.5 + ph + fi * 1.1) * 0.12;
+      fans[fi].rotation.z = Math.sin(t * 1.5 * speedScale + ph + fi * 1.1) * 0.12;
     }
   } else if (rig.type === 'flora_sway') {
-    var sw = t * (rig.speed || 1.1) + ph;
+    var sw = t * (rig.speed || 1.1) * speedScale + ph;
     rig.swayTarget.rotation.z = Math.sin(sw) * rig.amp;
     rig.swayTarget.rotation.x = Math.cos(sw * 0.73) * rig.amp * 0.7;
   } else if (rig.type === 'palm') {
-    var pt = t * 1.3 + ph;
+    var pt = t * 1.3 * speedScale + ph;
     rig.crown.rotation.z = Math.sin(pt * 0.7) * 0.035;
     var fronds = rig.fronds;
     for (var i = 0; i < fronds.length; i++) {
@@ -3228,68 +6680,227 @@ function animateLivingAsset(mesh, timeSec) {
       fr.group.rotation.z = fr.baseZ + Math.sin(pt * 1.5 + fr.offset) * 0.065;
     }
   } else if (rig.type === 'pedestrian') {
-    var w = t * rig.speed + ph;
-    var swing = Math.sin(w);
-    // Counter-swinging legs with natural knee bend on backswing
-    rig.leftLeg.hip.rotation.x = swing * 0.52;
-    rig.rightLeg.hip.rotation.x = -swing * 0.52;
-    rig.leftLeg.knee.rotation.x = Math.max(0, -swing) * 0.55;
-    rig.rightLeg.knee.rotation.x = Math.max(0, swing) * 0.55;
-    // Counter-swinging arms with gentle elbow flex
-    rig.leftArm.shoulder.rotation.x = -swing * 0.42;
-    rig.rightArm.shoulder.rotation.x = swing * 0.42;
-    rig.leftArm.elbow.rotation.x = -0.18 - Math.max(0, swing) * 0.25;
-    rig.rightArm.elbow.rotation.x = -0.18 - Math.max(0, -swing) * 0.25;
-    // Subtle vertical walk bob & head scan
-    rig.bodyRoot.position.y = Math.abs(Math.cos(w)) * 0.035;
+    var w = t * rig.speed * cadence + ph;
+    var swing = isIdle ? 0 : Math.sin(w);
+    var amp = isFlee ? 1.35 : 1.0;
+    rig.leftLeg.hip.rotation.x = swing * 0.52 * amp;
+    rig.rightLeg.hip.rotation.x = -swing * 0.52 * amp;
+    rig.leftLeg.knee.rotation.x = Math.max(0, -swing) * 0.55 * amp;
+    rig.rightLeg.knee.rotation.x = Math.max(0, swing) * 0.55 * amp;
+    rig.leftArm.shoulder.rotation.x = -swing * 0.42 * amp;
+    rig.rightArm.shoulder.rotation.x = swing * 0.42 * amp;
+    rig.leftArm.elbow.rotation.x = -0.18 - Math.max(0, swing) * 0.25 * amp;
+    rig.rightArm.elbow.rotation.x = -0.18 - Math.max(0, -swing) * 0.25 * amp;
+    rig.bodyRoot.position.y = isIdle ? 0 : Math.abs(Math.cos(w)) * 0.035 * amp;
     rig.bodyRoot.rotation.z = swing * 0.025;
     rig.head.rotation.y = Math.sin(w * 0.25) * 0.12;
-  } else if (rig.type === 'quadruped') {
-    var q = t * rig.speed + ph;
-    var s1 = Math.sin(q) * rig.strideAmp;
-    var s2 = Math.sin(q + Math.PI) * rig.strideAmp;
-    rig.legs[0].rotation.x = s1;
-    rig.legs[3].rotation.x = s1;
-    rig.legs[1].rotation.x = s2;
-    rig.legs[2].rotation.x = s2;
+  } else if (rig.type === 'deer_graze_trot') {
+    var dq = t * (rig.speed || 2.5) * cadence + ph;
+    var grazeCycle = isFlee ? 0 : (isGraze ? 1.0 : Math.max(0, Math.sin(t * 0.45 + ph) - 0.35) / 0.65);
+    var strideMul = (isIdle ? 0 : (1.0 - grazeCycle * 0.85)) * (isFlee ? 1.55 : 1.0);
+    var ds1 = Math.sin(dq) * rig.strideAmp * strideMul;
+    var ds2 = Math.sin(dq + Math.PI) * rig.strideAmp * strideMul;
+    var dk1 = Math.max(0, -Math.cos(dq)) * 0.38 * strideMul;
+    var dk2 = Math.max(0, -Math.cos(dq + Math.PI)) * 0.38 * strideMul;
+    var dPairs = [[0, ds1, dk1], [3, ds1, dk1], [1, ds2, dk2], [2, ds2, dk2]];
+    for (var di = 0; di < 4; di++) {
+      var dl = rig.legs[dPairs[di][0]];
+      if (dl.hip) {
+        dl.hip.rotation.x = dPairs[di][1];
+        if (dl.knee) dl.knee.rotation.x = dl.isRear ? -dPairs[di][2] * 0.65 : dPairs[di][2];
+        if (dl.hock) dl.hock.rotation.x = dl.isRear ? dPairs[di][2] * 0.72 : -dPairs[di][2] * 0.35;
+      } else {
+        dl.rotation.x = dPairs[di][1];
+      }
+    }
     if (rig.neck) {
-      rig.neck.rotation.y = Math.sin(q * 0.35) * 0.14;
-      rig.neck.rotation.x = Math.cos(q * 0.7) * 0.05;
+      rig.neck.rotation.x = isFlee ? -0.12 : (grazeCycle * 0.78 + Math.cos(dq * 0.5) * 0.05);
+      rig.neck.rotation.y = Math.sin(dq * 0.3) * (isFlee ? 0.06 : 0.18);
     }
     if (rig.tail) {
-      rig.tail.rotation.z = Math.sin(q * 1.8) * 0.18;
+      rig.tail.rotation.x = isFlee ? 0.95 : 0.08;
+      rig.tail.rotation.z = Math.sin(dq * 2.0) * (isFlee ? 0.28 : 0.14);
     }
-  } else if (rig.type === 'bird') {
-    var bt = t * rig.speed + ph;
-    var flap = Math.sin(bt);
-    var outerLag = Math.sin(bt - 0.65);
-    rig.leftWing.inner.rotation.z = -flap * 0.48;
-    rig.rightWing.inner.rotation.z = flap * 0.48;
-    rig.leftWing.outer.rotation.z = -outerLag * 0.32;
-    rig.rightWing.outer.rotation.z = outerLag * 0.32;
-    rig.body.position.y = rig.baseY - flap * 0.10;
-    rig.body.rotation.z = Math.sin(bt * 0.35) * 0.12;
+  } else if (rig.type === 'quadruped') {
+    var q = t * (rig.speed || 2.2) * cadence + ph;
+    var qMul = isIdle ? 0 : (isGraze ? 0.25 : (isFlee ? 1.45 : 1.0));
+    var s1 = Math.sin(q) * rig.strideAmp * qMul;
+    var s2 = Math.sin(q + Math.PI) * rig.strideAmp * qMul;
+    var k1 = Math.max(0, -Math.cos(q)) * 0.34 * qMul;
+    var k2 = Math.max(0, -Math.cos(q + Math.PI)) * 0.34 * qMul;
+    var qIdxA = rig.pacing ? 2 : 3;
+    var qIdxB = rig.pacing ? 3 : 2;
+    var qPairs = [[0, s1, k1], [qIdxA, s1, k1], [1, s2, k2], [qIdxB, s2, k2]];
+    for (var qi = 0; qi < 4; qi++) {
+      var ql = rig.legs[qPairs[qi][0]];
+      if (ql.hip) {
+        ql.hip.rotation.x = qPairs[qi][1];
+        if (ql.knee) ql.knee.rotation.x = ql.isRear ? -qPairs[qi][2] * 0.65 : qPairs[qi][2];
+        if (ql.hock) ql.hock.rotation.x = ql.isRear ? qPairs[qi][2] * 0.70 : -qPairs[qi][2] * 0.32;
+      } else {
+        ql.rotation.x = qPairs[qi][1];
+      }
+    }
+    if (rig.neck) {
+      rig.neck.rotation.y = Math.sin(q * 0.35) * 0.14;
+      rig.neck.rotation.x = (isGraze ? 0.35 : 0) + Math.cos(q * 0.7) * 0.06;
+    }
+    if (rig.tail) {
+      rig.tail.rotation.z = Math.sin(q * 1.6) * (isFlee ? 0.32 : 0.18);
+    }
+  } else if (rig.type === 'elephant') {
+    var et = t * (rig.speed || 1.35) * cadence + ph;
+    var eMul = isIdle ? 0 : (isGraze ? 0.3 : (isFlee ? 1.45 : 1.0));
+    var es1 = Math.sin(et) * rig.strideAmp * eMul;
+    var es2 = Math.sin(et + Math.PI) * rig.strideAmp * eMul;
+    var ek1 = Math.max(0, -Math.cos(et)) * 0.22 * eMul;
+    var ek2 = Math.max(0, -Math.cos(et + Math.PI)) * 0.22 * eMul;
+    var ePairs = [[0, es1, ek1], [3, es1, ek1], [1, es2, ek2], [2, es2, ek2]];
+    for (var ei = 0; ei < 4; ei++) {
+      var el = rig.legs[ePairs[ei][0]];
+      if (el.hip) {
+        el.hip.rotation.x = ePairs[ei][1];
+        if (el.knee) el.knee.rotation.x = el.isRear ? -ePairs[ei][2] * 0.55 : ePairs[ei][2];
+        if (el.hock) el.hock.rotation.x = el.isRear ? ePairs[ei][2] * 0.45 : -ePairs[ei][2] * 0.25;
+      } else {
+        el.rotation.x = ePairs[ei][1];
+      }
+    }
+    var earWave = Math.sin(t * (isFlee ? 4.2 : 1.7) + ph);
+    var earBase = isFlee ? 0.18 : 0.42;
+    if (rig.leftEar) rig.leftEar.rotation.y = earBase + earWave * (isFlee ? 0.32 : 0.22);
+    if (rig.rightEar) rig.rightEar.rotation.y = -earBase - earWave * (isFlee ? 0.32 : 0.22);
+    var tr = t * (isFlee ? 2.6 : 1.2) + ph;
+    if (rig.trunk) {
+      rig.trunk.rotation.x = Math.sin(tr) * 0.22;
+      rig.trunk.rotation.z = Math.cos(tr * 0.7) * 0.14;
+    } else if (rig.trunkBase) {
+      rig.trunkBase.rotation.x = -0.18 + Math.sin(tr) * 0.24;
+      rig.trunkBase.rotation.z = Math.cos(tr * 0.7) * 0.14;
+      if (rig.trunkMid) rig.trunkMid.rotation.x = -0.22 + Math.sin(tr - 0.6) * 0.30;
+      if (rig.trunkTip) rig.trunkTip.rotation.x = -0.28 + Math.sin(tr - 1.2) * 0.36;
+    }
+    if (rig.head) rig.head.rotation.y = Math.sin(tr * 0.4) * 0.08;
+    if (rig.tail) rig.tail.rotation.z = Math.sin(et * 2.2) * 0.22;
+  } else if (rig.type === 'soar_circle' || rig.type === 'bird') {
+    var bSpd = rig.flapSpeed || rig.speed || 3.4;
+    var bt = t * bSpd * cadence + ph;
+    var glideBlend = isFlee ? 1.0 : (0.35 + 0.65 * Math.max(0, Math.sin(t * 0.6 + ph)));
+    var flap = Math.sin(bt) * glideBlend;
+    var outerLag = Math.sin(bt - 0.65) * glideBlend;
+    if (rig.leftWing && rig.leftWing.inner) {
+      rig.leftWing.inner.rotation.z = -flap * 0.48 + (1 - glideBlend) * 0.08;
+      rig.rightWing.inner.rotation.z = flap * 0.48 - (1 - glideBlend) * 0.08;
+      rig.leftWing.outer.rotation.z = -outerLag * 0.32;
+      rig.rightWing.outer.rotation.z = outerLag * 0.32;
+    } else if (rig.leftWing && rig.rightWing) {
+      rig.leftWing.rotation.z = -flap * 0.46 + (1 - glideBlend) * 0.08;
+      rig.rightWing.rotation.z = flap * 0.46 - (1 - glideBlend) * 0.08;
+    }
+    var bNode = rig.flyer || rig.body;
+    if (bNode) {
+      bNode.position.y = (rig.baseY || 0.34) - flap * 0.10 + Math.sin(t * 0.7 + ph) * 0.08;
+      bNode.rotation.z = Math.sin(t * 0.65 + ph) * (isFlee ? 0.26 : 0.18);
+    }
+  } else if (rig.type === 'flock' || rig.type === 'v_flock') {
+    var vt = t * (rig.flapSpeed || rig.speed || 6.4) * cadence + ph;
+    var flockList = rig.birds || rig.geese || [];
+    for (var gi = 0; gi < flockList.length; gi++) {
+      var gs = flockList[gi];
+      var gOff = gs.phase !== undefined ? gs.phase : (gs.offset || 0);
+      var gFlap = Math.sin(vt - gOff);
+      gs.leftWing.rotation.z = -gFlap * 0.52;
+      gs.rightWing.rotation.z = gFlap * 0.52;
+      gs.group.position.y = gs.baseY - gFlap * 0.08 + Math.sin(t * 0.9 + gOff) * 0.06;
+    }
+  } else if (rig.type === 'waddle') {
+    var wd = t * (rig.speed || 4.5) * cadence + ph;
+    var wMul = isIdle ? 0.15 : (isFlee ? 1.4 : 1.0);
+    var roll = Math.sin(wd) * 0.19 * wMul;
+    rig.bodyPivot.rotation.z = roll;
+    rig.bodyPivot.position.y = 0.06 + Math.abs(Math.cos(wd)) * 0.025 * wMul;
+    rig.leftFlipper.rotation.z = -0.22 - Math.abs(roll) * 0.9 - Math.sin(wd) * 0.16;
+    rig.rightFlipper.rotation.z = 0.22 + Math.abs(roll) * 0.9 - Math.sin(wd) * 0.16;
+    rig.leftFoot.rotation.x = Math.max(0, Math.sin(wd)) * 0.32 * wMul;
+    rig.rightFoot.rotation.x = Math.max(0, -Math.sin(wd)) * 0.32 * wMul;
   } else if (rig.type === 'whale') {
-    var wt = t * 0.9 + ph;
-    rig.whalePivot.rotation.x = rig.basePitch + Math.sin(wt) * 0.10;
-    rig.whalePivot.position.y = 1.2 + Math.sin(wt) * 0.35;
-    rig.tailPivot.rotation.x = Math.sin(wt * 1.6) * 0.24;
-    rig.flippers[0].rotation.z = 0.38 + Math.sin(wt * 1.2) * 0.12;
-    rig.flippers[1].rotation.z = -0.38 - Math.sin(wt * 1.2) * 0.12;
-    var spScale = 1.0 + Math.sin(wt * 2.0) * 0.06;
-    rig.splashGroup.scale.set(spScale, 1.0, spScale);
+    var wt = t * (rig.speed || 1.2) * cadence + ph;
+    var breachPulse = Math.sin(wt * 0.55);
+    var wPivot = rig.body || rig.whalePivot;
+    if (wPivot) {
+      wPivot.rotation.x = (rig.basePitch || 0) + breachPulse * 0.14;
+      wPivot.position.y = (rig.baseY || 1.65) + breachPulse * 0.42;
+    }
+    if (rig.tailPivot) rig.tailPivot.rotation.x = Math.sin(wt * 1.6) * 0.28;
+    if (rig.leftPec && rig.rightPec) {
+      rig.leftPec.rotation.z = Math.sin(wt * 1.1) * 0.14;
+      rig.rightPec.rotation.z = -Math.sin(wt * 1.1) * 0.14;
+    } else if (rig.flippers) {
+      rig.flippers[0].rotation.z = 0.38 + Math.sin(wt * 1.2) * 0.14;
+      rig.flippers[1].rotation.z = -0.38 - Math.sin(wt * 1.2) * 0.14;
+    }
+    if (rig.splashGroup) {
+      var spScale = 1.0 + Math.sin(wt * 2.0) * 0.09;
+      rig.splashGroup.scale.set(spScale, 1.0, spScale);
+    }
+  } else if (rig.type === 'dolphin_pod' || rig.type === 'porpoise') {
+    var pt2 = t * (rig.speed || 3.1) * cadence + ph;
+    var mems = rig.members || [];
+    var leapAmp = isFlee ? 0.55 : 0.35;
+    for (var mi = 0; mi < mems.length; mi++) {
+      var mb = mems[mi];
+      var mOff = mb.phase !== undefined ? mb.phase : (mb.offset || 0);
+      var arc = pt2 + mOff;
+      var sArc = Math.sin(arc);
+      var cArc = Math.cos(arc);
+      var mNode = mb.group || mb.body;
+      if (mNode) {
+        mNode.position.y = (mb.baseY !== undefined ? mb.baseY : 0.42) + sArc * leapAmp;
+        mNode.rotation.x = -cArc * 0.32;
+      }
+      if (mb.tailPivot) mb.tailPivot.rotation.x = Math.sin(arc * 2.0) * 0.42;
+      if (mb.splash) {
+        var ringSc = 0.72 + Math.max(0, 1.0 - Math.abs(sArc)) * 0.52;
+        mb.splash.scale.set(ringSc, 1.0, ringSc);
+      }
+    }
+  } else if (rig.type === 'sea_turtle') {
+    var tt = t * (rig.speed || 2.2) * cadence + ph;
+    var stroke = Math.sin(tt);
+    var sweep = Math.cos(tt);
+    var lf = rig.leftFlipper || rig.leftFront;
+    var rf = rig.rightFlipper || rig.rightFront;
+    if (lf) { lf.rotation.z = -stroke * 0.42; lf.rotation.y = sweep * 0.24; }
+    if (rf) { rf.rotation.z = stroke * 0.42; rf.rotation.y = -sweep * 0.24; }
+    if (rig.leftRear) rig.leftRear.rotation.z = stroke * 0.14;
+    if (rig.rightRear) rig.rightRear.rotation.z = -stroke * 0.14;
+    if (rig.body) {
+      rig.body.position.y = (rig.baseY || 0.24) + sweep * 0.08;
+      rig.body.rotation.x = -stroke * 0.08;
+    }
+    if (rig.head) rig.head.rotation.x = stroke * 0.07;
+  } else if (rig.type === 'shark_v2') {
+    var sk2 = t * (rig.speed || 2.6) * cadence + ph;
+    if (rig.tailMid) rig.tailMid.rotation.y = Math.sin(sk2) * 0.26;
+    if (rig.tailFin) rig.tailFin.rotation.y = Math.sin(sk2 - 0.85) * 0.42;
+    if (rig.body) {
+      rig.body.rotation.y = -Math.sin(sk2 - 0.4) * 0.07;
+      rig.body.rotation.z = Math.sin(sk2 * 0.5) * 0.05;
+    }
   } else if (rig.type === 'dolphin') {
-    var dt = t * rig.speed + ph;
-    // Cetacean vertical up-and-down fluke swimming
-    rig.tailPivot.rotation.x = Math.sin(dt) * 0.42;
-    rig.body.rotation.x = -Math.sin(dt - 0.5) * 0.09;
-    rig.body.position.y = 0.15 + Math.sin(dt * 0.5) * 0.16;
+    var dt = t * (rig.speed || 3.0) * cadence + ph;
+    if (rig.tailPivot) rig.tailPivot.rotation.x = Math.sin(dt) * 0.42;
+    if (rig.body) {
+      rig.body.rotation.x = -Math.sin(dt - 0.5) * 0.09;
+      rig.body.position.y = 0.15 + Math.sin(dt * 0.5) * 0.16;
+    }
   } else if (rig.type === 'shark') {
-    var sk = t * rig.speed + ph;
-    // Shark horizontal side-to-side caudal tail swimming
-    rig.tailPivot.rotation.y = Math.sin(sk) * 0.45;
-    rig.body.rotation.y = -Math.sin(sk - 0.5) * 0.08;
-    rig.body.rotation.z = Math.sin(sk * 0.5) * 0.05;
+    var sk = t * (rig.speed || 2.6) * cadence + ph;
+    if (rig.tailPivot) rig.tailPivot.rotation.y = Math.sin(sk) * 0.45;
+    if (rig.body) {
+      rig.body.rotation.y = -Math.sin(sk - 0.5) * 0.08;
+      rig.body.rotation.z = Math.sin(sk * 0.5) * 0.05;
+    }
   }
 }
 
@@ -3308,7 +6919,9 @@ function countTriangles(obj) {
 
 var RachelLivingWorldPack = {
   VERSION: VERSION,
+  WILDLIFE_BIOMES: WILDLIFE_BIOMES,
   getCatalog: getCatalog,
+  getWildlifeBiomes: getWildlifeBiomes,
   buildAsset: buildAsset,
   animateLivingAsset: animateLivingAsset,
   createOutdoorEnvMap: createOutdoorEnvMap,
