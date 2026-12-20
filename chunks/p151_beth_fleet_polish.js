@@ -118,10 +118,10 @@ function getBeamConeTex(THREE) {
 
   // Vertical fade: top of canvas (y=0) = small radius end (lens), bottom (y=256) = wide far end
   var vg = g.createLinearGradient(0, 0, 0, 256);
-  vg.addColorStop(0.00, 'rgba(255,248,225,0.86)');
-  vg.addColorStop(0.14, 'rgba(255,243,212,0.58)');
-  vg.addColorStop(0.45, 'rgba(255,234,190,0.24)');
-  vg.addColorStop(0.78, 'rgba(255,224,172,0.06)');
+  vg.addColorStop(0.00, 'rgba(255,248,225,0.36)');
+  vg.addColorStop(0.18, 'rgba(255,243,212,0.18)');
+  vg.addColorStop(0.48, 'rgba(255,234,190,0.065)');
+  vg.addColorStop(0.78, 'rgba(255,224,172,0.015)');
   vg.addColorStop(1.00, 'rgba(255,220,165,0.00)');
   g.fillStyle = vg;
   g.fillRect(0, 0, 128, 256);
@@ -155,9 +155,9 @@ function getHeadlightPoolTex(THREE) {
     g.translate(cx, 186);
     g.scale(0.82, 1.55);
     var rg = g.createRadialGradient(0, 0, 4, 0, -24, 118);
-    rg.addColorStop(0.00, 'rgba(255,247,224,0.88)');
-    rg.addColorStop(0.26, 'rgba(255,238,198,0.52)');
-    rg.addColorStop(0.60, 'rgba(255,222,168,0.18)');
+    rg.addColorStop(0.00, 'rgba(255,247,224,0.50)');
+    rg.addColorStop(0.28, 'rgba(255,238,198,0.26)');
+    rg.addColorStop(0.62, 'rgba(255,222,168,0.08)');
     rg.addColorStop(1.00, 'rgba(255,210,150,0.00)');
     g.fillStyle = rg;
     g.beginPath();
@@ -1007,7 +1007,7 @@ function polishVehicleMesh(THREE, group, opts) {
     opacity: 0.0,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide
+    side: THREE.FrontSide
   }));
   // Open-ended cone: top (y = +beamLen/2) is narrow lens, bottom (y = -beamLen/2) is wide far reach
   var beamGeo = trackDisposable(new THREE.CylinderGeometry(0.11, 2.15, beamLen, 20, 1, true));
@@ -1170,23 +1170,24 @@ function updateVehicleLights(group, state) {
     h.headlightMats[i].emissiveIntensity = hlEmissive;
   }
 
-  var hlFlareOp = Math.min(1.0, (0.08 + nf * 0.88) * hbMul);
+  var hlFlareOp = Math.min(0.75, (0.06 + nf * 0.56) * hbMul);
   h.hlFlareMat.opacity = hlFlareOp;
-  var hlScale = (0.72 + nf * 0.48) * (highBeams ? 1.24 : 1.0);
+  var hlScale = (0.68 + nf * 0.42) * (highBeams ? 1.20 : 1.0);
   for (var f = 0; f < h.hlFlares.length; f++) {
     h.hlFlares[f].visible = hlFlareOp > 0.02;
     h.hlFlares[f].scale.setScalar(hlScale);
   }
 
-  var beamOp = Math.min(0.62, nf * 0.34 * hbMul);
+  /* Wave 15Q: Subtle atmospheric volumetric headlight haze instead of opaque white cones */
+  var beamOp = Math.min(0.16, nf * 0.10 * hbMul);
   h.beamMat.opacity = beamOp;
-  var beamZScale = highBeams ? 1.26 : 1.0;
+  var beamZScale = highBeams ? 1.22 : 1.0;
   for (var b = 0; b < h.beamCones.length; b++) {
     h.beamCones[b].visible = beamOp > 0.01;
-    h.beamCones[b].scale.set(highBeams ? 1.12 : 1.0, 1.0, beamZScale);
+    h.beamCones[b].scale.set(highBeams ? 1.10 : 1.0, 1.0, beamZScale);
   }
 
-  var poolOp = Math.min(0.92, nf * 0.68 * hbMul);
+  var poolOp = Math.min(0.42, nf * 0.30 * hbMul);
   h.hlPoolMat.opacity = poolOp;
   h.hlPool.visible = poolOp > 0.01;
   h.hlPool.scale.set(1.0, 1.0, beamZScale);

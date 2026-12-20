@@ -14,12 +14,12 @@ var M_LAT = 111132.0;
 var M_LON_EQ = 111320.0;
 
 /* Canonical P129_GroundMesh polar rings & sector count (from p129_wave14e.js) */
-var P129_RINGS = [0, 4, 9, 16, 26, 40, 60, 88, 125, 175, 240, 330, 450, 610, 820, 1100, 1500, 2000, 2700, 3600, 4800];
-var P129_SECT = 96;
+var P129_RINGS = [0, 3, 7, 12, 18, 25, 34, 45, 58, 74, 94, 118, 146, 180, 220, 270, 340, 430, 550, 700, 900, 1150, 1480, 1900, 2450, 3150, 4000, 4800];
+var P129_SECT = 112;
 
 /* Default clearances & solver tolerances (meters) */
 var DEFAULTS = {
-  roadClearanceM: 0.14,       /* Guaranteed minimum roadY - terrainTriY */
+  roadClearanceM: 0.06,       /* Wave 15Q: Flush road clearance paired with polygonOffset */
   minClearanceM: 0.08,        /* Strict floor for invariant checks */
   carveMarginM: 0.38,         /* How far below roadY terrain vertices under road are clamped */
   shoulderExtraM: 2.5,        /* Full-depth carve buffer outside road half-width */
@@ -4265,23 +4265,25 @@ function buildRoadMarkings(THREE, roads, rawElevFn, opts) {
     );
 
     /* Wave 15H Hook 7b: v1.3.0 stitchTerrainToRoads — ZERO grass poking through asphalt + C1 Hermite embankment */
+    /* Wave 15Q: Gentle flush road-to-grass clearance (0.05-0.06m) — NO deep blocky 0.34m trenches! */
     if (S.stitchTerrainToRoads) {
       S.stitchTerrainToRoads(grid, roadIndex, {
-        minClearanceBelowDeckM: 0.25,
-        carveMarginM: 0.34,
-        shoulderExtraM: 3.0,
-        embankmentWidthM: 12.0,
+        minClearanceBelowDeckM: 0.05,
+        carveMarginM: 0.06,
+        shoulderExtraM: 0.8,
+        embankmentWidthM: 8.0,
         restoreRaw: false
       });
     } else {
       S.carveTerrainMeshForRoads(grid, roadIndex, {
-        carveMarginM: 0.38,
-        shoulderExtraM: 2.5,
-        embankmentWidthM: 12.0,
+        carveMarginM: 0.06,
+        shoulderExtraM: 0.8,
+        embankmentWidthM: 8.0,
         restoreRaw: false
       });
     }
     grid.applyToBufferGeometry(builtMesh.geometry);
+    if (builtMesh.geometry && builtMesh.geometry.computeVertexNormals) builtMesh.geometry.computeVertexNormals();
 
     state.grid = grid;
     state.roadIndex = roadIndex;

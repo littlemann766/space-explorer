@@ -892,13 +892,13 @@ function computeCornerSetback(arm1, arm2, isCCW) {
 
 
 // Layer height offsets above elevFn(e, n) (paired with polygonOffset for zero z-fighting)
-var Y_VERGE = 0.016;
-var Y_ASPHALT = 0.042;
-var Y_MARKING = 0.058;
-var CURB_H = 0.15;         // 15 cm raised concrete curb
+var Y_VERGE = 0.012;
+var Y_ASPHALT = 0.036;
+var Y_MARKING = 0.050;
+var CURB_H = 0.14;         // 14 cm raised concrete curb
 var Y_CURB_TOP = Y_ASPHALT + CURB_H;
 var CURB_LIP_W = 0.17;     // 17 cm granite/concrete curb top width
-var VERGE_W = 1.95;        // 1.95 m feathered grass verge transition
+var VERGE_W = 2.65;        // 2.65 m smooth feathered grass verge transition into biome terrain
 
 function makeBucket() {
   return { pos: [], norm: [], uv: [], idx: [], count: 0 };
