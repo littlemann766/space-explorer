@@ -327,7 +327,18 @@ function createVergeTexture(THREE) {
 /**
  * Shared material bundle per buildRoads() call (owned by the group so disposeRoads() cleans it cleanly).
  */
+/* One shared bundle for every road tile. It used to be painted again (seven canvases) for every small batch of
+   roads each time the map moved, which froze driving for a moment and left the old textures in GPU memory. */
+var _sharedRoadMats = null;
 function createRoadMaterials(THREE, opts) {
+  if (_sharedRoadMats && _sharedRoadMats._three === THREE) return _sharedRoadMats.mats;
+  var mats = paintRoadMaterials(THREE, opts);
+  mats._textures.forEach(function(t) { if (t) t.dispose = function() {}; });
+  ['asphalt', 'curb', 'sidewalk', 'verge', 'paintWhite', 'paintYellow'].forEach(function(k) { mats[k].dispose = function() {}; });
+  _sharedRoadMats = { _three: THREE, mats: mats };
+  return mats;
+}
+function paintRoadMaterials(THREE, opts) {
   opts = opts || {};
   var asp = createAsphaltTextures(THREE);
   var sw = createSidewalkTextures(THREE);
@@ -1505,7 +1516,10 @@ function buildIntersectionApron(buckets, node, elevFn) {
 function buildRoadMeshes(THREE, graph, opts) {
   opts = opts || {};
   var elevFn = typeof opts.elevFn === 'function' ? opts.elevFn : function() { return 0; };
-  var roadGrid = buildAllRoadsGrid(opts.allRoads || opts._rawRoads, opts);
+  /* the grid of all roads is the same for every batch of one tile: build it once */
+  var _gridSrc = opts.allRoads || opts._rawRoads;
+  if (opts._gridFor !== _gridSrc) { opts._gridFor = _gridSrc; opts._grid = buildAllRoadsGrid(_gridSrc, opts); }
+  var roadGrid = opts._grid;
   var maxSegLen = opts.maxSegLen || 8.0;
   var mats = createRoadMaterials(THREE, opts);
 

@@ -2565,10 +2565,21 @@ function sgIsNoData(v) {
 }
 
 /* Sanitize raw DEM at (lat, lon). Returns { y, clampedHole, holeDepthM, source, raw } */
+/* A 20 m cell whose surroundings were already checked and found clean: heights inside the checked range are used
+   as they are, instead of reading 41 heights again for every road corner. Forgotten when a height tile changes. */
+var _sgClean = typeof WeakMap === 'function' ? new WeakMap() : null;
 function sanitizeTerrainY(lat, lon, ctx) {
   var c = ctx || {};
   var rawElevFn = c.rawElevFn || null;
   var raw = sgRaw(rawElevFn, lat, lon);
+  var _cm = null, _ck = 0, _ver = (typeof window !== 'undefined' && window.P108) ? window.P108._chunkVer : null;
+  if (_sgClean && _ver && typeof rawElevFn === 'function') {
+    _cm = _sgClean.get(rawElevFn);
+    if (!_cm || _cm.ver !== _ver || _cm.map.size > 60000) { _cm = { ver: _ver, map: new Map() }; _sgClean.set(rawElevFn, _cm); }
+    _ck = Math.floor(lat * 5557) * 4e6 + Math.floor((lon + 180) * 5557 * Math.max(0.05, Math.cos(Math.round(lat * 10) / 10 * Math.PI / 180)));
+    var _cv = _cm.map.get(_ck);
+    if (_cv && raw >= _cv.lo && raw <= _cv.hi && Math.abs(raw) >= 0.05) return { y: raw, clampedHole: false, holeDepthM: 0, source: 'raw', raw: raw };
+  }
   var R = SOLID_DEFAULTS.neighborRadiusM;
   var mLon = mLonAt(lat);
   var dLat = R / M_LAT, dLon = R / mLon;
@@ -2673,6 +2684,9 @@ function sanitizeTerrainY(lat, lon, ctx) {
   if (!bad) {
     result.y = raw;
     if (c.cacheAnchors !== false) sgStoreAnchor(lat, lon, raw);
+    if (_cm && med != null && neigh.length >= 20) {
+      _cm.map.set(_ck, { lo: Math.max(Math.min.apply(null, neigh) - 1, med - SOLID_DEFAULTS.spikeDropM + 1), hi: Math.min(Math.max.apply(null, neigh) + 1, med + SOLID_DEFAULTS.spikeHighM - 1) });
+    }
     return result;
   }
 
@@ -4374,11 +4388,10 @@ function buildRoadMarkings(THREE, roads, rawElevFn, opts) {
    * HOOK 3: p135_wave14i.js & p109_vehicles3d.js — Exact 4-Wheel Vehicle & Chase Cam
    * Replaces P135's blind (surfY = -eyeH + 0.10) and broken gl.camera.position=(0,0,0) check!
    * ========================================================================= */
-  function solidRawElevFn() {
-    return function (lat, lon) {
-      return (window.P108 && P108.getRawElevAt) ? P108.getRawElevAt(lat, lon) : NaN;
-    };
+  function _solidRaw(lat, lon) {
+    return (window.P108 && P108.getRawElevAt) ? P108.getRawElevAt(lat, lon) : NaN;
   }
+  function solidRawElevFn() { return _solidRaw; }
   function solidRoads() {
     return (window.P102 && P102.vec && P102.vec.roads) ? P102.vec.roads : [];
   }
@@ -4528,6 +4541,24 @@ function buildRoadMarkings(THREE, roads, rawElevFn, opts) {
     if (!vec || !vec.roads || !vec.roads.length || !S.buildRoadSurfaceIndex) return null;
     var rf = rawElevFn || solidRawElevFn();
     if (state._surfVec === vec && state._surfIdx) return state._surfIdx;
+    /* A refreshed map tile: keep the current index while the new one is built between frames, not inside one */
+    var _oi = state._surfIdx;
+    if (_oi && !state._surfForce){
+      var _dMv = Math.hypot((vec.originLat - _oi.originLat) * M_LAT, (vec.originLon - _oi.originLon) * _oi.mLon);
+      if (_dMv < 700){
+        if (state._surfWant !== vec){
+          state._surfWant = vec;
+          setTimeout(function(){
+            var v2 = window.P102 && P102.vec;
+            state._surfWant = null;
+            if (!v2 || state._surfVec === v2) return;
+            state._surfForce = true;
+            try { ensureRoadSurfaceIndexHook(v2, null); } finally { state._surfForce = false; }
+          }, 30);
+        }
+        return _oi;
+      }
+    }
     state._surfIdx = S.buildRoadSurfaceIndex(vec.roads, rf, {
       originLat: vec.originLat,
       originLon: vec.originLon,
