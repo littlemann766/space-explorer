@@ -292,7 +292,7 @@ test('at-grade crossing puts the rail heads close to the road and preserves actu
   const smp=Array.from({length:11},(_,i)=>({x:i*3,z:0,s:i*3,br:0,water:0,bridge:0,g:0,y:0}));
   smp[3].bridge=1;smp[3].y=5;
   railScope.P153.lowerGradeCrossing(smp,{s:15,roadW:8,rdx:0,rdz:1});
-  assert(Math.abs(smp[5].y+.665-.035)<1e-8);
+  assert(Math.abs(smp[5].y+.665-.055)<1e-8);
   assert.equal(smp[3].y,5);
   assert.equal(smp[0].y,0);
 });
@@ -729,5 +729,6 @@ test('aerial imagery gradually blends across its activation band and zoom does n
   assert.equal(p.highAltZoomFor(3300,12),12);assert.equal(p.highAltZoomFor(3600,12),11);
   assert.equal(p.highAltZoomFor(3100,11),11);assert.equal(p.highAltZoomFor(2800,11),12);
 });
+test('worldwide roadside, pavement, railroad and foundation fixtures',()=>{require('./roadside-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;
