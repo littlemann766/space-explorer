@@ -26,3 +26,8 @@ Full code audit, duplicate-system inventory, measured performance/memory, baseli
 - Startup frame pacing instrumentation committed in 95fc0ed09fe181560d38e9cf383ebc29a542bdb7. Headless startup is not a gameplay benchmark.
 
 Next: verify CI, inspect terrain rebuild ownership and collect actual ground/flight performance. Findings are static inspection, not measured bottlenecks.
+
+## Verified automated baseline
+Run https://github.com/littlemann766/space-explorer/actions/runs/52093151991: both jobs passed. Earlier run 52093010515 also passed both jobs. Startup sample: 119 intervals, mean 98.5958 ms, p95 166.7 ms, p99 1883.3 ms, JS heap 177000000 bytes, 139 resource entries. Software-rendered CI, not real gameplay. Browser verified shifted-wall collision, ghost rejection, scar projection, indexed streaming, driveway, bench fragmentation, tree roots/fallen trunk and startup.
+
+Phase 0 automated baseline established. Remaining gates: actual ground/air/water/space route profiling and screenshots, full architecture audit and leak checks. Do not claim Phase 0 fully complete or publish an overhaul release until those are verified. Phase 1 development may proceed on isolated branch with these gates explicitly open.
