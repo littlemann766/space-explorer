@@ -474,7 +474,7 @@ function buildTrackedUndercarriage(THREE, mats, opts) {
 
   var group = new THREE.Group();
   var sprockets = [];
-  var rollers = [];
+  var rollers = [], crawlers=[];
   var shoeThick = 0.042;
   var wheelR = (trackH - shoeThick * 2) * 0.5; // sprocket/idler outer radius
   var centerY = shoeThick + wheelR;
@@ -568,33 +568,14 @@ function buildTrackedUndercarriage(THREE, mats, opts) {
       rollers.push(ur);
     }
 
-    // Grouser cleats along bottom (exact y = cleatH * 0.5 => minY = 0.000) & top & curved ends
-    var numStraight = Math.max(8, Math.round((halfSpan * 2) / 0.24));
-    for (var k = 0; k <= numStraight; k++) {
-      var cz = -halfSpan + (k / numStraight) * (halfSpan * 2);
-      var botCleat = new THREE.Mesh(cleatGeo, mats.castIron);
-      botCleat.position.set(0, cleatH * 0.5, cz);
-      sideGroup.add(botCleat);
-
-      var topCleat = new THREE.Mesh(cleatGeo, mats.castIron);
-      topCleat.position.set(0, trackH - cleatH * 0.5, cz);
-      sideGroup.add(topCleat);
-    }
-    // End curve cleats (5 on front, 5 on rear)
-    for (var e = 1; e <= 5; e++) {
-      var ea = -Math.PI * 0.5 + (e / 6) * Math.PI;
-      var cr = outerR - cleatH * 0.4;
-      // Front (-Z)
-      var fc = new THREE.Mesh(cleatGeo, mats.castIron);
-      fc.position.set(0, centerY + Math.sin(ea) * cr, -halfSpan - Math.cos(ea) * cr);
-      fc.rotation.x = Math.PI * 0.5 + ea;
-      sideGroup.add(fc);
-      // Rear (+Z)
-      var rc = new THREE.Mesh(cleatGeo, mats.castIron);
-      rc.position.set(0, centerY + Math.sin(ea) * cr, halfSpan + Math.cos(ea) * cr);
-      rc.rotation.x = Math.PI * 0.5 - ea;
-      sideGroup.add(rc);
-    }
+    // Instanced cleats circulate around the complete belt loop, independently on either side.
+    var radius=outerR-cleatH*.5, perimeter=4*halfSpan+2*Math.PI*radius;
+    var count=Math.max(24,Math.round(perimeter/.24));
+    var cleats=new THREE.InstancedMesh(cleatGeo,mats.castIron,count);
+    cleats.instanceMatrix.setUsage(THREE.DynamicDrawUsage);cleats.frustumCulled=false;
+    sideGroup.add(cleats);
+    var crawler={mesh:cleats,side:side,count:count,span:halfSpan,radius:radius,centerY:centerY,length:perimeter,phase:0,dummy:new THREE.Object3D()};
+    crawlers.push(crawler);updateCrawler(crawler,0);
   }
 
   // Heavy cross-beams joining left & right tracks
@@ -606,9 +587,22 @@ function buildTrackedUndercarriage(THREE, mats, opts) {
     group.add(beam);
   }
 
-  return { group: group, sprockets: sprockets, rollers: rollers, trackHeight: trackH };
+  return { group: group, sprockets: sprockets, rollers: rollers, crawlers:crawlers, trackHeight: trackH };
 }
 
+function updateCrawler(c,distance){
+  c.phase=((c.phase+distance)%c.length+c.length)%c.length;
+  var span=c.span,r=c.radius,line=2*span,arc=Math.PI*r,o=c.dummy;
+  for(var i=0;i<c.count;i++){
+    var s=(i*c.length/c.count+c.phase)%c.length, z,y,angle;
+    if(s<line){z=-span+s;y=c.centerY-r;angle=0;}
+    else if((s-=line)<arc){var t=s/r;z=span+r*Math.sin(t);y=c.centerY-r*Math.cos(t);angle=t;}
+    else if((s-=arc)<line){z=span-s;y=c.centerY+r;angle=Math.PI;}
+    else{var t2=(s-line)/r;z=-span-r*Math.sin(t2);y=c.centerY+r*Math.cos(t2);angle=Math.PI+t2;}
+    o.position.set(0,y,z);o.rotation.set(angle,0,0);o.updateMatrix();c.mesh.setMatrixAt(i,o.matrix);
+  }
+  c.mesh.instanceMatrix.needsUpdate=true;
+}
 /**
  * Builds a telescoping 2-piece hydraulic cylinder (painted barrel + chrome rod).
  * Positioned in a common parent space via updateHydraulicCylinder(cyl, ax, ay, az, bx, by, bz).
@@ -932,6 +926,7 @@ function buildBulldozer(THREE, opts, mats) {
       ripperPivot: ripperPivot,
       sprockets: tracks.sprockets,
       rollers: tracks.rollers,
+      crawlers: tracks.crawlers,
       lights: lights
     },
     state: {
@@ -1197,6 +1192,7 @@ function buildExcavator(THREE, opts, mats) {
       bucketCyl: bucketCyl,
       sprockets: tracks.sprockets,
       rollers: tracks.rollers,
+      crawlers: tracks.crawlers,
       lights: lights
     },
     state: {
@@ -2306,21 +2302,17 @@ var createEquipment = createVehicle;
  * Supports opts: { lift, tilt, swing, boom, speed, steer, night, outriggers }.
  */
 function animateVehicle(group, dt, timeSec, opts) {
-  if (!group || !group.userData || !group.userData.joints) return;
+  if (!group || !group.userData || !group.userData.joints || !group.userData.state) return;
   var ud = group.userData;
   var j = ud.joints;
   var st = ud.state;
   var o = opts || {};
-  var step = dt != null ? dt : 0.016;
+  var step = Math.max(0,Math.min(.08,dt != null ? dt : 0.016));
   var t = timeSec != null ? timeSec : 0;
 
   // Update cached state without allocating
-  if (o.lift != null) st.lift = o.lift;
-  if (o.tilt != null) st.tilt = o.tilt;
-  if (o.swing != null) st.swing = o.swing;
-  if (o.boom != null) st.boom = o.boom;
-  if (o.steer != null) st.steer = o.steer;
-  if (o.outriggers != null) st.outriggers = o.outriggers;
+  function hydraulic(k,lo,hi,rate){if(!Number.isFinite(o[k]))return;var target=clamp(o[k],lo,hi),cur=Number.isFinite(st[k])?st[k]:target;var delta=target-cur;st[k]=cur+Math.sign(delta)*Math.min(Math.abs(delta),rate*step);}
+  hydraulic('lift',0,1,.76);hydraulic('tilt',-1,1,1.25);hydraulic('swing',-1,1,.56);hydraulic('boom',0,1,.62);hydraulic('steer',-1,1,2.8);hydraulic('outriggers',0,1,.38);
   if (o.night != null) st.night = !!o.night;
 
   // Apply machine-specific articulated joint kinematics & hydraulic cylinder tracking
@@ -2338,6 +2330,7 @@ function animateVehicle(group, dt, timeSec, opts) {
 
   // Rotate tires or crawler sprockets/rollers based on linear speed (m/s)
   var speed = o.speed != null ? o.speed : 0;
+  if(j.crawlers){var steer=Number.isFinite(o.steer)?o.steer:0;for(var ci=0;ci<j.crawlers.length;ci++){var c=j.crawlers[ci],v=speed*(1-c.side*steer*.55);if(Math.abs(v)>.005)updateCrawler(c,v*step);}}
   if (speed !== 0) {
     if (j.wheels && j.wheels.length) {
       var r = j.wheelRadius || 0.5;
