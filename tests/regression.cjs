@@ -400,5 +400,43 @@ test('train rumble is quiet at rest and silent outside its audible range',()=>{
   assert(tm.railRumbleLevel(20,16)>tm.railRumbleLevel(150,16));
 });
 
+
+const npcSource=source('chunks/p136_beth_characters.js'),npcScope=scope();
+run(npcScope,npcSource.slice(npcSource.indexOf('var PED_SKIN_TONES ='),npcSource.indexOf('/* merge parts'))+
+  npcSource.slice(npcSource.indexOf('function pedestrianLook('),npcSource.indexOf('function createPedestrian(')));
+test('pedestrian model appearance is reproducible but varies between locations',()=>{
+  const f=npcScope.pedestrianLook;
+  assert.equal(JSON.stringify(f(4294967291,{tempC:20})),JSON.stringify(f(4294967291,{tempC:20})));
+  const looks=Array.from({length:100},(_,i)=>f(Math.imul(i+1,2654435761)>>>0,{tempC:20}));
+  assert(new Set(looks.map(p=>p.top)).size>=12);
+  assert(new Set(looks.map(p=>p.skin)).size>=5);
+  assert(new Set(looks.map(p=>p.style)).size===4);
+  assert(looks.some(p=>p.bodyWidth<.94)&&looks.some(p=>p.bodyWidth>1.12));
+  assert(looks.some(p=>p.heightM<1.6)&&looks.some(p=>p.heightM>1.83));
+});
+test('pedestrian wardrobe follows ambient temperature instead of identical shirts',()=>{
+  const cold=npcScope.pedestrianLook(12,{tempC:-5}),warm=npcScope.pedestrianLook(12,{tempC:30});
+  assert.equal(cold.outfit,'coat');assert(cold.longSleeve);
+  assert.equal(warm.outfit,'tee');assert(!warm.longSleeve);
+});
+const sidewalkSrc=source('chunks/p141_wave14k.js'),sidewalk=scope({P141:{},M_LAT:111132,P129:{roadHalfWidth:()=>4}});
+run(sidewalk,sidewalkSrc.slice(sidewalkSrc.indexOf('  function pedRoadIndex('),sidewalkSrc.indexOf('  // Merged pedestrian meshes')));
+test('sidewalk index tests a nearby segment of a road that started far away',()=>{
+  const r={tier:1,pts:[[-.02,0],[-.005,0],[.001,0]]};
+  const ix=sidewalk.P141.pedRoadIndex([r],0,0,111320);
+  assert(ix.segments.length>=1);
+  assert.equal(sidewalk.P141.pedRoadClear(ix,0,0,1.8),false);
+  assert.equal(sidewalk.P141.pedRoadClear(ix,0,7/111320,1.8),true);
+  assert.equal(sidewalk.P141.pedRoadClear(ix,0,4/111320,1.8),false);
+});
+test('pedestrian identity is stable across road-order refreshes; elevated roads do not block a sidewalk',()=>{
+  const a={tier:1,pts:[[-.001,0],[.001,0]]},b={tier:1,pts:[[0,.001],[0,.002]]};
+  const i=sidewalk.P141.pedRoadIndex([a,b],0,0,111320);
+  const j=sidewalk.P141.pedRoadIndex([b,a],0,0,111320);
+  assert.equal(sidewalk.P141.pedSeed(i.segments[0],1),sidewalk.P141.pedSeed(j.segments[0],1));
+  const elevated=sidewalk.P141.pedRoadIndex([{...a,bridge:true}],0,0,111320);
+  assert.equal(sidewalk.P141.pedRoadClear(elevated,0,0,1.8),true);
+});
+
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

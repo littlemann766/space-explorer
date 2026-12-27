@@ -35,6 +35,23 @@ const server=http.createServer((req,res)=>{
     assert(state.api.shipPos.every(Number.isFinite));
     // Download completion precedes the chunks’ deferred evaluation timers.
     await page.waitForFunction(()=>window.P129&&typeof P129.terrainBiomeKey==="function"&&window.P161&&typeof P161.roofQuality==="function"&&window.P153&&typeof P153.lowerGradeCrossing==="function"&&window.P162&&typeof P162.drawContactMask==="function"&&window.RachelWorldPerfect,{},{timeout:120000});
+    // Actual lightweight NPC geometry, not only the appearance selector.
+    await page.waitForFunction(()=>window.BethCharacterAvatarPack&&typeof BethCharacterAvatarPack.pedestrianLook==='function'&&window.P141&&typeof P141.pedRoadIndex==='function',{},{timeout:120000});
+    const people=await page.evaluate(()=>{
+      const code=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(code!=='ready')throw Error(code);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const pack=BethCharacterAvatarPack,seed=Array.from({length:80},(_,i)=>i+1).find(x=>pack.pedestrianLook(x,{tempC:0}).backpack);
+      const models=[pack.createPedestrian(T,seed,{tempC:0}),pack.createPedestrian(T,seed+20,{tempC:30})];
+      return models.map(g=>{
+        g.updateMatrixWorld(true);const box=new T.Box3().setFromObject(g),stats=g.userData.stats,variant=g.userData.variant;
+        let finite=true;
+        g.traverse(o=>{if(o.isMesh){for(const v of o.geometry.attributes.position.array)if(!Number.isFinite(v)){finite=false;break;}o.geometry.dispose();}});
+        return {minY:box.min.y,height:box.max.y-box.min.y,stats,variant,finite};
+      });
+    });
+    for(const person of people){assert(person.finite);assert(Math.abs(person.minY)<.002);assert(Math.abs(person.height-person.variant.heightM)<.003);assert.equal(person.stats.meshes,6);assert(person.stats.triangles<20000);}
+    assert(people[0].variant.backpack);assert.equal(people[0].variant.outfit,'coat');assert.equal(people[1].variant.outfit,'tee');
+    console.log('PASS actual NPC meshes are grounded, varied, finite and lightweight');
     // Exercise the actual browser canvas, not a mocked drawing surface.
     const visual=await page.evaluate(()=>{
       const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
