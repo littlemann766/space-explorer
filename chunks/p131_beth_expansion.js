@@ -1584,11 +1584,12 @@ function buildFarmTractor(THREE, opts, mats) {
   exhaust.position.set(0.66, 2.26, -0.18);
   g.add(exhaust);
 
-  // Rear 3-point hitch assembly
+  // Rear 3-point hitch assembly, articulated around the rear axle.
+  var hitch=new THREE.Group();hitch.position.set(0,.72,1.42);g.add(hitch);ud.hitch=hitch;
   for (var hs2 = -1; hs2 <= 1; hs2 += 2) {
     var arm = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.12, 0.92), mats.titanium);
-    arm.position.set(hs2 * 0.44, 0.72, 1.88);
-    g.add(arm);
+    arm.position.set(hs2 * 0.44, 0, 0.46);
+    hitch.add(arm);
   }
   var topLink = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.78, 8), mats.titanium);
   topLink.rotation.x = Math.PI / 2 - 0.18;
@@ -3501,9 +3502,10 @@ function animateVehicle(group, dt, timeSec, opts) {
 
   // Dump truck hydraulic bed tilt (o.dumpTilt in 0..1)
   if (ud.dumpBed && o.dumpTilt != null) {
-    ud.dumpBed.rotation.x = Math.max(0, Math.min(1, o.dumpTilt)) * 0.65;
+    var target=Math.max(0,Math.min(1,o.dumpTilt))*.65,delta=target-ud.dumpBed.rotation.x;ud.dumpBed.rotation.x+=Math.sign(delta)*Math.min(Math.abs(delta),step*.48);
   }
 
+  if(ud.hitch&&Number.isFinite(o.hitchLift)){var targetH=-Math.max(0,Math.min(1,o.hitchLift))*.8,dh=targetH-ud.hitch.rotation.x;ud.hitch.rotation.x+=Math.sign(dh)*Math.min(Math.abs(dh),step*.6);}
   // Flashing amber/red strobes (school bus, dump truck, farm tractor)
   if (ud.strobes && ud.strobes.length) {
     for (var s = 0; s < ud.strobes.length; s++) {
