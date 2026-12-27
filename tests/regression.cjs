@@ -438,5 +438,40 @@ test('pedestrian identity is stable across road-order refreshes; elevated roads 
   assert.equal(sidewalk.P141.pedRoadClear(elevated,0,0,1.8),true);
 });
 
+
+const aerialSource=source('chunks/p127_wave14c.js');
+const airRequests=[],aerialScope=scope({P127:{_hiAltTileCache:{},stats:{}},performance:{now:()=>1000},
+  Image:function(){Object.defineProperty(this,'src',{set(v){airRequests.push(v);}});},setTimeout(){return 1;},clearTimeout(){}});
+run(aerialScope,aerialSource.slice(aerialSource.indexOf('  var hiAltQueue='),aerialSource.indexOf('  function syncHighAltMap(')));
+const aerial=aerialScope.P127;
+test('airborne Earth uses the project NASA imagery rather than a street-map raster',()=>{
+  assert(aerial.hiAltTileUrl(12,100,200).includes('Landsat_WELD'));
+  assert(aerial.hiAltTileUrl(8,100,200).includes('BlueMarble'));
+  assert(aerial.hiAltTileUrl(12,100,200).endsWith('/12/200/100.jpeg'));
+});
+test('aerial imagery starts coarse and detailed center requests, with a bounded queue',()=>{
+  aerialScope.scheduleHiAlt(1400,1800,12);
+  assert.equal(airRequests.length,4);assert(airRequests[0].includes('BlueMarble'));
+  assert(airRequests[1].endsWith('/12/1800/1400.jpeg'));
+  assert.equal(aerial.stats.hiAltRequests,4);assert(aerial.stats.hiAltQueued<=64);
+});
+test('missing aerial tile draws the correct quadrant of its loaded parent',()=>{
+  const draw=[],ctx={drawImage(...a){draw.push(a);}},image={naturalWidth:256,naturalHeight:256};
+  aerial._hiAltTileCache['10/10/20']={state:'ready',image};
+  const mode=aerial.drawHiAltTile(ctx,12,43,82,0,0,256);
+  assert.equal(mode,'parent');assert.equal(draw.length,1);
+  assert.deepEqual(draw[0].slice(1,5),[192,128,64,64]);
+  aerial._hiAltTileCache['12/43/82']={state:'ready',image};
+  assert.equal(aerial.drawHiAltTile(ctx,12,43,82,0,0,256),'detail');
+});
+test('missing parent imagery is filled using the bundled Earth texture',()=>{
+  const draw=[],ctx={drawImage(...a){draw.push(a);}};
+  aerial._hiAltFallback={naturalWidth:4096,naturalHeight:2048};
+  assert.equal(aerial.drawHiAltTile(ctx,12,2000,2000,0,0,256),'offline');
+  assert.equal(draw.length,12);
+  assert(draw.every(x=>x.slice(1).every(Number.isFinite)));
+  assert(draw.every(x=>x[3]>0&&x[4]>0));
+});
+
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

@@ -52,6 +52,25 @@ const server=http.createServer((req,res)=>{
     for(const person of people){assert(person.finite);assert(Math.abs(person.minY)<.002);assert(Math.abs(person.height-person.variant.heightM)<.003);assert.equal(person.stats.meshes,6);assert(person.stats.triangles<20000);}
     assert(people[0].variant.backpack);assert.equal(people[0].variant.outfit,'coat');assert.equal(people[1].variant.outfit,'tee');
     console.log('PASS actual NPC meshes are grounded, varied, finite and lightweight');
+    // Render parent and local fallback imagery into a real canvas; absent detailed
+    // satellite tiles must remain covered, without relying on live network.
+    await page.waitForFunction(()=>window.P127&&typeof P127.drawHiAltTile==='function',{},{timeout:120000});
+    const aerial=await page.evaluate(()=>{
+      const oldCache=P127._hiAltTileCache,oldFallback=P127._hiAltFallback;
+      function makeImage(color,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').fillStyle=color;c.getContext('2d').fillRect(0,0,w,h);
+        Object.defineProperty(c,'naturalWidth',{value:w});Object.defineProperty(c,'naturalHeight',{value:h});return c;}
+      const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d',{willReadFrequently:true});
+      try{
+        P127._hiAltTileCache={'10/10/20':{state:'ready',image:makeImage('#347a55',256,256)}};
+        const parent=P127.drawHiAltTile(ctx,12,43,82,0,0,256),p=Array.from(ctx.getImageData(128,128,1,1).data);
+        P127._hiAltTileCache={};P127._hiAltFallback=makeImage('#bd935e',1024,512);
+        const offline=P127.drawHiAltTile(ctx,12,2000,2000,0,0,256),o=Array.from(ctx.getImageData(128,128,1,1).data);
+        return {parent,p,offline,o};
+      }finally{P127._hiAltTileCache=oldCache;P127._hiAltFallback=oldFallback;}
+    });
+    assert.equal(aerial.parent,'parent');assert.deepEqual(aerial.p,[52,122,85,255]);
+    assert.equal(aerial.offline,'offline');assert.deepEqual(aerial.o,[189,147,94,255]);
+    console.log('PASS aerial canvas fills absent imagery from parent and offline Earth source');
     // Exercise the actual browser canvas, not a mocked drawing surface.
     const visual=await page.evaluate(()=>{
       const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
