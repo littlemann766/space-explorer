@@ -444,12 +444,13 @@ function getRoadProfile(road) {
 
   var unpaved=/^(unpaved|gravel|fine_gravel|dirt|earth|sand|ground|mud|grass|compacted|pebblestone)$/i.test(road.surface||'');
   var curb = !unpaved && !isHighway && !isService && (road.curb !== false);
-  var sidewalk = curb && (road.sidewalk !== false);
+  var sidewalk = curb && (road.sidewalk !== false) && !/^(no|none|separate)$/.test(road._sidewalkTag||'');
+  var median=!!road._physicalMedian;
   var sidewalkW = tier === 2 ? 1.85 : 1.50;
   var crosswalk = curb && (road.crosswalk !== false);
   var centerLine = isService || unpaved ? 'none' : (tier >= 2 ? 'double_yellow' : 'dashed_yellow');
   if (road && road.oneway) centerLine = 'none';
-  var laneDash = (halfW >= 5.0 && !isService && !unpaved); // 2+ lanes per direction
+  var laneDash = !isService && !unpaved && (road.lanes||0)>(road.oneway?1:2); // 2+ lanes per direction
   var edgeLine = !unpaved && (tier >= 2 || isHighway);
 
   return {
@@ -457,6 +458,8 @@ function getRoadProfile(road) {
     cls: cls || ('tier' + tier),
     halfW: halfW,
     unpaved: unpaved,
+    source:road,
+    physicalMedian:median,
     isHighway: isHighway,
     isService: isService,
     curb: curb,
@@ -1103,11 +1106,11 @@ function buildAllRoadsGrid(allRoads, opts) {
   var CELL = 24;
   var cells = Object.create(null);
   function addSeg(ae, an, be, bn, hw, roadIdx) {
-    var minX = Math.floor((Math.min(ae, be) - hw - 5) / CELL);
-    var maxX = Math.floor((Math.max(ae, be) + hw + 5) / CELL);
-    var minY = Math.floor((Math.min(an, bn) - hw - 5) / CELL);
-    var maxY = Math.floor((Math.max(an, bn) + hw + 5) / CELL);
-    var seg = { ae: ae, an: an, be: be, bn: bn, hw: hw, r: roadIdx };
+    var minX = Math.floor((Math.min(ae, be) - hw - 12) / CELL);
+    var maxX = Math.floor((Math.max(ae, be) + hw + 12) / CELL);
+    var minY = Math.floor((Math.min(an, bn) - hw - 12) / CELL);
+    var maxY = Math.floor((Math.max(an, bn) + hw + 12) / CELL);
+    var seg = { ae: ae, an: an, be: be, bn: bn, hw: hw, r: roadIdx, road:allRoads[roadIdx] };
     for (var gx = minX; gx <= maxX; gx++) {
       for (var gy = minY; gy <= maxY; gy++) {
         var k = gx + ',' + gy;
@@ -1140,6 +1143,35 @@ function buildAllRoadsGrid(allRoads, opts) {
   return {
     CELL: CELL,
     cells: cells,
+    pairedGap: function(x,y,ox,oy,rd){
+      if(!rd||!rd.oneway||rd._physicalMedian||rd.tier!==2||rd.ramp)return null;
+      var list=cells[Math.floor(x/CELL)+','+Math.floor(y/CELL)]||[];
+      var own=null,dist=Infinity;
+      function nearest(s){
+        var dx=s.be-s.ae,dy=s.bn-s.an,l=Math.hypot(dx,dy)||1;
+        var t=Math.max(0,Math.min(1,((x-s.ae)*dx+(y-s.an)*dy)/(l*l)));
+        var px=s.ae+t*dx-x,py=s.an+t*dy-y;
+        return {x:px,y:py,d:Math.hypot(px,py),ux:dx/l,uy:dy/l,t:t};
+      }
+      for(var i=0;i<list.length;i++)if(list[i].road===rd){
+        var n=nearest(list[i]);if(n.d<dist){dist=n.d;own=n;}
+      }
+      if(!own)return null;
+      var best=null;
+      for(var i=0;i<list.length;i++){
+        var seg=list[i],other=seg.road;
+        if(other===rd||!other.oneway||other._physicalMedian||other.ramp||other.cls!==rd.cls||other.layer!==rd.layer)continue;
+        if(rd.name&&other.name&&rd.name!==other.name)continue;
+        var p=nearest(seg);
+        if(p.ux*own.ux+p.uy*own.uy>-.93||p.x*ox+p.y*oy<p.d*.88)continue;
+        var gap=p.d-seg.hw;
+        // A narrow space between opposing urban carriageways is an inferred flush surface,
+        // not a raised object. Larger gaps and positively mapped physical separators stay intact.
+        if(gap>=0&&gap<=((rd._medianAbsent||other._medianAbsent)?8:5.5)&&(!best||gap<best.gap))best={gap:gap};
+      }
+      return best;
+    },
+
     isBlockedByOtherRoad: function(px, py, edgeA, edgeB, edgeHW) {
       var gx = Math.floor(px / CELL), gy = Math.floor(py / CELL);
       var list = cells[gx + ',' + gy];
@@ -1191,6 +1223,16 @@ function appendCurbSidewalkVerge(buckets, curve, elevFn, opts) {
       var _oe = (oeA + oeB) * 0.5, _on = (onA + onB) * 0.5;
       var _ol = Math.hypot(_oe, _on) || 1;
       _oe /= _ol; _on /= _ol;
+      var pa=opts.source&&opts.roadGrid.pairedGap(a.e,a.n,oeA,onA,opts.source);
+      var pb=opts.source&&opts.roadGrid.pairedGap(b.e,b.n,oeB,onB,opts.source);
+      if(pa&&pb){
+        // Each carriageway fills half the unmapped narrow gap. Do not invent a raised island.
+        var e0=a.e+oeA*pa.gap*.5,n0=a.n+onA*pa.gap*.5,e1=b.e+oeB*pb.gap*.5,n1=b.n+onB*pb.gap*.5;
+        var va=[a.e,elevFn(a.e,a.n)+Y_ASPHALT,-a.n],vb=[b.e,elevFn(b.e,b.n)+Y_ASPHALT,-b.n],vc=[e1,elevFn(e1,n1)+Y_ASPHALT,-n1],vd=[e0,elevFn(e0,n0)+Y_ASPHALT,-n0];
+        if(side>0)addQuad(buckets.asphalt,va,vb,vc,vd,upN,upN,upN,upN,[0,0],[0,dl/7.5],[1,dl/7.5],[1,0]);
+        else addQuad(buckets.asphalt,vd,vc,vb,va,upN,upN,upN,upN,[0,0],[0,dl/7.5],[1,dl/7.5],[1,0]);
+        sAcc+=dl;continue;
+      }
       if (opts.roadGrid.isBlockedByOtherRoad(_me + _oe * 1.35, _mn + _on * 1.35, a, b, opts.edgeHW || 4.5) ||
           opts.roadGrid.isBlockedByOtherRoad(_me + _oe * 2.85, _mn + _on * 2.85, a, b, opts.edgeHW || 4.5)) {
         sAcc += dl;
@@ -1590,10 +1632,10 @@ function buildRoadMeshes(THREE, graph, opts) {
     }
 
     appendCurbSidewalkVerge(buckets, rightEdgeCurve, elevFn, {
-      curb: prof.curb, sidewalk: prof.sidewalk, sidewalkW: prof.sidewalkW, side: +1, roadGrid: roadGrid, edgeHW: hw
+      curb: prof.curb, sidewalk: prof.sidewalk, sidewalkW: prof.sidewalkW, side: +1, roadGrid: roadGrid, edgeHW: hw, source:prof.source
     });
     appendCurbSidewalkVerge(buckets, leftEdgeCurve, elevFn, {
-      curb: prof.curb, sidewalk: prof.sidewalk, sidewalkW: prof.sidewalkW, side: -1, roadGrid: roadGrid, edgeHW: hw
+      curb: prof.curb, sidewalk: prof.sidewalk, sidewalkW: prof.sidewalkW, side: -1, roadGrid: roadGrid, edgeHW: hw, source:prof.source
     });
 
     if (ed.crosswalkA) {
@@ -1619,11 +1661,13 @@ function buildRoadMeshes(THREE, graph, opts) {
       }
 
       if (prof.laneDash) {
-        var laneOff = hw * 0.5;
-        appendMarkingStrip(buckets.paintWhite, mChain, mFrames, -laneOff, 0.11, elevFn, 3.0, 6.0);
-        appendMarkingStrip(buckets.paintWhite, mChain, mFrames,  laneOff, 0.11, elevFn, 3.0, 6.0);
+        var lc=Math.max(1,Math.min(12,prof.source.lanes||1)), lw=hw*2/lc;
+        for(var li=1;li<lc;li++){
+          var lo=-hw+li*lw;
+          if(!prof.oneway&&Math.abs(lo)<lw*.35)continue;
+          appendMarkingStrip(buckets.paintWhite,mChain,mFrames,lo,.11,elevFn,3,6);
+        }
       }
-
       if (prof.edgeLine) {
         var edgeOff = Math.max(1.2, hw - 0.30);
         appendMarkingStrip(buckets.paintWhite, mChain, mFrames, -edgeOff, 0.12, elevFn, 0, 0);
@@ -1632,6 +1676,54 @@ function buildRoadMeshes(THREE, graph, opts) {
     }
   }
 
+  // The paint is clipped to the SAME piecewise-linear asphalt triangles, not
+  // an independently sampled DEM surface. No unsupported triangles or sky strips.
+  function makeAsphaltIndex(b){
+    var g=Object.create(null),cell=12;
+    for(var i=0;i<b.idx.length;i+=3){
+      var p=[];for(var j=0;j<3;j++){var v=b.idx[i+j]*3;p.push([b.pos[v],b.pos[v+2],b.pos[v+1]]);}
+      var ar=(p[1][0]-p[0][0])*(p[2][1]-p[0][1])-(p[1][1]-p[0][1])*(p[2][0]-p[0][0]);if(Math.abs(ar)<1e-7)continue;
+      var t={p:p,ar:ar,id:i};
+      for(var x=Math.floor(Math.min(p[0][0],p[1][0],p[2][0])/cell);x<=Math.floor(Math.max(p[0][0],p[1][0],p[2][0])/cell);x++)
+        for(var z=Math.floor(Math.min(p[0][1],p[1][1],p[2][1])/cell);z<=Math.floor(Math.max(p[0][1],p[1][1],p[2][1])/cell);z++)(g[x+','+z]||(g[x+','+z]=[])).push(t);
+    }
+    return {g:g,cell:cell};
+  }
+  function drapePaint(b,surf){
+    var out=makeBucket(),g=surf.g,cell=surf.cell,up=[0,1,0];
+    function cross(a,c,p){return (c[0]-a[0])*(p[1]-a[1])-(c[1]-a[1])*(p[0]-a[0]);}
+    for(var i=0;i<b.idx.length;i+=3){
+      var p=[];for(var j=0;j<3;j++){var v=b.idx[i+j]*3;p.push([b.pos[v],b.pos[v+2]]);}
+      var found=new Set();
+      for(var x=Math.floor(Math.min(p[0][0],p[1][0],p[2][0])/cell);x<=Math.floor(Math.max(p[0][0],p[1][0],p[2][0])/cell);x++)
+        for(var z=Math.floor(Math.min(p[0][1],p[1][1],p[2][1])/cell);z<=Math.floor(Math.max(p[0][1],p[1][1],p[2][1])/cell);z++){
+          var l=g[x+','+z]||[];
+          for(var j=0;j<l.length;j++)found.add(l[j]);
+        }
+      found.forEach(function(t){
+        var poly=p.slice(),sg=Math.sign(t.ar);
+        for(var k=0;k<3&&poly.length;k++){
+          var a=t.p[k],c=t.p[(k+1)%3],q=[];
+          for(var j=0;j<poly.length;j++){
+            var u=poly[j],v=poly[(j+1)%poly.length],du=cross(a,c,u)*sg,dv=cross(a,c,v)*sg;
+            if(du>=-1e-7)q.push(u);
+            if((du>=-1e-7)!==(dv>=-1e-7)){var f=du/(du-dv);q.push([u[0]+(v[0]-u[0])*f,u[1]+(v[1]-u[1])*f]);}
+          }
+          poly=q;
+        }
+        function lift(p){var w1=cross(t.p[0],p,t.p[2])/t.ar,w2=cross(t.p[0],t.p[1],p)/t.ar;return [p[0],t.p[0][2]*(1-w1-w2)+t.p[1][2]*w1+t.p[2][2]*w2+.014,p[1]];}
+        for(var k=1;k+1<poly.length;k++){
+          if(Math.abs(cross(poly[0],poly[k],poly[k+1]))<1e-8)continue;
+          addTri(out,lift(poly[0]),lift(poly[k]),lift(poly[k+1]),up,up,up,[0,0],[0,1],[1,0]);
+        }
+      });
+    }
+    return out;
+  }
+
+  var surface=makeAsphaltIndex(buckets.asphalt);
+  buckets.paintWhite=drapePaint(buckets.paintWhite,surface);
+  buckets.paintYellow=drapePaint(buckets.paintYellow,surface);
   var group = new THREE.Group();
   group.name = 'BethRoadsRefined';
 
@@ -1663,6 +1755,7 @@ function buildRoadMeshes(THREE, graph, opts) {
     honestyNote: 'Procedural PBR road surface, curbs, sidewalks, and lane markings generated from OSM vector road centerlines.',
     sources: ['OpenStreetMap contributors (ODbL) road centerlines/classes', 'BethRoadsRefined v1.0.0 procedural geometry & PBR CanvasTextures'],
     materials: mats,
+    roadSurface:surface,
     stats: {
       drawCalls: drawCalls,
       triangles: triangles,
