@@ -388,13 +388,26 @@ const server=http.createServer((req,res)=>{
       const actor=BethCharacterAvatarPack.createPedestrian(T,19,{tempC:18});actor.position.set(nx,ny,nz);actor.updateMatrixWorld(true);
       const footY=new T.Box3().setFromObject(actor).min.y;actor.traverse(o=>{if(o.isMesh)o.geometry.dispose();});
       const noLanePath=P162.matchWalkEdge(nav,0,0,.85)===null;
+      // Paint and walking edges must use the identical mapped zebra.
+      const zebraCanvas=document.createElement('canvas');zebraCanvas.width=zebraCanvas.height=256;
+      const zebraCtx=zebraCanvas.getContext('2d'),layout=[],oldSignals=P116.signals;
+      try{P116.signals=[{id:88,kind:'crossing',marked:true,lat:0,lon:0,axisDeg:0}];P162.drawRoadMask(zebraCtx,256,45,{roads:[rd]},0,0,true,layout);}finally{P116.signals=oldSignals;}
+      const clear=(x,z,skip)=>skip===rd?1e6:Math.abs(x)-4;
+      const zebraData=P162.buildSidewalkData(layout,{radius:40,ground:()=>0,crossings:layout.crossings,clearance:clear});
+      const zebraNav=P162.buildPedestrianGraph(zebraData,layout.paths,{radius:40,crossings:layout.crossings,roadClear:clear});
+      const cross=zebraNav.crossings[0];if(!cross)throw Error('marked zebra has no crossing edge');
+      const a=zebraNav.nodes[cross.a],person={from:cross.a,to:cross.b,t:0,lat:-a.z/111132,lon:a.x/111320,seed:1,spd:1.2,pause:0};
+      const waits=!P141.pedAdvance(zebraNav,person,.1,()=>true,()=>false)&&!!person.waitingCrossing;
+      const yieldRule=P141.pedestrianYieldRule({lat:-20/111132,lon:1/111320,hdg:0,spd:10,length:4.8},[{waitingCrossing:cross,crossRequest:true}]);
+      person.pause=0;const commits=P141.pedAdvance(zebraNav,person,.1,()=>true,()=>true)&&!!person.crossing;
+      let zebraPixels=0;const rgba=zebraCtx.getImageData(117,125,22,7).data;for(let i=0;i<rgba.length;i+=4)if(rgba[i]>180&&rgba[i+1]>180&&rgba[i+2]>180&&rgba[i+3]>200)zebraPixels++;
       renderer.render(scene,camera);let data=new Uint8Array(4*64*64);renderer.getContext().readPixels(0,0,64,64,renderer.getContext().RGBA,renderer.getContext().UNSIGNED_BYTE,data);
       const colors=new Set();for(let i=0;i<data.length;i+=4)colors.add(data[i]+','+data[i+1]+','+data[i+2]);
       geometry.dispose();renderer.dispose();renderer.forceContextLoss();
-      return {shadowCount,inside,edge,outside,shaderError,walkRay,walkQuery,ramp,moved,footY,ny,noLanePath,navNodes:nav.nodes.length,colors:colors.size,matte:material.envMapIntensity,biome:P129.terrainBiomeKey(24,30,150),release:__SE_RELEASE};
+      return {shadowCount,inside,edge,outside,shaderError,walkRay,walkQuery,ramp,moved,footY,ny,noLanePath,zebraPixels,crossId:cross.id,waits,commits,yields:!!yieldRule&&yieldRule.maxTravel>0,navNodes:nav.nodes.length,colors:colors.size,matte:material.envMapIntensity,biome:P129.terrainBiomeKey(24,30,150),release:__SE_RELEASE};
     });
     assert.equal(render.shadowCount,1);assert(render.inside>render.edge&&render.edge>render.outside);assert.equal(render.outside,0);
-    assert.equal(render.shaderError,'');assert(render.walkRay!==null&&Math.abs(render.walkRay-render.walkQuery)<.0001&&Math.abs(render.walkQuery-.153)<.001&&Math.abs(render.ramp-.033)<.001,JSON.stringify(render));console.log('PASS actual raised sidewalk shader, curb ramp and triangle raycast agree');assert(render.moved&&render.noLanePath&&render.navNodes>10&&Math.abs(render.footY-render.ny)<.002,JSON.stringify(render));console.log('PASS NPC advances on the real sidewalk graph with model soles at the rendered curb height');assert(render.colors>3);assert(render.matte<.2);assert.equal(render.biome,'desert');
+    assert.equal(render.shaderError,'');assert(render.walkRay!==null&&Math.abs(render.walkRay-render.walkQuery)<.0001&&Math.abs(render.walkQuery-.153)<.001&&Math.abs(render.ramp-.033)<.001,JSON.stringify(render));console.log('PASS actual raised sidewalk shader, curb ramp and triangle raycast agree');assert(render.moved&&render.noLanePath&&render.navNodes>10&&Math.abs(render.footY-render.ny)<.002,JSON.stringify(render));console.log('PASS NPC advances on the real sidewalk graph with model soles at the rendered curb height');assert(render.crossId==='88'&&render.zebraPixels>10&&render.waits&&render.commits&&render.yields,JSON.stringify(render));console.log('PASS mapped zebra paint and walking graph agree with curb waiting and vehicle yielding');assert(render.colors>3);assert(render.matte<.2);assert.equal(render.biome,'desert');
     const elevationWrap=await page.evaluate(()=>{
       const lat=39.77,lon=-84.25;
       const a=P108.getRawElevAt(lat,lon),b=P108.getRawElevAt(lat,lon+360);

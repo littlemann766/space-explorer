@@ -97,8 +97,8 @@ test('sidewalk graph rejects a building-covered section and remaps only within t
   const q=c.P162.matchWalkEdge(graph,-12/M,5/ML,.85);assert(q&&q.d<.2);
   assert.equal(c.P162.matchWalkEdge(graph,-12/M,0,.85),null);
 });
-const pedscope=scope({P141:{},M_LAT:M});const pedSrc=source('p141_wave14k.js');
-run(pedscope,pedSrc.slice(pedSrc.indexOf('  function pedChooseNext('),pedSrc.indexOf('  // Merged pedestrian meshes')));
+const pedscope=scope({P141:{},M_LAT:M,DEG:Math.PI/180});const pedSrc=source('p141_wave14k.js');
+run(pedscope,pedSrc.slice(pedSrc.indexOf('  function pedCrossingEdge('),pedSrc.indexOf('  // Merged pedestrian meshes')));
 test('NPC traverses a real corner, reverses at a solid obstruction, and does not move through it',()=>{
   const nav={lat:0,lon:0,ml:ML,nodes:[{id:0,x:0,z:0,links:[1]},{id:1,x:1,z:0,links:[0,2]},{id:2,x:1,z:1,links:[1]}]};
   const p={from:0,to:1,t:.9,lat:0,lon:.9/ML,spd:1,seed:99,pause:0};
@@ -111,6 +111,83 @@ test('grounded pole and collision height move together without cumulative offset
   assert(Math.abs(r.model.position.y-11.153)<1e-8);assert(Math.abs(r.lo-110.153)<1e-8);assert(Math.abs(r.hi-117.153)<1e-8);
   assert(!propscope.P.regradeRoadsideObject(r,110.153));
   r.model._p162Broken=true;assert(!propscope.P.regradeRoadsideObject(r,115));assert(Math.abs(r.lo-110.153)<1e-8);
+});
+// The exact same marked-crossing descriptor paints and connects the two ends.
+function markedGraph(roads,signal={id:73,kind:'crossing',marked:true,lat:0,lon:0,axisDeg:0},extra={}){
+  setRoads(roads);const intervals=[],old=c.P116;c.P116={signals:signal?[signal]:[]};
+  try{c.P162.drawRoadMask(canvas(),512,100,c.P102.vec,0,0,false,intervals);}finally{c.P116=old;}
+  const data=c.P162.buildSidewalkData(intervals,{radius:65,ground:()=>100,clearance:(x,z,skip)=>c.P129.pavementClearance(-z/M,x/ML,skip),crossings:intervals.crossings});
+  const graph=c.P162.buildPedestrianGraph(data,intervals.paths,{radius:65,roadClear:(x,z,skip)=>c.P129.pavementClearance(-z/M,x/ML,skip,true),crossings:intervals.crossings,...extra});
+  return {data,graph,desc:intervals.crossings};
+}
+test('one mapped zebra defines the rendered corridor and joins only its two walkable ends',()=>{
+  const {graph,desc}=markedGraph([main()]);assert.equal(desc.length,1);assert.equal(graph.crossings.length,1);
+  const cross=graph.crossings[0];assert.equal(cross.id,'73');assert(reachable(graph,nearNode(graph,5,12),nearNode(graph,-5,12)));
+  const a=graph.nodes[cross.a],b=graph.nodes[cross.b];assert(a.x*b.x<0);assert(Math.abs(a.z)<1.3&&Math.abs(b.z)<1.3);
+  assert.equal(c.P162.matchWalkEdge(graph,0,0,.85),null,'ordinary streaming match cannot spawn in roadway');
+  const m=c.P162.matchWalkEdge(graph,0,0,.85,'73');assert(m&&m.crossing.id==='73'&&m.t>.1&&m.t<.9);
+});
+test('no marked crossing link through another road, a median, a missing sidewalk, or an unmarked node',()=>{
+  assert.equal(markedGraph([main(),road([-25,0],[25,0],8,{_sidewalkTag:'both'})]).graph.crossings.length,0);
+  assert.equal(markedGraph([{...main(),_physicalMedian:true,_medianWidth:2}]).graph.crossings.length,0);
+  assert.equal(markedGraph([{...main(),_sidewalkTag:'left'}]).graph.crossings.length,0);
+  assert.equal(markedGraph([main()],{id:73,kind:'crossing',marked:false,lat:0,lon:0,axisDeg:0}).graph.crossings.length,0);
+  assert.equal(markedGraph([main()],undefined,{blocked:(x,z)=>Math.abs(x)<.5&&Math.abs(z)<1.5}).graph.crossings.length,0);
+});
+const signalSrc=source('p116_bridges_signs.js'),crossScope=scope({P116:{}});run(crossScope,signalSrc.slice(signalSrc.indexOf('function bearingDelta('),signalSrc.indexOf('\n',signalSrc.indexOf('function bearingDelta(')))+
+  signalSrc.slice(signalSrc.indexOf('function crossingMarked('),signalSrc.indexOf('function fetchOverpassSignals('))+
+  signalSrc.slice(signalSrc.indexOf('function signalPhaseWindow('),signalSrc.indexOf('/* Wave 14J:',signalSrc.indexOf('function signalPhaseWindow('))));
+test('explicit unmarked crossing is not painted, and perpendicular controller phase windows never overlap',()=>{
+  const P=crossScope.P116;assert(!P.crossingMarked({crossing:'unmarked'}));assert(!P.crossingMarked({crossing:'traffic_signals',crossing_markings:'no'}));assert(!P.crossingMarked({crossing:'uncontrolled'}));assert(P.crossingMarked({crossing:'zebra'}));assert(P.crossingMarked({crossing_markings:'ladder'}));
+  const sig={phaseAxis:0,phaseSeed:0};for(let t=0;t<46;t+=.2){const a=P.signalPhaseWindow(sig,0,t),b=P.signalPhaseWindow(sig,90,t);assert(!(a.phase==='green'&&b.phase==='green'));assert(a.remaining>0&&b.remaining>0);}
+  assert.equal(P.signalPhaseWindow(sig,0,25).phase,'red');assert.equal(P.signalPhaseWindow(sig,0,25).remaining,21);
+});
+test('pedestrian waits for sufficient red time for all crossed lanes; missing controller is not guessed',()=>{
+  const {graph}=markedGraph([main()]);const c=graph.crossings[0],P=pedscope.P141;
+  const sig={kind:'signal',lat:c.lat,lon:c.lon,axisDeg:0,phaseAxis:0,phaseSeed:0};
+  const fn=(s,hdg,t)=>crossScope.P116.signalPhaseWindow(s,hdg,t);
+  assert(!P.crossingPermission({...c,signalized:true},[],()=>{},8));
+  assert(!P.crossingPermission(c,[sig],(s,h)=>fn(s,h,5),8));
+  assert(!P.crossingPermission(c,[sig],(s,h)=>fn(s,h,43),8));
+  assert(P.crossingPermission(c,[sig],(s,h)=>fn(s,h,25),8));
+  assert(P.crossingPermission(c,[],null,8));
+});
+test('crossing conflict and AI yield use actual approach, footprint and height layer',()=>{
+  const {graph}=markedGraph([main()]);const c=graph.crossings[0],P=pedscope.P141;
+  const v={lat:-25/M,lon:1/ML,hdg:0,spd:12,length:4.8};
+  assert(P.crossingTrafficConflict(c,v,5));
+  assert(!P.crossingTrafficConflict(c,{...v,hdg:180},5));
+  assert(!P.crossingTrafficConflict(c,{...v,layer:1},5));
+  assert(!P.crossingTrafficConflict(c,{...v,spd:0},5));
+  assert(P.crossingTrafficConflict(c,{...v,lat:0,spd:0},5),'stationary car blocking the crossing');
+  const wait={waitingCrossing:c,crossRequest:true},active={crossing:c};
+  const rule=P.pedestrianYieldRule(v,[wait]);assert(rule&&rule.speed>0&&rule.maxTravel>0);
+  assert.equal(P.pedestrianYieldRule({...v,lat:0},[wait]),null);
+  assert.equal(P.pedestrianYieldRule({...v,lat:0},[active]).speed,0);
+  assert.equal(P.pedestrianYieldRule(v,[{waitingCrossing:c,crossRequest:false}]),null);
+  assert.equal(P.pedestrianYieldRule({...v,layer:1},[active]),null);
+});
+test('NPC holds at curb, commits only when granted, then keeps crossing after signal changes',()=>{
+  const {graph}=markedGraph([main()]);const c=graph.crossings[0],a=graph.nodes[c.a],b=graph.nodes[c.b],P=pedscope.P141;
+  const p={from:a.id,to:b.id,t:0,lat:graph.lat-a.z/M,lon:graph.lon+a.x/ML,seed:1,spd:1.25,pause:0};
+  let asked=0;assert(!P.pedAdvance(graph,p,.1,()=>true,()=>{asked++;return false;}));assert(p.waitingCrossing&&p.t===0);
+  p.pause=0;assert(P.pedAdvance(graph,p,.1,()=>true,()=>{asked++;return true;}));assert(p.crossing&&p.t>0&&!p.waitingCrossing);
+  assert(P.pedAdvance(graph,p,.1,()=>true,()=>{throw Error('signal checked after commitment');}));assert.equal(asked,2);
+  for(let i=0;i<150&&p.crossing;i++)P.pedAdvance(graph,p,.1,()=>true,()=>false);
+  assert(!p.crossing);
+});
+const trafficSrc=source('p107_garage.js'),trafficScope=scope({P107:{},P102:{vec:{roads:[]}},DEG:Math.PI/180,getRoadLaneInfo:()=>({dirLanes:1,offsets:[1.2],totalW:6})});
+run(trafficScope,trafficSrc.slice(trafficSrc.indexOf('function trafficDrivable('),trafficSrc.indexOf('function spawnTraffic(')));
+test('AI road transitions use connected drivable vertices, not nearby sidewalks or wrong-way lanes',()=>{
+  const a=road([0,-20],[0,0],9,{tier:2}),remote=road([0,20],[0,40],8),walk=road([0,0],[0,15],2,{cls:'footway'}),reverse=road([0,20],[0,0],8,{oneway:true}),connected=road([0,0],[20,0],6,{tier:1});
+  const P=trafficScope.P107,car={rd:a,seg:0,t:1,dir:1,laneIdx:3,curLaneOffsetM:4,baseSpd:17.8};
+  trafficScope.P102.vec.roads=[a,remote,walk,reverse];assert(!P.continueTrafficRoad(car,1,M,ML));assert.equal(car.rd,a);
+  trafficScope.P102.vec.roads.push(connected);assert(P.continueTrafficRoad(car,1,M,ML));assert.equal(car.rd,connected);assert.equal(car.dir,1);assert.equal(car.laneIdx,0);assert(car.curLaneOffsetM<=1.9);assert(Math.abs(car.baseSpd-11.2)<1e-9);
+  assert(!P.trafficDrivable(walk));assert(!P.trafficDrivable({...a,_accessTag:'private'}));assert(!P.trafficDrivable({...a,_osmWidth:1.5}));
+});
+test('a vehicle already inside the crossing remains an obstacle to a pedestrian, but upper decks do not',()=>{
+  const P=pedscope.P141,v={lat:0,lon:0,hdg:0,length:4.8,width:2};
+  assert(P.pedestrianVehicleOccupies(1/M,.5/ML,v));assert(!P.pedestrianVehicleOccupies(5/M,.5/ML,v));assert(!P.pedestrianVehicleOccupies(0,0,{...v,isBridge:true}));
 });
 const r=scope({P153:{},fin:Number.isFinite,RAIL_TOP:.665});run(r,rail.slice(rail.indexOf('  function frameAt('),rail.indexOf('  /* ---------------- ground sampling'))+rail.slice(rail.indexOf('  function lowerGradeCrossing('),rail.indexOf('  function extrudeProfile(')));
 test('rail head is just above actual asphalt even when road differs from terrain; real bridges untouched',()=>{const a=Array.from({length:21},(_,i)=>({x:i*3,z:0,s:i*3,g:0,y:0}));a[9].bridge=1;a[9].y=5;r.P153.lowerGradeCrossing(a,{s:30,roadW:10,rdx:0,rdz:1},()=>1.2);assert(Math.abs(a[10].y+.665-1.255)<1e-9);assert.equal(a[9].y,5);assert.equal(a[0].y,0);});
