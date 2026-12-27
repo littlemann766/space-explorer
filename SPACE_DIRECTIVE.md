@@ -19,6 +19,7 @@ Approved direction: 2026-12-27. This is the existing game overhaul, not a replac
 - [ ] Prioritize tiles by distance, heading, speed and altitude; prefetch flight corridors; cancel stale requests; bounded concurrency and retry/backoff.
 - [ ] Use adaptive LOD, frustum culling, batched/instanced meshes, worker decoding where feasible, frame-budgeted uploads and bounded caches; dispose unused resources.
 - [ ] Preserve terrain alignment and physical contact across LOD transitions; avoid origin precision jitter.
+- [ ] Preserve the existing altitude-dependent geographic map overlay as a required feature: gradual reveal with altitude, correct geographic registration, readable location context, continuous ground/flight/orbit transitions, and no blank or stretched tiles. Compare before/after screenshots at matching positions and altitudes; retain required map attribution.
 ### 2 — Geographic data foundation
 - [ ] Evaluate OSM and Overture for roads/buildings, USGS/Copernicus for elevation, licensed land-cover and imagery for vegetation/materials. Track source, license, attribution, date and confidence per layer.
 - [ ] Do not scrape or extract Google Maps/Street View geometry or imagery for the game; use permitted references and independently licensed data.
