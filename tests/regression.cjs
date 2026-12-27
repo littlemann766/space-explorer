@@ -323,6 +323,43 @@ test('vertical lift climbs from the ground and lands without a crash at low desc
 });
 
 
+test('aircraft obstacle contact stops the true path, invokes localized damage and crashes independently of replay',()=>{
+  const sky=setupFlight(120,100,55,0,'prop',true);
+  flightScope.P109={currentAircraftProfile:()=>({})};
+  let hitCount=0;
+  flightScope.P162={sweepAircraft:(a,b)=>{assert(b.lat>a.lat);return {t:.4,nx:0,ny:-1,up:0,source:'vector',part:'wing',worldContactAlt:122};},
+    hit(){hitCount++;}};
+  flightScope.P115._lastObstacleAt=null;
+  flightScope.P115.stepPlanePhysics(sky,{kind:'plane',style:'jet',mass:10000},.1,0,0);
+  assert.equal(flightScope.P115.flight.crashed,true);assert.equal(flightScope.P102.spd,0);
+  assert(sky.lat*111132<3);assert.equal(flightScope.P115.flight.lastObstacleHit.part,'wing');assert.equal(hitCount,1);
+  delete flightScope.P109;delete flightScope.P162;
+});
+test('slow taxi collision blocks motion but does not total the aircraft',()=>{
+  const sky=setupFlight(100,100,1,0,'prop',false);
+  flightScope.P109={currentAircraftProfile:()=>({})};
+  flightScope.P162={sweepAircraft:()=>({t:.2,nx:0,ny:-1,up:0,source:'guardrail',part:'body'})};
+  flightScope.P115.stepPlanePhysics(sky,{kind:'plane'},.1,0,0);
+  assert.equal(flightScope.P115.flight.crashed,false);assert.equal(flightScope.P102.spd,0);
+  assert.equal(flightScope.P108.playerAlt,100);
+  delete flightScope.P109;delete flightScope.P162;
+});
+const airModel=source('chunks/p109_vehicles3d.js'),poseScope=scope({P109:{},DEG:Math.PI/180});
+run(poseScope,airModel.slice(airModel.indexOf('function aircraftPoint('),airModel.indexOf('/* ---------- 4b. Supersonic')));
+test('grounded aircraft pitch follows the actual gearbase on ascending and descending slopes',()=>{
+  const profile={supports:[{x:0,z:-3},{x:-1,z:1},{x:1,z:1}]};
+  const up=poseScope.P109.aircraftPose(profile,0,0,0,{},false,lat=>100+lat*111132*.1);
+  const down=poseScope.P109.aircraftPose(profile,0,0,0,{},false,lat=>100-lat*111132*.1);
+  assert(Math.abs(up.pitch-Math.atan(.1))<.000001);assert(Math.abs(down.pitch+Math.atan(.1))<.000001);
+  assert(Math.abs(up.lift)<.01&&Math.abs(down.lift)<.01);
+  const bank=poseScope.P109.aircraftPose(profile,0,0,0,{pitchDeg:10,rollDeg:20},true,()=>100);
+  assert.equal(bank.pitch,10*Math.PI/180);assert.equal(bank.roll,-20*Math.PI/180);assert.equal(bank.lift,0);
+});
+test('aircraft collision pose uses the same yaw, pitch and roll convention as the 3D model',()=>{
+  const p=poseScope.P109.aircraftPoint({x:0,y:0,z:-4},Math.PI/2,Math.PI/6,0);
+  assert(Math.abs(p.x-2*Math.sqrt(3))<.000001);assert(Math.abs(p.y-2)<.000001);assert(Math.abs(p.z)<.000001);
+});
+
 const elevStream=source('chunks/p108_terrain3d.js');
 const requested=[],streamScope=scope({DEG:Math.PI/180,performance:{now:()=>1000},P102:{spd:230,elev:{}},
   Image:function(){Object.defineProperty(this,'src',{set(v){requested.push(v);}});},setTimeout(){return 1;},clearTimeout(){}});

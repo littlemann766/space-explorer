@@ -35,6 +35,54 @@ const server=http.createServer((req,res)=>{
     assert(state.api.shipPos.every(Number.isFinite));
     // Download completion precedes the chunks’ deferred evaluation timers.
     await page.waitForFunction(()=>window.P129&&typeof P129.terrainBiomeKey==="function"&&window.P161&&typeof P161.roofQuality==="function"&&window.P153&&typeof P153.lowerGradeCrossing==="function"&&window.P162&&typeof P162.drawContactMask==="function"&&window.RachelWorldPerfect,{},{timeout:120000});
+    // Actual selected aircraft mesh profiles, gear normalization, and solid
+    // triangle contacts (including a roof hit and unobstructed overflight).
+    const aircraft=await page.evaluate(()=>{
+      const result=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(result!=='ready')throw Error(result);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const keys=['prop_plane','biz_jet','glider','airliner','recon_jet','spaceplane','hypersonic_rocket_plane','regional_jet','cargo_freighter','medevac_police_chopper','fire_air_tanker','coast_guard_chopper','vintage_biplane','bush_seaplane','tiltrotor','blimp','hot_air_balloon','sailplane_glider'];
+      const models=keys.map(key=>{
+        const m=BethVehicles95.build(T,key,{}),p=P109.aircraftProfile(m);
+        let lowest=Infinity;m.traverse(n=>{if(n.isMesh&&n.geometry){n.geometry.computeBoundingBox();let b=n.geometry.boundingBox.clone().applyMatrix4(n.matrixWorld);lowest=Math.min(lowest,b.min.y+p.datum);}});
+        const out={key,probes:p.probes.length,height:p.height,datum:p.datum,reach:p.reach,lowest,
+          cached:P109.aircraftProfile(m)===p,wheels:p.supports.length};
+        // Don't dispose shared material/prototype geometry from this pack.
+        return out;
+      });
+      const tri=new T.Triangle(new T.Vector3(-5,0,-5),new T.Vector3(5,0,-5),new T.Vector3(0,0,5)),V=(x,y,z)=>new T.Vector3(x,y,z);
+      const roof=P162.flightTriangleSweep(V(0,10,0),V(0,-10,0),.5,tri,1);
+      const clear=P162.flightTriangleSweep(V(0,10,0),V(0,1,0),.5,tri,1);
+      const away=P162.flightTriangleSweep(V(0,.5,0),V(0,10,0),.5,tri,1);
+      const scene=new T.Scene(),root=new T.Group(),model=new T.Group(),material=new T.MeshStandardMaterial();
+      scene.add(root);root.add(model);
+      const wall=new T.Mesh(new T.BoxGeometry(2,4,8),material);wall.position.set(5,2,0);model.add(wall);
+      P162.registerFallback(root,model,{pts:[[-4/111132,4/111320],[-4/111132,6/111320],[4/111132,6/111320],[4/111132,4/111320]],h:4},0,0,0);
+      const shape=root._impactRecords.values().next().value.shape,old=P109._buildingFrame,
+        oldC=P107.localBuildingCandidates,oldB=P162.barrierCandidates,oldP=P132.parkedCollisionCandidates,oldOn=P102.bldOn;
+      P109._buildingFrame={lat:0,lon:0,mLat:111132,mLon:111320,alt:0,eyeH:0};
+      P107.localBuildingCandidates=()=>[shape];P162.barrierCandidates=()=>[];P132.parkedCollisionCandidates=()=>[];P102.bldOn=true;
+      let wing,flying,empty,hidden,descending;
+      try{
+        const profile={reach:6,height:2,supports:[],probes:[{x:5,y:1,z:0,r:.3}]};
+        const path=(alt,prof=profile)=>P162.sweepAircraft({lat:-10/111132,lon:0,alt},{lat:10/111132,lon:0,alt},prof,0,{},true,true,()=>0);
+        wing=path(0);flying=path(10);
+        empty=path(0,{...profile,probes:[{x:0,y:1,z:0,r:.3}]});
+        descending=P162.sweepAircraft({lat:0,lon:0,alt:10},{lat:0,lon:0,alt:0},profile,0,{},true,true,()=>0);
+        model.visible=false;hidden=path(0);
+      }finally{
+        P109._buildingFrame=old;P107.localBuildingCandidates=oldC;P162.barrierCandidates=oldB;P132.parkedCollisionCandidates=oldP;P102.bldOn=oldOn;
+        wall.geometry.dispose();material.dispose();
+      }
+      const safe=h=>h&&({t:h.t,up:h.up,part:h.part,confirmedWall:h.confirmedWall});
+      return {models,roof:safe(roof),clear:safe(clear),away:safe(away),wing:safe(wing),flying:safe(flying),empty:safe(empty),hidden:safe(hidden),descending:safe(descending)};
+    });
+    for(const m of aircraft.models){assert(m.cached&&m.probes>4&&m.probes<=220&&m.height>0&&Number.isFinite(m.datum)&&Number.isFinite(m.reach),JSON.stringify(m));}
+    assert(Math.abs(aircraft.roof.t-.475)<.001&&aircraft.roof.up>.99);
+    assert.equal(aircraft.clear,null);assert.equal(aircraft.away,null);
+    assert(aircraft.wing&&aircraft.wing.part==='wing'&&aircraft.wing.confirmedWall,JSON.stringify(aircraft.wing));
+    assert(aircraft.descending&&aircraft.descending.up>.9&&!aircraft.descending.confirmedWall);
+    assert.equal(aircraft.flying,null);assert.equal(aircraft.empty,null);assert.equal(aircraft.hidden,null);
+    console.log('PASS all 18 aircraft model profiles and rendered wall/roof collision, wing clearance and hidden geometry');
     // Actual lightweight NPC geometry, not only the appearance selector.
     await page.waitForFunction(()=>window.BethCharacterAvatarPack&&typeof BethCharacterAvatarPack.pedestrianLook==='function'&&window.P141&&typeof P141.pedRoadIndex==='function',{},{timeout:120000});
     const people=await page.evaluate(()=>{

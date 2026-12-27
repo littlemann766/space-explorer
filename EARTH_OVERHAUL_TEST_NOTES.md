@@ -1,4 +1,4 @@
-# Earth overhaul — test build 20261227-earth-overhaul-11
+# Earth overhaul — test build 20261227-earth-overhaul-12
 
 This is the separate **earth-overhaul** development branch; it does not replace the public game.
 Open `play.html` using a local HTTP server, or use the usual branch-based test workflow. The launcher
@@ -44,3 +44,9 @@ Remaining limitations: offline aerial fill is lower-resolution than live detaile
 world details still depend on available map data and approximate procedural placement. Full aircraft-versus-object collision,
 gear alignment for every aircraft, continuous world-scale LOD, all bridge/rail geometry, and sustained frame pacing still require
 live verification and further tuning. No claim is made that all previously reported visual issues are resolved.
+
+## Aircraft contact pass — build 12
+
+- Added sparse collision probes from the selected aircraft model, normalized to its lowest solid geometry; terrain slope from rendered wheel positions adjusts grounded pitch, roll and gear reference. This is an approximation, not independent suspension simulation.
+- Swept aircraft probes against visible building triangles, including horizontal roof faces, and registered prop/parked-vehicle footprints with vertical clearance. Aircraft no longer bypasses object collision entirely. Side impacts can use the existing persistent wall/prop damage system; roof strikes stop a plane without creating a false wall fracture.
+- Aircraft impact stops at the first obstruction, with impact-speed damage and separate crash/replay state. Collision-disabled settings remain respected. Model profiles are bounded and cached; they are sampled, not a full moving mesh collision solver. Roof/obstacle wreck deformation, rotating rotor contact, suspended wreck fall, true articulated gear suspension, and collisions with moving vehicles/air traffic require more work. Validate every class on actual terrain and measure frame pacing during play.
