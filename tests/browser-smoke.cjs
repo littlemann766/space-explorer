@@ -111,6 +111,27 @@ const server=http.createServer((req,res)=>{
     assert.equal(physical.oldPad,false);assert(Math.abs(physical.spurNorth-21.4)<.001);assert.equal(physical.registered,1);
     assert(physical.realHit&&!physical.ghostHit&&!physical.departed&&physical.arrived);assert.equal(physical.unsupported,0);assert(physical.supported>0);assert.equal(physical.hidden,0);assert(physical.streamHit&&!physical.streamAir);assert(physical.fullHit&&!physical.fullAir&&physical.batchHit&&physical.batchParts>0);
     console.log('PASS live geometry shifted-wall, ghost rejection, scar projection, indexed streaming and corrected driveway');
+    // A visible bench is a physical object until the wood shatters. The
+    // shards are rendered, not a second invisible bench collider.
+    const props=await page.evaluate(()=>{
+      const code=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(code!=='ready')throw Error(code);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const root=new T.Group(),group=new T.Group(),bench=new T.Group();root.add(group);group.add(bench);
+      bench.add(new T.Mesh(new T.BoxGeometry(1.8,.12,.55),new T.MeshStandardMaterial()));
+      bench.position.set(0,0,0);const list=[],old=P141._propsGrp;
+      P162.addProp(list,bench,'bench');P123.mergeStaticGroup(T,group,{skipFn:o=>o.userData._p162Breakable});
+      P162.objectIndex(group,38,-85,111320*Math.cos(38*Math.PI/180),100,list);P141._propsGrp=group;
+      try{
+        const before=P162.barrierCandidates(38,-85,4,100,.9).filter(b=>b.model===bench);
+        if(before.length!==1)throw Error('bench missing physical index');
+        const result=P162.hitProp(before[0],{nx:-1,ny:0},{mass:1500,kind:'car'},9);
+        const debris=group.getObjectByName('P162_PropDebris'),count=debris?debris.children.reduce((n,m)=>n+m.count,0):0;
+        const after=P162.barrierCandidates(38,-85,4,100,.9).filter(b=>b.model===bench);
+        return {shattered:result.shattered,visible:bench.visible,count,remaining:after.length,meshPreserved:bench.children.length};
+      }finally{P141._propsGrp=old;root.remove(group);}
+    });
+    assert(props.shattered&&!props.visible&&props.count>=26&&props.remaining===0&&props.meshPreserved>0);
+    console.log('PASS actual bench mesh shatters into visible wood and metal fragments without a ghost collider');
     const apron=await page.evaluate(()=>{
       const pack=LuckyGettysburgAreaPack,center=pack.center,ml=111320*Math.cos(center.lat*Math.PI/180),p=(x,z)=>[center.lat-z/111132,center.lon+x/ml];
       const can=document.createElement('canvas');can.width=can.height=256;const ctx=can.getContext('2d',{willReadFrequently:true});
@@ -136,14 +157,17 @@ const server=http.createServer((req,res)=>{
       camera.position.set(0,6,0.01);camera.lookAt(0,0,0);
       scene.add(new T.HemisphereLight(0xffffff,0x999999,2));
       const geometry=new T.PlaneGeometry(8,8);geometry.rotateX(-Math.PI/2);scene.add(new T.Mesh(geometry,material));
-      renderer.render(scene,camera);let data=new Uint8Array(4*64*64);renderer.getContext().readPixels(0,0,64,64,renderer.getContext().RGBA,renderer.getContext().UNSIGNED_BYTE,data);
+      renderer.render(scene,camera);const mask=P162.makeRoadMask(75,512,true,true),roadGeo=new T.PlaneGeometry(8,8);roadGeo.rotateX(-Math.PI/2);
+      mask.ctx.fillStyle='#49494a';mask.ctx.fillRect(0,0,512,512);mask.texture.needsUpdate=true;
+      const roadMesh=new T.Mesh(roadGeo,mask.mesh.material);roadMesh.position.y=.02;scene.add(roadMesh);renderer.render(scene,camera);
+      scene.remove(roadMesh);roadGeo.dispose();mask.mesh.material.dispose();mask.texture.dispose();renderer.render(scene,camera);let data=new Uint8Array(4*64*64);renderer.getContext().readPixels(0,0,64,64,renderer.getContext().RGBA,renderer.getContext().UNSIGNED_BYTE,data);
       const colors=new Set();for(let i=0;i<data.length;i+=4)colors.add(data[i]+','+data[i+1]+','+data[i+2]);
       geometry.dispose();renderer.dispose();renderer.forceContextLoss();
       return {shadowCount,inside,edge,outside,shaderError,colors:colors.size,matte:material.envMapIntensity,biome:P129.terrainBiomeKey(24,30,150),release:__SE_RELEASE};
     });
     assert.equal(render.shadowCount,1);assert(render.inside>render.edge&&render.edge>render.outside);assert.equal(render.outside,0);
     assert.equal(render.shaderError,'');assert(render.colors>3);assert(render.matte<.2);assert.equal(render.biome,'desert');
-    assert.equal(render.release,'20261227-live-wall-4');
+    assert.equal(render.release,'20261227-road-detail-5');
     assert.deepEqual(errors,[]);
     console.log('PASS browser startup, chunk initialization, finite ship position');
   }finally{if(browser)await browser.close();server.close();}
