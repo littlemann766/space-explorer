@@ -4265,7 +4265,7 @@ function buildRoadMarkings(THREE, roads, rawElevFn, opts) {
     grid.syncFromBufferGeometry(builtMesh.geometry);
 
     var roadIndex = S.RoadCorridorIndex.buildFromOsmRoads(
-      vecRoads || [],
+      (window.P162&&P162.projectedActive?(vecRoads||[]).filter(function(r){return r&&(r.bridge||r.layer>0||r.brunnel==='bridge');}):(vecRoads||[])),
       lat0,
       lon0,
       function (x, z, rd, segIdx, t) {
@@ -4280,7 +4280,7 @@ function buildRoadMarkings(THREE, roads, rawElevFn, opts) {
 
     /* Wave 15H Hook 7b: v1.3.0 stitchTerrainToRoads — ZERO grass poking through asphalt + C1 Hermite embankment */
     /* Wave 15Q: Gentle flush road-to-grass clearance (0.05-0.06m) — NO deep blocky 0.34m trenches! */
-    if (S.stitchTerrainToRoads) {
+    if(window.P162&&P162.projectedActive){ /* projected pavement uses these exact ground triangles */ } else if (S.stitchTerrainToRoads) {
       S.stitchTerrainToRoads(grid, roadIndex, {
         minClearanceBelowDeckM: 0.05,
         carveMarginM: 0.06,
@@ -4399,6 +4399,9 @@ function buildRoadMarkings(THREE, roads, rawElevFn, opts) {
     var res=S.solveSolidWorldGroundY(lat, lon, {
       rawElevFn: solidRawElevFn(), roads: solidRoads(), vehicleY: vehicleAlt, currentLayer: currentLayer
     });
+    if(res&&res.layer===0&&res.source!=='ramp_deck'&&window.P162&&P162.projectedActive&&P162.sampleGround){
+      var pY=P162.sampleGround(lat,lon);if(Number.isFinite(pY)){res.y=pY;res.roadDeckY=pY;res.source='projected_terrain';return res;}
+    }
     if(res&&res.layer===0&&res.source!=='ramp_deck'&&window.P123&&P123.sampleAsphaltY){
       var y=P123.sampleAsphaltY(lat,lon);
       if(Number.isFinite(y)){res.y=y;res.roadDeckY=y;res.onRoad=true;res.source='rendered_road_surface';}
