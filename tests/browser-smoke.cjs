@@ -42,7 +42,7 @@ const server=http.createServer((req,res)=>{
     assert.equal(visual.season,'winter_bare');assert.equal(visual.roof,'function');
     // Real model meshes: verify there is no phantom wall across a driveway,
     // and the blue building's true walls (not its oversized map envelope).
-    await page.waitForFunction(()=>window.LuckyGettysburgAreaPack&&typeof LuckyGettysburgAreaPack.getPavedPads==='function'&&window.BethGettysburgRealLookPack&&typeof P107.sweepWallBox==='function'&&typeof P162.wallSlice==='function',{},{timeout:120000});
+    await page.waitForFunction(()=>window.LuckyGettysburgAreaPack&&typeof LuckyGettysburgAreaPack.getPavedPads==='function'&&window.BethGettysburgRealLookPack&&typeof P107.sweepWallBox==='function'&&typeof P162.wallSlice==='function'&&window.P108&&window.P123&&typeof P123.mergeStaticGroup==='function',{},{timeout:120000});
     const physical=await page.evaluate(()=>{
       const code=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(code!=='ready')throw Error(code);
       const T=window.__SETestThree;delete window.__SETestThree;
@@ -57,16 +57,68 @@ const server=http.createServer((req,res)=>{
       const air=P107.sweepWallBox(0,-10,0,20,0,1,.94,2.4,walls);
       const scene=new T.Scene();scene.add(root);
       P162.registerFallback(root,building,{pts:[[0,0],[0,14/111320],[8/111132,14/111320],[8/111132,0]],h:4},0,0,0);
+      const shape=root._impactRecords.values().next().value.shape;
+      // Deliberately shift the whole scene 20 m after registration: collision
+      // must follow the rendered model, not the stale geographic outline.
+      const oldFrame=P109._buildingFrame;root.position.x=20;
+      P109._buildingFrame={lat:0,lon:0,mLat:111132,mLon:111320,alt:0,eyeH:0};
+      const frame=P162.collisionFrame(shape),before=P162.liveWallRings(shape,.84);
+      const realHit=P107.sweepWallBox(15-frame.lon*111320,-10,0,20,0,1,.94,2.4,before);
+      const ghostHit=P107.sweepWallBox(-5-frame.lon*111320,-10,0,20,0,1,.94,2.4,before);
+      // Move the solid walls without re-registering; live slices must follow.
+      building.children[0].position.x-=12;
+      const moved=P162.liveWallRings(shape,.84);
+      const departed=P107.sweepWallBox(-5,-10,0,20,0,1,.94,2.4,moved);
+      const arrived=P107.sweepWallBox(-17,-10,0,20,0,1,.94,2.4,moved);
+      const site={lat:-4/111132,lon:-5/111320,alt:0,groundAlt:0,nx:0,ny:-1};
+      const decal=[-5,.8,4,-5.2,.8,4,-5,1.1,4];
+      const unsupported=P162.projectScar(shape,site,{lat:0,lon:0,ml:111320,base:0},decal);
+      building.children[0].position.x+=12;
+      const supported=P162.projectScar(shape,site,{lat:0,lon:0,ml:111320,base:0},decal);
+      // Exercise the real full car sweep using the registered group and the
+      // live render origin, not just the narrow-phase helper.
+      const originalGroup=P123._buildingsGroup,originalWorld=P102.veh,originalAlt=P108.playerAlt,
+        oldStream=P161.collisionCandidates,oldCovered=P161.collisionCovered,oldPark=P132.parkedCollisionCandidates,oldBar=P162.barrierCandidates,oldBld=P102.bldOn;
+      P123._buildingsGroup=root;P102.veh='__wall_test__';P102.bldOn=true;P108.playerAlt=0;
+      P161.collisionCandidates=()=>[];P161.collisionCovered=()=>false;P132.parkedCollisionCandidates=()=>[];P162.barrierCandidates=()=>[];
+      let fullHit,fullAir,batchHit,batchParts;
+      try{
+        const sweep=x=>P107.sweepBuildings(-10/111132,x/111320,10/111132,x/111320,0,{kind:'car'});
+        fullHit=sweep(15);fullAir=sweep(-5);
+        P123.mergeStaticGroup(T,root);
+        batchParts=shape.record.ranges.length;batchHit=sweep(15);
+      }finally{
+        P123._buildingsGroup=originalGroup;P102.veh=originalWorld;P102.bldOn=oldBld;P108.playerAlt=originalAlt;
+        P161.collisionCandidates=oldStream;P161.collisionCovered=oldCovered;P132.parkedCollisionCandidates=oldPark;P162.barrierCandidates=oldBar;
+      }
+      const hiddenBefore=building.visible;building.visible=false;
+      const hidden=P162.liveWallRings(shape,.84);building.visible=hiddenBefore;
+      P109._buildingFrame=oldFrame;
+      // The streamed world path must verify the real indexed triangles too.
+      const sg=new T.BoxGeometry(4,4,8),sm=new T.Mesh(sg,material);sm.position.y=2;scene.add(sm);
+      const streamShape={source:'streamed',stream:{c:{mesh:sm,foot:{m:[4,0,0,sg.attributes.position.count,0]}},i:0}};
+      const streamWalls=P162.liveWallRings(streamShape,-1.16);
+      const streamHit=P107.sweepWallBox(0,-10,0,20,0,1,.94,2.4,streamWalls);
+      const streamAir=P107.sweepWallBox(6,-10,0,20,0,1,.94,2.4,streamWalls);
       const blue=BethGettysburgRealLookPack.createBlockBuilding(T,'hero_1629_gettysburg',{heroTrees:false});
       const blueRoot=new T.Group();blueRoot.add(blue);const blueWalls=P162.wallSlice(blueRoot,blue,.84);
       const bb=blue.userData.footprint;const blueHit=P107.sweepWallBox(0,bb.depth/2+10,0,-20,0,-1,.94,2.4,blueWalls);
       const pad=LuckyGettysburgAreaPack.getPavedPads(),c=LuckyGettysburgAreaPack.center,spur=pad.find(p=>p.id==='pad_1629_north_spur');
-      return {walls:walls.length,hit:hit&&hit.wallY,air:!!air,blueDepth:bb.depth,blueHit:blueHit&&blueHit.wallY,oldPad:pad.some(p=>p.id==='pad_1629_drive'),spurNorth:(spur.lat-c.lat)*111132,registered:root._impactRecords.size};
+      return {walls:walls.length,hit:hit&&hit.wallY,air:!!air,blueDepth:bb.depth,blueHit:blueHit&&blueHit.wallY,oldPad:pad.some(p=>p.id==='pad_1629_drive'),spurNorth:(spur.lat-c.lat)*111132,registered:root._impactRecords.size,realHit:!!realHit,ghostHit:!!ghostHit,departed:!!departed,arrived:!!arrived,unsupported:unsupported.length,supported:supported.length,hidden:hidden.length,streamHit:!!streamHit,streamAir:!!streamAir,fullHit:!!(fullHit&&fullHit.confirmedWall),fullAir:!!fullAir,batchHit:!!(batchHit&&batchHit.confirmedWall),batchParts};
     });
     assert(physical.walls>=8);assert(Math.abs(physical.hit+4)<.05);assert.equal(physical.air,false);
     assert(physical.blueDepth<12);assert(Math.abs(physical.blueHit-physical.blueDepth/2)<.7);
-    assert.equal(physical.oldPad,false);assert(Math.abs(physical.spurNorth-24.7)<.001);assert.equal(physical.registered,1);
-    console.log('PASS actual model wall slices, open passage, blue building, corrected driveway');
+    assert.equal(physical.oldPad,false);assert(Math.abs(physical.spurNorth-21.4)<.001);assert.equal(physical.registered,1);
+    assert(physical.realHit&&!physical.ghostHit&&!physical.departed&&physical.arrived);assert.equal(physical.unsupported,0);assert(physical.supported>0);assert.equal(physical.hidden,0);assert(physical.streamHit&&!physical.streamAir);assert(physical.fullHit&&!physical.fullAir&&physical.batchHit&&physical.batchParts>0);
+    console.log('PASS live geometry shifted-wall, ghost rejection, scar projection, indexed streaming and corrected driveway');
+    const apron=await page.evaluate(()=>{
+      const pack=LuckyGettysburgAreaPack,center=pack.center,ml=111320*Math.cos(center.lat*Math.PI/180),p=(x,z)=>[center.lat-z/111132,center.lon+x/ml];
+      const can=document.createElement('canvas');can.width=can.height=256;const ctx=can.getContext('2d',{willReadFrequently:true});
+      const parking={pts:[p(-1,5),p(34,5),p(34,20),p(-1,20)]},road={cls:'primary',tier:2,w:8,pts:[p(64,-45),p(64,45)]};
+      P162.drawRoadMask(ctx,256,80,{roads:[road],parkings:[parking]},center.lat,center.lon,false);
+      const alpha=(x,z)=>ctx.getImageData(Math.round(128+x*1.6),Math.round(128+z*1.6),1,1).data[3];
+      return {old:alpha(12,10),lot:alpha(33,15),road:alpha(64,0)};
+    });assert.equal(apron.old,0);assert.equal(apron.lot,255);assert.equal(apron.road,255);
     // A real WebGL render compiles the new material; verify the shaders
     // and raster output, plus the contact-shadow texture and mapped biome.
     const render=await page.evaluate(()=>{
@@ -91,7 +143,7 @@ const server=http.createServer((req,res)=>{
     });
     assert.equal(render.shadowCount,1);assert(render.inside>render.edge&&render.edge>render.outside);assert.equal(render.outside,0);
     assert.equal(render.shaderError,'');assert(render.colors>3);assert(render.matte<.2);assert.equal(render.biome,'desert');
-    assert.equal(render.release,'20261227-wall-contact-3');
+    assert.equal(render.release,'20261227-live-wall-4');
     assert.deepEqual(errors,[]);
     console.log('PASS browser startup, chunk initialization, finite ship position');
   }finally{if(browser)await browser.close();server.close();}

@@ -1490,13 +1490,13 @@ const DEFAULT_BLOCK_LAYOUT = [
 ];
 
 const DEFAULT_PADS = [
-  { id: 'pad_1627_1629_lot', x: 45.4, z: 22.8, w: 46, d: 30, stripes: true },
+  { id: 'pad_1627_1629_lot', x: 50.2, z: 22.8, w: 36.4, d: 30, stripes: true },
   // v1.2.1: removed pad_1629_drive (dark asphalt square in front of the right half of Robert's blue building).
   // Driveway asphalt now sits behind (west of) the red-brick house and runs north of it out to N Gettysburg Ave,
   // with a spur south to the north side of Robert's building (matches Esri satellite of 1629 N Gettysburg Ave).
   { id: 'pad_1637_rear_drive', x: 33.6, z: -25.5, w: 26.4, d: 24 },
   { id: 'pad_1637_drive_to_ave', x: 60.7, z: -35.2, w: 27.8, d: 4.6 },
-  { id: 'pad_1629_north_spur', x: 11.5, z: -24.7, w: 18, d: 25.4 },
+  { id: 'pad_1629_north_spur', x: 11.5, z: -21.4, w: 18, d: 32 },
   { id: 'pad_1601_lot', x: 65, z: 69.6, w: 21, d: 33, stripes: true },
   { id: 'pad_1655_forecourt', x: 64.2, z: -97.4, w: 24, d: 28, concrete: true },
   { id: 'pad_1641_drive', x: 25.7, z: -56.2, w: 62, d: 10.5, concrete: true },
