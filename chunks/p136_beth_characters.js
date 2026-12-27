@@ -2685,7 +2685,15 @@ function animateCharacter(group, dt, timeSec, opts) {
   var spec = ud.spec;
   var baseHipY = ud.baseHipY;
   var t = timeSec || 0;
-  var speedMps = (opts && typeof opts.speedMps === 'number') ? opts.speedMps : 0;
+  var targetSpeed = (opts && typeof opts.speedMps === 'number') ? Math.max(0,Math.abs(opts.speedMps)) : 0;
+  var frame=Number.isFinite(dt)&&dt>0?Math.min(.08,dt):.016;
+  var motion=ud._seMotion||(ud._seMotion={speed:targetSpeed,phase:0,jump:0});
+  motion.speed+=(targetSpeed-motion.speed)*(1-Math.exp(-frame*10));
+  if(targetSpeed<.02&&motion.speed<.035)motion.speed=0;
+  var speedMps=motion.speed;
+  motion.phase=(motion.phase+frame*(5.0+speedMps*1.15)*Math.min(1,speedMps/.35))%(Math.PI*2);
+  var targetJump=opts&&Number.isFinite(opts.jump)?Math.max(0,Math.min(1,opts.jump)):0;
+  motion.jump+=(targetJump-motion.jump)*(1-Math.exp(-frame*15));
   var seated = !!(opts && opts.seated);
   var wave = !!(opts && opts.wave);
 
@@ -2736,7 +2744,7 @@ function animateCharacter(group, dt, timeSec, opts) {
     j.handR.rotation.set(0.18, 0.0, -0.35);
 
     j.head.rotation.y = Math.sin(t * 0.6) * 0.06;
-  } else if (speedMps >= 0.15) {
+  } else if (speedMps > 0.035) {
     var runBlend = (speedMps - 1.4) / 3.6;
     if (runBlend < 0) runBlend = 0;
     if (runBlend > 1) runBlend = 1;
@@ -2744,8 +2752,7 @@ function animateCharacter(group, dt, timeSec, opts) {
     var walkBlend = speedMps / 1.4;
     if (walkBlend > 1) walkBlend = 1;
 
-    var freq = 5.0 + speedMps * 1.15;
-    var ph = t * freq;
+    var ph = motion.phase;
     var swingL = Math.sin(ph);
     var swingR = -swingL;
     var cosPh = Math.cos(ph);
@@ -2774,12 +2781,12 @@ function animateCharacter(group, dt, timeSec, opts) {
     j.upperArmL.rotation.z = -0.095 - runBlend * 0.04;
     j.upperArmR.rotation.z =  0.095 + runBlend * 0.04;
 
-    var elbowBase = 0.22 + runBlend * 0.88;
+    var elbowBase = 0.16 + (0.06 + runBlend * 0.88)*walkBlend;
     j.forearmL.rotation.x = elbowBase + (swingR > 0 ? swingR * 0.28 : 0);
     j.forearmR.rotation.x = elbowBase + (swingL > 0 ? swingL * 0.28 : 0);
 
     var absCos = cosPh < 0 ? -cosPh : cosPh;
-    j.hips.position.y = baseHipY - 0.016 * (1 + runBlend) + absCos * (0.022 + runBlend * 0.026) * walkBlend;
+    j.hips.position.y = baseHipY + (-0.016 * (1 + runBlend) + absCos * (0.022 + runBlend * 0.026)) * walkBlend;
     j.hips.rotation.y = swingL * (0.06 + runBlend * 0.06) * walkBlend;
     j.spine.rotation.y = -swingL * (0.10 + runBlend * 0.10) * walkBlend;
     j.spine.rotation.x = -(0.04 + runBlend * 0.14) * walkBlend;
@@ -2802,6 +2809,14 @@ function animateCharacter(group, dt, timeSec, opts) {
     j.head.rotation.x = 0.02 * Math.sin(t * 1.05);
   }
 
+  if (motion.jump>.002&&!seated){
+    var b=motion.jump, mix=function(x,y){return x+(y-x)*b;};
+    j.thighL.rotation.x=mix(j.thighL.rotation.x,.32);j.thighR.rotation.x=mix(j.thighR.rotation.x,.20);
+    j.shinL.rotation.x=mix(j.shinL.rotation.x,-.62);j.shinR.rotation.x=mix(j.shinR.rotation.x,-.45);
+    j.upperArmL.rotation.x=mix(j.upperArmL.rotation.x,.30);j.upperArmR.rotation.x=mix(j.upperArmR.rotation.x,.30);
+    j.forearmL.rotation.x=mix(j.forearmL.rotation.x,.62);j.forearmR.rotation.x=mix(j.forearmR.rotation.x,.62);
+    j.spine.rotation.x=mix(j.spine.rotation.x,-.08);
+  }
   if (wave) {
     var waveOsc = Math.sin(t * 7.2);
     j.upperArmR.rotation.set(0.24, 0.0, 1.92);
