@@ -19,6 +19,16 @@ const server=http.createServer((req,res)=>{
     page.on('console',m=>{if(m.type()==='warning'&&/chunk failed|chunk chunks-src|chunk p\d+_/i.test(m.text()))errors.push(m.text());});
     await page.goto('http://127.0.0.1:'+server.address().port+'/play.html',{waitUntil:'domcontentloaded',timeout:120000});
     await page.waitForFunction(()=>window.__SE&&window.__SE_CHUNKS&&__SE_CHUNKS.complete===__SE_CHUNKS.total&&window.P107&&window.P109&&window.P132&&window.P162,{},{timeout:120000});
+    // Baseline only: headless software-rendered startup frame pacing, not desktop gameplay FPS.
+    const baseline=await page.evaluate(async()=>{
+      const times=[];let previous=performance.now();
+      await new Promise(resolve=>{function tick(now){times.push(now-previous);previous=now;if(times.length>=120)resolve();else requestAnimationFrame(tick);}requestAnimationFrame(tick);});
+      times.shift();times.sort((a,b)=>a-b);
+      const percentile=p=>times[Math.min(times.length-1,Math.ceil(times.length*p)-1)];
+      return {sampleCount:times.length,meanFrameMs:times.reduce((a,b)=>a+b,0)/times.length,p95FrameMs:percentile(.95),p99FrameMs:percentile(.99),heapBytes:performance.memory?.usedJSHeapSize??null,resources:performance.getEntriesByType('resource').length};
+    });
+    console.log('BASELINE headless startup '+JSON.stringify(baseline));
+    assert(Number.isFinite(baseline.meanFrameMs)&&baseline.sampleCount===119);
     const state=await page.evaluate(()=>({chunks:__SE_CHUNKS,api:__SE.state(),park:typeof P132.populateParkedCars,impact:typeof P162.canEnter}));
     assert.deepEqual(state.chunks.failed,[]);
     assert.equal(state.park,'function');assert.equal(state.impact,'function');
