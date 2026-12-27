@@ -197,7 +197,7 @@ test('near roofs retain photo detail while far roofs use procedural surfaces',()
 });
 const ped=source('chunks/p141_wave14k.js');
 const pedScope=scope({P141:{},P126:{}});
-run(pedScope,ped.slice(ped.indexOf('  function clearPedestrians('),ped.indexOf('  function spawnPedestrians(')));
+run(pedScope,ped.slice(ped.indexOf('  function disposePedestrian('),ped.indexOf('  function spawnPedestrians(')));
 test('moving to another area releases owned pedestrian geometry, not shared materials',()=>{
   let disposedGeo=0,disposedMat=0,removed=0;
   const g={dispose(){disposedGeo++}},m={dispose(){disposedMat++}};

@@ -66,6 +66,52 @@ test('four wheel sampling climbs curbs and maintains bridge and tunnel layers',(
   index.queryRoadAt=(x,z,opt,out)=>Object.assign(out,{onRoad:true,seg:{isTunnel:true,nx:1,nz:0},isBridge:false,layer:-1,roadY:-5,slopeVec:{x:0,y:0,z:1}});
   assert.equal(solver.getExactSurfaceY(0,0,{roadIndex:index,surfaceOverride:()=>.153}).surfaceY,-5);
 });
+// Walking topology derives from the actual emitted pavement, not a parallel
+// guess at shoulder offsets. The graph may only cross supported concrete/path.
+function walkingGraph(roads,extra={}){
+  setRoads(roads);const intervals=[];c.P162.drawRoadMask(canvas(),512,100,c.P102.vec,0,0,false,intervals);
+  const data=c.P162.buildSidewalkData(intervals,{radius:65,ground:()=>100,clearance:(x,z,skip)=>c.P129.pavementClearance(-z/M,x/ML,skip)});
+  const graph=c.P162.buildPedestrianGraph(data,intervals.paths,{radius:65,roadClear:(x,z)=>c.P129.pavementClearance(-z/M,x/ML,null,true),...extra});
+  return {data,graph,paths:intervals.paths};
+}
+function nearNode(graph,x,z){return graph.nodes.filter(n=>n.links.length).reduce((best,n)=>!best||Math.hypot(n.x-x,n.z-z)<Math.hypot(best.x-x,best.z-z)?n:best,null);}
+function reachable(graph,a,b){const seen=new Set([a.id]),stack=[a.id];while(stack.length){const n=stack.pop();if(n===b.id)return true;for(const j of graph.nodes[n].links)if(!seen.has(j)){seen.add(j);stack.push(j);}}return false;}
+test('pedestrians turn along connected corner concrete, never across the roadway',()=>{
+  const {graph,data}=walkingGraph([main(),road([-50,0],[50,0],8,{_sidewalkTag:'both'})]);
+  assert(graph.nodes.length>40&&graph.edges>30);
+  const a=nearNode(graph,5,15),b=nearNode(graph,15,5),opposite=nearNode(graph,-5,15);
+  assert(reachable(graph,a,b),'right-angle corner did not connect');
+  assert(!reachable(graph,a,opposite),'graph connected across a vehicle lane');
+  for(const n of graph.nodes)for(const id of n.links){const q=graph.nodes[id];for(let t=0;t<=1;t+=.1)assert(Number.isFinite(c.P162.sampleSidewalkLocal(data,n.x+(q.x-n.x)*t,n.z+(q.z-n.z)*t)));}
+});
+test('separately mapped footpath works without inventing sidewalks or crossing the carriageway',()=>{
+  const {graph,paths}=walkingGraph([{...main(),_sidewalkTag:'no'},road([-25,15],[25,15],2,{cls:'footway',_osmWidth:2})]);
+  assert.equal(paths.length,1);assert(graph.nodes.length>15);assert(graph.nodes.every(n=>n.kind==='path'&&Math.abs(n.x)>4));
+  assert(!reachable(graph,nearNode(graph,-12,-15),nearNode(graph,12,-15)));
+  assert.equal(walkingGraph([{...main(),_sidewalkTag:'no'}]).graph.nodes.length,0);
+  assert.equal(walkingGraph([road([-25,15],[25,15],2,{cls:'footway',_footAccess:'private'})]).graph.nodes.length,0);
+});
+test('sidewalk graph rejects a building-covered section and remaps only within the same curb',()=>{
+  const {graph}=walkingGraph([main()],{blocked:(x,z)=>x>0&&Math.abs(z)<3});
+  assert(!reachable(graph,nearNode(graph,5,12),nearNode(graph,5,-12)));
+  const q=c.P162.matchWalkEdge(graph,-12/M,5/ML,.85);assert(q&&q.d<.2);
+  assert.equal(c.P162.matchWalkEdge(graph,-12/M,0,.85),null);
+});
+const pedscope=scope({P141:{},M_LAT:M});const pedSrc=source('p141_wave14k.js');
+run(pedscope,pedSrc.slice(pedSrc.indexOf('  function pedChooseNext('),pedSrc.indexOf('  // Merged pedestrian meshes')));
+test('NPC traverses a real corner, reverses at a solid obstruction, and does not move through it',()=>{
+  const nav={lat:0,lon:0,ml:ML,nodes:[{id:0,x:0,z:0,links:[1]},{id:1,x:1,z:0,links:[0,2]},{id:2,x:1,z:1,links:[1]}]};
+  const p={from:0,to:1,t:.9,lat:0,lon:.9/ML,spd:1,seed:99,pause:0};
+  assert(pedscope.P141.pedAdvance(nav,p,.5,()=>true));assert.equal(p.from,1);assert.equal(p.to,2);assert(Math.abs(p.t-.4)<1e-9);
+  const old=[p.lat,p.lon];assert(!pedscope.P141.pedAdvance(nav,p,.2,()=>false));assert.equal(p.from,2);assert.equal(p.to,1);assert(p.pause>0);assert.deepEqual([p.lat,p.lon],old);
+});
+const propscope=scope({P:{}});run(propscope,impact.slice(impact.indexOf('  P.regradeRoadsideObject='),impact.indexOf('  var lastRoadsideGrade=')));
+test('grounded pole and collision height move together without cumulative offsets or reviving damage',()=>{
+  const r={model:{visible:true,position:{y:11}},lo:110,hi:117};assert(propscope.P.regradeRoadsideObject(r,110.153));
+  assert(Math.abs(r.model.position.y-11.153)<1e-8);assert(Math.abs(r.lo-110.153)<1e-8);assert(Math.abs(r.hi-117.153)<1e-8);
+  assert(!propscope.P.regradeRoadsideObject(r,110.153));
+  r.model._p162Broken=true;assert(!propscope.P.regradeRoadsideObject(r,115));assert(Math.abs(r.lo-110.153)<1e-8);
+});
 const r=scope({P153:{},fin:Number.isFinite,RAIL_TOP:.665});run(r,rail.slice(rail.indexOf('  function frameAt('),rail.indexOf('  /* ---------------- ground sampling'))+rail.slice(rail.indexOf('  function lowerGradeCrossing('),rail.indexOf('  function extrudeProfile(')));
 test('rail head is just above actual asphalt even when road differs from terrain; real bridges untouched',()=>{const a=Array.from({length:21},(_,i)=>({x:i*3,z:0,s:i*3,g:0,y:0}));a[9].bridge=1;a[9].y=5;r.P153.lowerGradeCrossing(a,{s:30,roadW:10,rdx:0,rdz:1},()=>1.2);assert(Math.abs(a[10].y+.665-1.255)<1e-9);assert.equal(a[9].y,5);assert.equal(a[0].y,0);});
 test('skew rail crossing remains flush across entire carriageway, including approach blend',()=>{const a=Array.from({length:31},(_,i)=>({x:i*3,z:0,s:i*3,g:0,y:0}));r.P153.lowerGradeCrossing(a,{s:45,roadW:12,rdx:Math.sqrt(3),rdz:1},()=>0.1);assert(Math.abs(a[12].y+.665-.155)<1e-8);assert.equal(a[0].y,0);assert(a[8].y<0&&a[8].y>a[12].y);});
