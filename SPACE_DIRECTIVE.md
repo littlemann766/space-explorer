@@ -53,3 +53,6 @@ Approved direction: 2026-12-27. This is the existing game overhaul, not a replac
 
 ## Working rule
 Finish and verify each foundation stage before adding more complexity. Keep this checklist updated with evidence and commit links; do not mark items complete merely because code was committed. Exact worldwide 1:1 coverage is aspirational, not a guarantee.
+
+## Mandatory attribution and licensing release gate
+Maintain a third-party inventory of datasets, imagery, models, textures, sounds, fonts, libraries and tools where applicable: source, creator, URL, version, license, required attribution, modifications and redistribution restrictions. Provide visible in-game map attribution where required and a Credits / Third-party notices screen and repository notices. Verify each provider's actual terms before use; credit alone does not authorize copying. Do not release assets with unresolved permissions. Include attribution checks in every release review.
