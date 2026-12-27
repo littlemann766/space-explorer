@@ -195,7 +195,10 @@ const server=http.createServer((req,res)=>{
     });
     assert.equal(render.shadowCount,1);assert(render.inside>render.edge&&render.edge>render.outside);assert.equal(render.outside,0);
     assert.equal(render.shaderError,'');assert(render.colors>3);assert(render.matte<.2);assert.equal(render.biome,'desert');
-    assert.equal(render.release,'20261227-tree-impact-6');
+    const expectedRelease=fs.readFileSync(require('node:path').join(root,'play.html'),'utf8').match(/const release='([^']+)'/)[1];
+    const chunkRelease=fs.readFileSync(require('node:path').join(root,'chunks/index.js'),'utf8').match(/var v='([^']+)'/)[1];
+    assert.equal(chunkRelease,expectedRelease,'launcher and chunk versions must agree');
+    assert.equal(render.release,expectedRelease,'browser must load current release');
     assert.deepEqual(errors,[]);
     console.log('PASS browser startup, chunk initialization, finite ship position');
   }finally{if(browser)await browser.close();server.close();}
