@@ -11,7 +11,7 @@
    Hero: 1629 N Gettysburg Ave, Dayton, OH 45417 (39.7693599, -84.2545051)
    Sources: OSM Building Footprints, Esri PointAddress Geocoder, Esri World Imagery z=18 */
 
-const PACK_VERSION = "1.0.1";
+const PACK_VERSION = "1.0.2";
 
 const AREA_CENTER = Object.freeze({
   lat: 39.7693599,
@@ -957,11 +957,11 @@ function localPavedPad(id,x,z,w,d) {
 }
 const PAVED_PADS = [
   // Shared asphalt parking lot south of 1627 H&L Market + access drive back to 1629 Hero
-  { id: "pad_1627_1629_lot", lat: 39.769155, lon: -84.253975, w: 46.0, d: 30.0, rotDeg: -1.2, mat: "asphaltStriped" },
+  Object.assign(localPavedPad("pad_1627_1629_lot",50.2,22.8,36.4,30),{mat:"asphaltStriped",rotDeg:-1.2}),
   // Corrected real-look layout: drive behind the brick house, with a spur north of the blue building.
   localPavedPad("pad_1637_rear_drive",33.6,-25.5,26.4,24),
   localPavedPad("pad_1637_drive_to_ave",60.7,-35.2,27.8,4.6),
-  localPavedPad("pad_1629_north_spur",11.5,-24.7,18,25.4),
+  localPavedPad("pad_1629_north_spur",11.5,-21.4,18,32),
   // 1601 Just For You Laundromat east parking lot
   { id: "pad_1601_lot", lat: 39.768735, lon: -84.253745, w: 21.0, d: 33.0, rotDeg: -1.2, mat: "asphaltStriped" },
   // 1655 Clark Gas concrete forecourt
@@ -2215,7 +2215,13 @@ function buildPavedPad(THREE, pad, mats, toXZ, sampleElev) {
   g.rotation.y = -(pad.rotDeg || 0) * Math.PI / 180;
 
   var mat = mats[pad.mat] || mats.asphalt;
-  addBox(THREE, g, pad.w, 0.10, pad.d, 0, -0.02, 0, mat, false, true);
+  if(/^pad_(1629_north|1637_|1627_1629)/.test(pad.id)){
+    var nx=Math.max(1,Math.ceil(pad.w/1.5)),nz=Math.max(1,Math.ceil(pad.d/1.5)),pos=[],uv=[],idx=[],a=g.rotation.y,co=Math.cos(a),si=Math.sin(a);
+    for(var j=0;j<=nz;j++)for(var i=0;i<=nx;i++){var x=(i/nx-.5)*pad.w,z=(j/nz-.5)*pad.d;
+      var h=sampleElev(c.x+x*co+z*si,c.z-x*si+z*co)-cy;pos.push(x,h+.025,z);uv.push(i/nx,j/nz);}
+    for(var j=0;j<nz;j++)for(var i=0;i<nx;i++){var v=j*(nx+1)+i;idx.push(v,v+nx+1,v+1,v+1,v+nx+1,v+nx+2);}
+    var geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));geo.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();g.add(new THREE.Mesh(geo,mat));
+  }else addBox(THREE, g, pad.w, 0.10, pad.d, 0, -0.02, 0, mat, false, true);
   // Subtle concrete edge curbs (skipped on connecting aprons for seamless asphalt merge)
   if (pad.curbs !== false) {
     addBox(THREE, g, pad.w + 0.3, 0.16, 0.24, 0, 0.03, -pad.d * 0.5, mats.concrete, false, true);
@@ -2359,7 +2365,10 @@ var LuckyGettysburgAreaPack = {
   center: AREA_CENTER,
   buildArea: buildArea,
   getFootprints: getFootprints,
-  getPavedPads: function(){return PAVED_PADS.map(function(p){return Object.assign({},p);});}
+  getPavedPads: function(){return PAVED_PADS.map(function(p){return Object.assign({},p);});},
+  // Clear only the unwanted apron south of the blue building. The corrected
+  // north-side driveway is separate, and the main avenue is well to the east.
+  getApronClearZone:function(){return [[-1,4.8],[31.5,4.8],[31.5,18.3],[-1,18.3]].map(function(p){return [AREA_CENTER.lat-p[1]/111132,AREA_CENTER.lon+p[0]/(111320*Math.cos(AREA_CENTER.lat*Math.PI/180))];});}
 };
 
   if (typeof global !== "undefined") {

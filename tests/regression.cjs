@@ -73,7 +73,7 @@ test('a car can drive through a real opening and reverse away from walls',()=>{
 test('paved patch is on the north side in the live pack, not merely in preview',()=>{
   const pack=require('../chunks/p143_lucky_gettysburg.js'),pads=pack.getPavedPads(),p=pads.find(x=>x.id==='pad_1629_north_spur');
   assert(!pads.some(x=>x.id==='pad_1629_drive'));
-  assert(Math.abs((p.lat-pack.center.lat)*111132-24.7)<.001);
+  assert(Math.abs((p.lat-pack.center.lat)*111132-21.4)<.001);
   assert(pads.some(x=>x.id==='pad_1637_drive_to_ave'));
 });
 test('map-only footprints do not create ghost collisions worldwide',()=>{
