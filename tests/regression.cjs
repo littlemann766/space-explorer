@@ -1,0 +1,135 @@
+/* Dependency-free tests against the actual shipped scripts, not copied algorithms. */
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const root = path.resolve(__dirname, '..');
+const read = p => fs.readFileSync(path.join(root,p),'utf8');
+const source = p => {
+  const raw=read(p), match=raw.match(/var c = ("(?:[^"\\]|\\.)*")/);
+  return match ? JSON.parse(match[1]) : raw;
+};
+const checks=[];
+function test(name,fn){try{fn();checks.push(true);console.log('PASS',name);}catch(e){checks.push(false);console.error('FAIL',name,e.stack);}}
+function scope(extra={}){
+  const c=vm.createContext({console,performance, ...extra});
+  c.window=c;
+  return c;
+}
+function run(c,code){return vm.runInContext(code,c);}
+const files=fs.readdirSync(path.join(root,'chunks')).filter(f=>f.endsWith('.js'));
+test('all shipped chunk wrappers and inner scripts parse',()=>{
+  for(const f of files){
+    new vm.Script(read('chunks/'+f),{filename:f});
+    new vm.Script(source('chunks/'+f),{filename:f+' (inner)'});
+  }
+});
+test('all inline JavaScript in the online game and loader parses',()=>{
+  for(const f of ['index.html','play.html']){
+    const html=read(f); let count=0;
+    for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)){
+      new vm.Script(m[1],{filename:f+':'+(count++)});
+    }
+    assert(count>0);
+  }
+});
+test('entrypoints agree on version and loader lists every chunk exactly once',()=>{
+  const loader=read('chunks/index.js'), version=loader.match(/var v='([^']+)'/)[1];
+  assert(read('play.html').includes("release='"+version+"'"));
+  assert(read('index.html').includes("p64chunk('index.js')"));
+  const listed=[...loader.matchAll(/'([^']+\.js)'/g)].map(m=>m[1]).filter(f=>f.startsWith('p'));
+  assert.equal(listed.length,new Set(listed).size);
+  assert.deepEqual(listed.sort(),files.filter(f=>f!=='index.js').sort());
+});
+const garage=source('chunks/p107_garage.js');
+const coll=garage.slice(garage.indexOf('var BUILD_CELL='),garage.indexOf('P107.sweepBuildings=function'));
+const collisionScope=scope({P107:{},DEG:Math.PI/180});
+run(collisionScope,coll);
+const sweep=collisionScope.P107.sweepDisk;
+test('fast vehicle cannot tunnel through a building wall',()=>{
+  const h=sweep(-20,0,50,0,1,[[[0,-10],[0,10],[10,10],[10,-10]]]);
+  assert(h);assert(Math.abs(h.t-.38)<1e-6);assert(h.nx<-.99);
+});
+test('guardrail, tree and parked-car corners are solid',()=>{
+  assert(sweep(-5,0,10,0,.4,[[[0,-4],[0,4]]]));
+  assert(sweep(-5,0,10,0,.5,[[[0,0]]]));
+  assert(sweep(-5,-5,10,10,1,[[[0,0],[2,0],[2,4],[0,4]]]));
+  assert.equal(sweep(-5,3,10,0,.5,[[[0,0]]]),null);
+});
+test('contact permits moving away instead of sticking to a wall',()=>{
+  assert.equal(sweep(-.5,0,-5,0,.5,[[[0,-5],[0,5]]]),null);
+});
+const impact=source('chunks/p162_impact_world.js');
+const c=scope();run(c,impact.slice(0,impact.indexOf('/* Projected pavement')));
+const damage=c.P162;
+test('impact strength scales with speed, mass and building size',()=>{
+  const small=damage.response(0,30,1800,64,5), slow=damage.response(0,3,1800,64,5);
+  assert(small.damage>slow.damage);
+  assert(damage.response(0,30,1800,64,5).damage>damage.response(0,30,1800,900,40).damage);
+  assert(damage.response(0,30,12000,64,5).damage>small.damage);
+  assert.equal(damage.response(0,100,12000,900,40).collapsed,false);
+});
+test('two impacts preserve both localized damage sites',()=>{
+  const original=new Float32Array([0,.85,0,10,.85,0,20,.85,0]), out=new Float32Array(original);
+  const origin={lat:0,lon:0,ml:111320,base:0};
+  const site=x=>({lat:0,lon:x/origin.ml,alt:0,groundAlt:0,nx:1,ny:0,damage:.5,stage:2});
+  const rec={stage:2,seed:1,profile:damage.profile(100,8,1),sites:[site(0)]};
+  damage.deformDamageRange(out,0,3,original,0,[10,0],rec,origin);
+  const first=out[0];assert(first<0);assert.equal(out[3],10);
+  rec.sites.push(site(10));damage.deformDamageRange(out,0,3,original,0,[10,0],rec,origin);
+  assert.equal(out[0],first);assert(out[3]<10);assert.equal(out[6],20);
+});
+test('collapsed building cannot generate an interior',()=>{
+  const b={damageKey:'test',lat:0,lon:0,ml:111320,rings:[[[0,0],[8,0],[8,8],[0,8]]],stream:{c:{mesh:{parent:{}}},i:0}};
+  assert(damage.canEnter(b));damage.records.set('test',{stage:3});
+  assert(!damage.canEnter(b));assert(damage.destroyed(b));damage.records.delete('test');
+  b.stream.c._impactCollapsed={0:true};assert(!damage.canEnter(b));
+});
+const park=source('chunks/p132_wave14g.js');
+const parkingScope=scope({P132:{parkedCars:[]},P102:{vec:{roads:[],waters:[]},VEHICLES:{}},DEG:Math.PI/180,M_LAT:111132});
+run(parkingScope,park.slice(park.indexOf('  function distMeters('),park.indexOf('  function classifyRoadLimit('))+
+  park.slice(park.indexOf('  var PARKED_POOL ='),park.indexOf('  function stepParkedCars3D(')));
+const p=parkingScope.P132;
+const rd={cls:'residential',tier:1,pts:[[.0004,-.0005],[.0004,.0005]]};
+test('refresh validates existing parking before creating new cars',()=>{
+  parkingScope.P102.vec.roads=[rd];
+  const owned={owned:true,lat:.08,lon:.08,hdg:0};
+  const unsafe={lat:.0004,lon:0,hdg:90};
+  p.parkedCars=[owned,unsafe];
+  p.populateParkedCars(0,0);
+  assert(p.parkedCars.includes(owned));
+  assert(!p.parkedCars.includes(unsafe),'car on carriageway was incorrectly retained');
+  const initial=p.parkedCars.filter(x=>!x.owned);
+  assert(initial.length>0,'no valid curb parking generated');
+  p.populateParkedCars(0,0);
+  for(const car of initial)assert(p.parkedCars.includes(car));
+});
+test('generated parking avoids streamed building footprints',()=>{
+  p.parkedCars=[];
+  parkingScope.P107={localBuildingCandidates(lat,lon){return [{lat,lon,ml:111320,rings:[[[-6,-6],[6,-6],[6,6],[-6,6]]]}];}};
+  p.populateParkedCars(0,0);
+  assert.equal(p.parkedCars.length,0);
+  delete parkingScope.P107;
+});
+test('leaving a vehicle parks it immediately, even without a rendered frame',()=>{
+  parkingScope.SKY={on:true,lat:1,lon:2,az:90};
+  parkingScope.P102.VEHICLES.sedan={kind:'car',name:'Sedan'};
+  parkingScope.P102.spd=12;
+  p.parkedCars=[];
+  p._lastDriven={key:'sedan',lat:0,lon:0,hdg:90};
+  p.vehicleChanged('sedan','foot');
+  assert.equal(p.parkedCars.length,1);
+  assert.equal(p.parkedCars[0].lat,1);
+  assert.equal(p.parkedCars[0].lon,2);
+  assert(p.parkedCars[0].owned);
+  assert.equal(parkingScope.P102.spd,0);
+  assert.notEqual(parkingScope.SKY.lat,1);
+  assert.equal(p._lastDriven,null);
+  p._activeParked=p.parkedCars.pop();
+  const id=p._activeParked.id,seed=p._activeParked.seed;
+  p.vehicleChanged('sedan','foot');
+  assert.equal(p.parkedCars[0].id,id);
+  assert.equal(p.parkedCars[0].seed,seed);
+});
+console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
+if(checks.includes(false))process.exitCode=1;
