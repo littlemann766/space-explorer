@@ -346,5 +346,59 @@ test('missing elevation coverage never returns an undefined or NaN height',()=>{
   assert.equal(streamScope.P108.getRawElevAt(40,-80),145);
 });
 
+
+const trainSource=source('chunks/p153_railroads_trains.js');
+const trainMotion=scope({P153:{trains:[]},fin:Number.isFinite,LOOKAHEAD:300,UNDER_CLEAR:2.8,RAIL_TOP:.665,
+  sampleLine:(_,s)=>({x:s,y:0,z:0})});
+run(trainMotion,trainSource.slice(trainSource.indexOf('  function consistEnvelope('),trainSource.indexOf('  /* Track laid'))+
+  trainSource.slice(trainSource.indexOf('  function railRumbleLevel('),trainSource.indexOf('  function horn('))+
+  trainSource.slice(trainSource.indexOf('  function projectOnLine('),trainSource.indexOf('  function distToListener(')));
+const tm=trainMotion.P153;
+const makeConsist=(s,dir,cd=1)=>({s,dir,consistDir:cd,speed:16,cars:[{len:20,off:0},{len:20,off:21},{len:20,off:42}]});
+test('reversing a train leaves the actual consist occupancy unchanged',()=>{
+  const tr=makeConsist(100,1),a=tm.consistEnvelope(tr);
+  assert.equal(a.lo,48);assert.equal(a.hi,110);assert.equal(a.front,110);
+  tr.dir=-1;const b=tm.consistEnvelope(tr);
+  assert.equal(b.lo,48);assert.equal(b.hi,110);assert.equal(b.front,48);assert.equal(b.rear,110);
+  const flipped=tm.consistEnvelope(makeConsist(100,-1,-1));
+  assert.equal(flipped.lo,90);assert.equal(flipped.hi,152);assert.equal(flipped.front,90);
+});
+test('long frame cannot send a train beyond its track ends; it reverses at rest',()=>{
+  const line={length:200};
+  for(const cd of [1,-1]){
+    const tr=makeConsist(cd===1?182:140,1,cd);
+    tm.advanceTrain(tr,line,1.5);
+    const b=tm.consistEnvelope(tr);
+    assert.equal(tr.dir,-1);assert.equal(tr.speed,0);assert(Math.abs(b.hi-195)<.0001);
+    tr.speed=16;tr.s=cd===1?58:16;
+    tm.advanceTrain(tr,line,1.5);
+    assert.equal(tr.dir,1);assert.equal(tr.speed,0);assert(Math.abs(tm.consistEnvelope(tr).lo-5)<.0001);
+  }
+});
+test('rear locomotive aligns its pitch with the slope and wheels reverse correctly',()=>{
+  trainMotion.sampleLine=(_,s)=>({x:0,y:s*.1,z:s});
+  const obj={position:{set(){}},rotation:{}},car={len:20,r:.5,obj,flip:Math.PI};
+  trainMotion.placeCar({},car,100,10,.1);
+  assert(obj.rotation.x>0);assert(car.spin<0);
+  const old=car.spin;
+  trainMotion.placeCar({},car,100,-10,.1);
+  assert(car.spin>old);
+});
+test('train ignores obstacles safely above or below the railway',()=>{
+  trainMotion.sampleLine=(_,s)=>({x:s,y:20,z:0});
+  const line={smp:[{x:0,z:0,s:0},{x:300,z:0,s:300}]};
+  const tr=makeConsist(100,1);tm.trains=[tr];
+  let hit=trainMotion.findObstacleAhead(tr,line,[{x:130,z:0,y:0,r:2,type:'under'},{x:140,z:0,y:40,r:2,type:'air'}]);
+  assert.equal(hit,null);
+  hit=trainMotion.findObstacleAhead(tr,line,[{x:150,z:0,y:22,r:2,type:'road'}]);
+  assert(hit);assert.equal(hit.type,'road');assert.equal(hit.ahead,40);
+});
+test('train rumble is quiet at rest and silent outside its audible range',()=>{
+  assert.equal(tm.railRumbleLevel(Infinity,16),0);
+  assert.equal(tm.railRumbleLevel(220,16),0);
+  assert(tm.railRumbleLevel(20,0)<tm.railRumbleLevel(20,16));
+  assert(tm.railRumbleLevel(20,16)>tm.railRumbleLevel(150,16));
+});
+
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;
