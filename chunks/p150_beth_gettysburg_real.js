@@ -308,7 +308,8 @@ function createTextureLibrary(THREE) {
   const whiteCmu = genCinderblock('#e6e3dc', 12);
   const grayCmu = genCinderblock('#a9a8a2', 13);
   const brick = genBrick(21);
-  const blue = genLapSiding('#9db9cc', 31, 26);
+  const blue = genLapSiding('#718da5', 31, 26);
+  const blueBlock = genCinderblock('#718da5', 37);
   const whiteLap = genLapSiding('#eceae4', 32, 26);
   const beigeLap = genLapSiding('#d6c9ad', 33, 26);
   const sageLap = genLapSiding('#9aa88c', 34, 26);
@@ -324,6 +325,7 @@ function createTextureLibrary(THREE) {
   lib.sidingByColor = { white: null };
   lib.cmu = {
     cream: surf(cream, { bumpScale: 0.35, roughness: 0.88 }),
+    blue: surf(blueBlock, { bumpScale: 0.18, roughness: 0.9 }),
     white: surf(whiteCmu, { bumpScale: 0.35, roughness: 0.86 }),
     gray: surf(grayCmu, { bumpScale: 0.4, roughness: 0.9 })
   };
@@ -675,7 +677,7 @@ function createBlueBackBuilding(THREE, opts) {
   const zc = proj / 2;              // body shifted back so the north wall stays at +D/2
   const recZ = -D / 2 + proj;       // recessed south wall plane
   addBox(ctx, g, W + 0.08, found + 0.05, Dm + 0.08, L.foundation, 0, (found + 0.05) / 2, zc, 2);
-  addBox(ctx, g, W, H - found, Dm, L.siding.blue, 0, found + (H - found) / 2, zc, 2.2);
+  addBox(ctx, g, W, H - found, Dm, L.cmu.blue, 0, found + (H - found) / 2, zc, 0.8128);
 
   const rise = Number(o.roofRise) > 0 ? Number(o.roofRise) : 1.3; // v1.2.2: ridge ~4.4 m over 3.1 m eave
   const roofGrp = new THREE.Group();
