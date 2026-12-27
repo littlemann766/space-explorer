@@ -83,6 +83,29 @@ const server=http.createServer((req,res)=>{
     assert(aircraft.descending&&aircraft.descending.up>.9&&!aircraft.descending.confirmedWall);
     assert.equal(aircraft.flying,null);assert.equal(aircraft.empty,null);assert.equal(aircraft.hidden,null);
     console.log('PASS all 18 aircraft model profiles and rendered wall/roof collision, wing clearance and hidden geometry');
+    const bridgeSurface=await page.evaluate(()=>{
+      const result=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(result!=='ready')throw Error(result);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const ml=111320,hw=4,samples=P154.joinBridgeEdges([{x:0,z:0,deckAbs:100},{x:12,z:0,deckAbs:104},{x:12,z:12,deckAbs:108}].map(s=>({...s,la:-s.z/111132,lo:s.x/ml})));
+      const span={...P154.bridgeBounds(samples,hw,ml),ml,hw,samples},pos=[],idx=[];
+      for(let i=0;i<samples.length-1;i++){
+        const a=samples[i],b=samples[i+1],n=pos.length/3;
+        for(const [s,w] of [[a,-hw],[a,hw],[b,hw],[b,-hw]])pos.push(s.x+s.nx*w,s.deckAbs+.14,s.z+s.nz*w);
+        idx.push(n,n+1,n+2,n,n+2,n+3);
+      }
+      const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);
+      const mat=new T.MeshBasicMaterial({side:T.DoubleSide}),mesh=new T.Mesh(g,mat);mesh.updateMatrixWorld(true);
+      let failures=0,covered=0,clear=0;
+      for(let x=-2.25;x<=17.25;x+=.5)for(let z=-5.25;z<=13.25;z+=.5){
+        const ray=new T.Raycaster(new T.Vector3(x,150,z),new T.Vector3(0,-1,0));
+        const hits=ray.intersectObject(mesh),query=P154.bridgeSurfaceAt([span],-z/111132,x/ml);
+        if(hits.length){covered++;if(query==null||Math.abs(query-Math.max(...hits.map(h=>h.point.y)))>.001)failures++;}
+        else{clear++;if(query!=null)failures++;}
+      }
+      g.dispose();mat.dispose();return {failures,covered,clear};
+    });
+    assert(bridgeSurface.covered>100&&bridgeSurface.clear>100&&bridgeSurface.failures===0,JSON.stringify(bridgeSurface));
+    console.log('PASS bridge floor queries match raycast hits on the actual mitered, sloped triangles');
     // Actual lightweight NPC geometry, not only the appearance selector.
     await page.waitForFunction(()=>window.BethCharacterAvatarPack&&typeof BethCharacterAvatarPack.pedestrianLook==='function'&&window.P141&&typeof P141.pedRoadIndex==='function',{},{timeout:120000});
     const people=await page.evaluate(()=>{

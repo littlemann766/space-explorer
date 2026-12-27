@@ -217,7 +217,7 @@ test('a terrain depression on a major road cannot create a phantom bridge',()=>{
   bridgeScope.buildBridgesForVec({roads:[{...road,bridge:1,tunnel:1}]});
   assert.equal(bridgeScope.P116.bridges.length,0);
 });
-const bridge3d=source('chunks/p154_water_bridges_jetski.js'), bridge3dScope=scope({P154:{},M_LAT:111132});
+const bridge3d=source('chunks/p154_water_bridges_jetski.js'), bridge3dScope=scope({P154:{},M_LAT:111132,DEG:Math.PI/180});
 run(bridge3dScope,bridge3d.slice(bridge3d.indexOf('  function bridgeProfileAt('),bridge3d.indexOf('  function buildRefinedBridges3D(')));
 test('bridge mesh follows solved deck heights and shares mitered curved joints',()=>{
   const m=111320,p={pts:[[0,0],[0,10/m],[0,20/m]],y:[70,75,75]};
@@ -228,6 +228,52 @@ test('bridge mesh follows solved deck heights and shares mitered curved joints',
   assert(Math.abs(joints[1].nx+corner)<.001);assert(Math.abs(joints[1].nz-corner)<.001);
   assert(Math.hypot(joints[1].nx,joints[1].nz)<=1.350001);
   assert.equal(joints[0].nz,1);assert.equal(joints[2].nx,-1);
+});
+
+const br3=bridge3dScope.P154;
+function bridgeSpan(coords,hw=4,offset=0,rd={}){
+  const samples=br3.joinBridgeEdges(coords.map(([x,z,y])=>({x,z,la:-z/111132,lo:x/111320,deckAbs:y+offset})));
+  return {...br3.bridgeBounds(samples,hw,111320),hw,ml:111320,samples,rd};
+}
+test('bridge collision surface is exactly the rendered sloped deck, without a phantom extension',()=>{
+  const b=bridgeSpan([[0,0,100],[10,0,104],[20,0,108]]);
+  const q=(x,z,alt)=>br3.bridgeSurfaceAt([b],-z/111132,x/111320,null,alt);
+  assert(Math.abs(q(5,0)-102.14)<.000001);
+  assert(Math.abs(q(15,3.9)-106.14)<.000001);
+  assert.equal(q(-.1,0),null);assert.equal(q(20.1,0),null);assert.equal(q(10,4.1),null);
+  assert.equal(q(15,0,100),null);
+});
+test('mitered bridge bends and wide deck edges use the same polygon as the rendered surface',()=>{
+  const b=bridgeSpan([[0,0,50],[10,0,50],[10,10,50]],4);
+  const corner=b.samples[1],x=corner.x-corner.nx*3.9,z=corner.z-corner.nz*3.9;
+  assert(Math.abs(br3.bridgeSurfaceAt([b],-z/111132,x/111320)-50.14)<.000001);
+  const wide=bridgeSpan([[0,0,50],[100,0,50]],38);
+  assert(Math.abs(br3.bridgeSurfaceAt([wide],-37/111132,50/111320)-50.14)<.000001);
+  assert.equal(br3.bridgeSurfaceAt([wide],-38.2/111132,50/111320),null);
+});
+test('stacked bridges preserve the occupied level; road-specific traffic does not select a different deck',()=>{
+  const a=bridgeSpan([[0,0,100],[20,0,100]]),b=bridgeSpan([[0,0,100],[20,0,100]],4,6);
+  const q=(road,alt)=>br3.bridgeSurfaceAt([a,b],0,10/111320,road,alt);
+  assert(Math.abs(q(null)-106.14)<1e-7);assert(Math.abs(q(null,100)-100.14)<1e-7);
+  assert(Math.abs(q(a.rd)-100.14)<1e-7);assert.equal(q(null,90),null);
+});
+test('long bridges load at either end rather than popping when their midpoint comes into range',()=>{
+  assert(br3.bridgeNearOrigin([[0,-.0001],[0,.04]],0,0,111320,980));
+  assert(!br3.bridgeNearOrigin([[.04,0],[.04,.05]],0,0,111320,980));
+});
+test('bridge pier placement reserves lower road and rail crossing clearance zones',()=>{
+  const c={crossings:[{d:50,radius:12},{d:110,radius:8}]};
+  assert(!br3.bridgePierClear(c,47));assert(!br3.bridgePierClear(c,118));assert(br3.bridgePierClear(c,90));
+});
+
+run(bridge3dScope,bridge3d.slice(bridge3d.indexOf('  function isExplicitBridge('),bridge3d.indexOf('  function analyzeRoadWaterCrossing('))+
+  bridge3d.slice(bridge3d.indexOf('  function segHit154('),bridge3d.indexOf('  /* The elevation data smooths creek banks')));
+test('real lower road intersections reserve pier-free corridors including multiple crossings',()=>{
+  const main={bridge:true,layer:1,pts:[[0,0],[0,200/111320]]};
+  const cross=x=>({layer:0,cls:'primary',w:12,pts:[[-50/111132,x/111320],[50/111132,x/111320]]});
+  bridge3dScope.P102={vec:{roads:[main,cross(50),cross(120)]}};
+  const under=bridge3dScope.whatPassesUnder(main,[0,200],0,0,111320);
+  assert(under.raised);assert.equal(under.crossings.length,2);assert(!br3.bridgePierClear(under,50));assert(!br3.bridgePierClear(under,120));assert(br3.bridgePierClear(under,85));
 });
 const rail=source('chunks/p153_railroads_trains.js');
 const railScope=scope({P153:{},fin:Number.isFinite,WATER_CLEAR:5.6,RAIL_TOP:.665,llOf(x,z){return [x,z];},groundLocalY(x){return x===15?-7:0;},waterLocalY(){return null;},overWater(){return false;}});
@@ -381,6 +427,14 @@ test('missing elevation coverage never returns an undefined or NaN height',()=>{
   assert.equal(streamScope.P108.getRawElevAt(40,-80),0);
   streamScope.P102.elev.h0=145;
   assert.equal(streamScope.P108.getRawElevAt(40,-80),145);
+});
+
+test('terrain bridge lookup passes vehicle reference altitude to preserve the occupied layer',()=>{
+  streamScope.P102.elev.h0=100;let ref;
+  streamScope.P116={getBridgeElevAt:(lat,lon,alt)=>{ref=alt;return alt>=105?106:null;}};
+  assert.equal(streamScope.P108.getElevAt(40,-80,100),100);assert.equal(ref,100);
+  assert.equal(streamScope.P108.getElevAt(40,-80,106),106);assert.equal(ref,106);
+  delete streamScope.P116;
 });
 
 

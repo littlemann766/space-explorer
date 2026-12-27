@@ -1,4 +1,4 @@
-# Earth overhaul — test build 20261227-earth-overhaul-12
+# Earth overhaul — test build 20261227-earth-overhaul-13
 
 This is the separate **earth-overhaul** development branch; it does not replace the public game.
 Open `play.html` using a local HTTP server, or use the usual branch-based test workflow. The launcher
@@ -50,3 +50,9 @@ live verification and further tuning. No claim is made that all previously repor
 - Added sparse collision probes from the selected aircraft model, normalized to its lowest solid geometry; terrain slope from rendered wheel positions adjusts grounded pitch, roll and gear reference. This is an approximation, not independent suspension simulation.
 - Swept aircraft probes against visible building triangles, including horizontal roof faces, and registered prop/parked-vehicle footprints with vertical clearance. Aircraft no longer bypasses object collision entirely. Side impacts can use the existing persistent wall/prop damage system; roof strikes stop a plane without creating a false wall fracture.
 - Aircraft impact stops at the first obstruction, with impact-speed damage and separate crash/replay state. Collision-disabled settings remain respected. Model profiles are bounded and cached; they are sampled, not a full moving mesh collision solver. Roof/obstacle wreck deformation, rotating rotor contact, suspended wreck fall, true articulated gear suspension, and collisions with moving vehicles/air traffic require more work. Validate every class on actual terrain and measure frame pacing during play.
+
+## Bridge surface pass — build 13
+
+- Actual mitered deck triangle interpolation replaces the oversized centerline capsules, including sloped decks, wide edges, ends and stacked levels. The deck queries use the same 0.14 m surface offset as the rendered asphalt. Player ground/slope queries now pass the current vehicle altitude; the legacy bridge fallback cannot create an invisible deck around an active 3D bridge group.
+- Render bridges if a real segment is near the observer, not just if its midpoint is. Pier construction reserves lower-road and rail crossing corridors; its exposed concrete columns have indexed collision perimeters. A water surface below a bridge does not automatically mean a vehicle is supported on the deck.
+- Browser build 12 workflow 52140148871 passed both jobs, including 56 source checks and real model profiles for all 18 aircraft. Build 13 adds bridge triangle, level selection, crossing clearance, and loading tests, with browser raycasting against a matching deck mesh. Still requires actual gameplay at earlier river crossing and multilayer roadway examples, along with bridge structural design, underside and watercraft collision, and performance validation.
