@@ -254,6 +254,23 @@ const server=http.createServer((req,res)=>{
     console.log('PASS live geometry shifted-wall, ghost rejection, scar projection, indexed streaming and corrected driveway');
     // A visible bench is a physical object until the wood shatters. The
     // shards are rendered, not a second invisible bench collider.
+    const cloudRender=await page.evaluate(()=>{
+      const canvas=document.createElement('canvas');canvas.width=640;canvas.height=360;const g=canvas.getContext('2d',{willReadFrequently:true});
+      const C={cx:320,cy:180,fl:320,f:[0,1,0],r:[1,0,0],u:[0,0,1]},weather={cloud:100,cond:'Clear',windMps:5,windDirRad:0};
+      const saved=[P115._cloudState,P115._clouds,P115._cloudSprites,P115._cloudBuildFrame,P123.clearClouds,P108.isOccludedByHill];
+      P115._cloudState=null;P115._clouds=[];P115._cloudSprites={};P108.isOccludedByHill=()=>false;P123.clearClouds=false;
+      try{
+        const now=performance.now();P115.drawCloudField(g,C,640,360,1,weather,0,0,39.77,-84.2,now);
+        const frameOne=Object.keys(P115._cloudSprites).length,count=P115._cloudVisible;
+        const pixels=g.getImageData(0,0,640,360).data;let painted=0,transparent=0;
+        for(let i=3;i<pixels.length;i+=4){if(pixels[i]>5)painted++;if(pixels[i]===0)transparent++;}
+        P123.clearClouds=true;g.clearRect(0,0,640,360);P115.drawCloudField(g,C,640,360,1,weather,0,0,39.77,-84.2,now+16);
+        const cleared=g.getImageData(0,0,640,360).data.every(x=>x===0);
+        return {frameOne,count,painted,transparent,cleared};
+      }finally{[P115._cloudState,P115._clouds,P115._cloudSprites,P115._cloudBuildFrame,P123.clearClouds,P108.isOccludedByHill]=saved;}
+    });
+    assert(cloudRender.frameOne===1&&cloudRender.count>0&&cloudRender.count<=60&&cloudRender.painted>100&&cloudRender.transparent>100&&cloudRender.cleared,JSON.stringify(cloudRender));
+    console.log('PASS actual cloud canvas, one new sprite per frame, translucent edges and clear-cloud toggle');
     const vessels=await page.evaluate(()=>{
       const result=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(result!=='ready')throw Error(result);
       const T=window.__SETestThree;delete window.__SETestThree;

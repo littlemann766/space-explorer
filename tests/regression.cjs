@@ -694,5 +694,40 @@ test('actual boat controller moves freely on a 200 metre inland lake, then stops
   for(let i=0;i<15;i++)c.P111.stepBoatPhysics(pos,v,.05,1,0);
   assert(pos.lat*111132<2.01);assert(c.P107.damage>0);
 });
+const cloudSource=source('chunks/p115_weather_flight.js'),cloudScope=scope({P115:{},DEG:Math.PI/180});
+run(cloudScope,cloudSource.slice(cloudSource.indexOf('function cloudRand('),cloudSource.indexOf('function drawWeatherAndSkyPass(')));
+const cloud=cloudScope.P115;
+test('cloud sites have stable geographic identity even across a grid refresh and dateline',()=>{
+  const a=cloud.cloudSites(39.75,-84.2),b=cloud.cloudSites(39.78,-84.18);
+  const byId=new Map(b.map(x=>[x.id,x]));let overlap=0;
+  for(const x of a){const y=byId.get(x.id);if(y){overlap++;assert.equal(JSON.stringify(x),JSON.stringify(y));}}
+  assert(a.length<300&&overlap>120);
+  const west=cloud.cloudSites(0,-179.999),east=cloud.cloudSites(0,179.999);
+  const ids=new Set(east.map(x=>x.id));assert(west.filter(x=>ids.has(x.id)).length>160);
+});
+test('cloud density textures are deterministic, irregular, transparent on edges, and lit by weather tone',()=>{
+  const w=64,h=32,a=cloud.cloudPixels(731,3,w,h),b=cloud.cloudPixels(731,0,w,h),c=cloud.cloudPixels(732,3,w,h);
+  assert.deepEqual(a,cloud.cloudPixels(731,3,w,h));assert.notDeepEqual(a,c);
+  const nonzero=[];for(let i=0;i<w*h;i++){if(a[i*4+3]>100)nonzero.push(i);assert.equal(a[i*4+3],b[i*4+3]);}
+  assert(nonzero.length>150&&nonzero.length<w*h*.9);
+  assert(a[3]<7&&a[(w-1)*4+3]<7);assert(nonzero.some(i=>a[i*4]>b[i*4]*2));
+  assert(new Set(nonzero.map(i=>a[i*4+3])).size>20);
+});
+test('space tint clips to the sky and not a downward-facing camera',()=>{
+  const C={cx:320,cy:180,fl:320,f:[0,1,0],r:[1,0,0],u:[0,0,1]};
+  const level=cloud.skyFacingPolygon(C,640,360,16000);
+  assert(level.length===4&&level.some(p=>p[1]>180)&&level.every(p=>p[1]<250));
+  const down={...C,f:[0,0,-1],u:[0,1,0]};assert.equal(cloud.skyFacingPolygon(down,640,360,16000).length,0);
+  const up={...C,f:[0,0,1],u:[0,-1,0]};assert.equal(cloud.skyFacingPolygon(up,640,360,16000).length,4);
+});
+const aerialTransition=scope({P127:{}});
+run(aerialTransition,aerialSource.slice(aerialSource.indexOf('  function highAltBlend('),aerialSource.indexOf('  function syncHighAltMap(')));
+test('aerial imagery gradually blends across its activation band and zoom does not flicker',()=>{
+  const p=aerialTransition.P127;
+  assert.equal(p.highAltBlend(500),0);assert.equal(p.highAltBlend(1025),.5);assert.equal(p.highAltBlend(1400),1);
+  assert(p.highAltBlend(1100)>p.highAltBlend(900));
+  assert.equal(p.highAltZoomFor(3300,12),12);assert.equal(p.highAltZoomFor(3600,12),11);
+  assert.equal(p.highAltZoomFor(3100,11),11);assert.equal(p.highAltZoomFor(2800,11),12);
+});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;
