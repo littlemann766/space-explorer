@@ -14,7 +14,7 @@ function setRoads(roads,buildings=[]){c.P102.vec={roads,buildings,originLat:0,or
 const clampDist=(p)=>c.P129.pavementClearance(p.lat,p.lon);
 test('mapped lamps outside lanes retain coordinates and face the carriageway',()=>{setRoads([road([0,-50],[0,50],16)]);const p=c.P129.snapPoleToCurb(0,10/ML,true);assert(p);assert.equal(p.lon,10/ML);assert(Math.sin(p.yaw)<-.99);assert(clampDist(p)>.55);});
 test('mapped poles on the centreline move outside the measured road width',()=>{setRoads([road([0,-50],[0,50],24)]);const p=c.P129.snapPoleToCurb(0,0,true);assert(p);assert(Math.abs(p.lon*ML)>12.5);assert(clampDist(p)>=.55);});
-test('traffic signal pole is outside every crossing street and head is on the approach',()=>{setRoads([road([0,-100],[0,100],24),road([-100,0],[100,0],18)]);const p=c.P129.signalPlacement({lat:0,lon:0,axisDeg:0});assert(p);assert(clampDist(p)>=.55);assert(Math.abs(p.lon*ML)>12);assert(Math.abs(p.lat*M)>9);assert(Math.abs(p.headLon*ML)<1e-6);});
+test('traffic signal pole is outside every crossing street and head is on the approach',()=>{setRoads([road([0,-100],[0,100],24),road([-100,0],[100,0],18)]);const p=c.P129.signalPlacement({lat:0,lon:0,axisDeg:0});assert(p);assert(clampDist(p)>=.55);assert(Math.abs(p.lon*ML)>12);assert(Math.abs(p.lat*M)>9);assert(p.headLon*ML>0&&p.headLon*ML<12);assert(Math.abs(p.approachLon*ML)<1e-6);});
 test('bridge decks do not prevent a valid ground-level pole placement',()=>{setRoads([road([0,-50],[0,50],10),road([-50,0],[50,0],40,{bridge:true})]);const p=c.P129.snapPoleToCurb(0,6/ML,true);assert(p);assert.equal(p.lon,6/ML);});
 test('footway uses the same actual width in rendering and clearance',()=>{setRoads([road([0,-50],[0,50],8,{cls:'footway',_osmWidth:2})]);assert(Math.abs(c.P129.roadHalfWidth(c.P102.vec.roads[0])-1)<1e-8);assert(c.P129.pavementClearance(0,2/ML)>.8);});
 const buildings=Array.from({length:40},(_,i)=>({pts:[pt(15+i%2,2+i%5),pt(17+i%2,2+i%5),pt(17+i%2,4+i%5)]}));
@@ -255,5 +255,71 @@ test('mapped entrance must be close to the visible facade and reached from a saf
   assert.equal(In.interiorEntry(b,-1/M,0,{entrances:[entry(0,0,{entrance:'exit'})]}),null);
   const fallback=In.interiorEntry(b,-1/M,0,{entrances:[]});assert(fallback&&!fallback.mapped);
   assert.equal(In.interiorEntry({...b,collapsed:true},-1/M,0,{entrances:[e]}),null);
+});
+function drivewayGraph(drive,host=main(),extra=[]){
+  setRoads([host,drive,...extra]);const ints=[];c.P162.drawRoadMask(canvas(),512,100,c.P102.vec,0,0,false,ints);
+  const clear=(x,z,skip)=>c.P129.pavementClearance(-z/M,x/ML,skip,true);
+  const data=c.P162.buildSidewalkData(ints,{radius:65,ground:()=>0,clearance:clear,crossings:ints.rampCrossings});
+  const graph=c.P162.buildPedestrianGraph(data,ints.paths,{radius:65,roadClear:clear,crossings:ints.crossings.concat(ints.driveways)});
+  return {data,graph,ints};
+}
+test('a narrow mapped driveway joins the two sidewalk tails with a traffic-reserved flush crossing',()=>{
+  const d=road([0,0],[20,0],3.6,{cls:'service',service:'driveway',_sidewalkTag:'no'}),{data,graph,ints}=drivewayGraph(d);
+  assert.equal(ints.driveways.length,1);assert.equal(graph.crossings.length,1);const cross=graph.crossings[0];assert(cross.driveway&&cross.road===d);
+  assert(reachable(graph,nearNode(graph,5,10),nearNode(graph,5,-10)));
+  assert(!reachable(graph,nearNode(graph,-5,10),nearNode(graph,5,-10)));
+  assert(Number.isNaN(c.P162.sampleSidewalkLocal(data,5,0)));assert(c.P162.sampleSidewalkLocal(data,5,2.1)<.07);
+  assert.equal(c.P162.matchWalkEdge(graph,0,5/ML,.85),null);
+  const P=pedscope.P141;assert(P.crossingPermission(cross,[{kind:'signal',axisDeg:90,lat:0,lon:0}],()=>({phase:'green',remaining:15}),5));
+  const u={lat:0,lon:16/ML,hdg:270,spd:5,length:4.8,rd:d};
+  assert(P.pedestrianYieldRule(u,[{crossing:cross}]));
+  assert.equal(P.pedestrianYieldRule({lat:-12/M,lon:2/ML,hdg:0,spd:10,length:4.8,rd:cross.walkRoad},[{crossing:cross}]),null);
+});
+test('angled attached driveway is recognized but an ordinary, wide, disconnected or elevated street is not',()=>{
+  const d=road([0,0],[20,10],3.6,{cls:'service',service:'driveway',_sidewalkTag:'no'});
+  assert.equal(drivewayGraph(d).graph.crossings.length,1);
+  for(const v of [{...d,service:'alley'},{...d,w:8},{...d,bridge:true},road([4,0],[20,0],3.6,{cls:'service',service:'driveway'}),{...d,_footAccess:'no'}])assert.equal(drivewayGraph(v).graph.crossings.length,0);
+});
+test('lamp moves along the correct curb to avoid a building or lowered crossing and is never forced into a lane',()=>{
+  setRoads([main()]);const prev=c.P162.walkBuildingBlocked,prevRamp=c.P162.roadsideCrossingBlocked;
+  c.P162.walkBuildingBlocked=(lat,lon)=>lon>0&&Math.abs(lat*M)<3;
+  c.P162.roadsideCrossingBlocked=(lat,lon)=>Math.abs(lat*M)<1.5;
+  try{const q=c.P129.snapPoleToCurb(0,5/ML,true);assert(q&&clampDist(q)>=.55&&Math.abs(q.lat*M)>1.5);assert(!c.P162.walkBuildingBlocked(q.lat,q.lon));
+    c.P162.walkBuildingBlocked=()=>true;assert.equal(c.P129.snapPoleToCurb(0,5/ML,true),null);assert.equal(c.P129.signalPlacement({lat:0,lon:0,axisDeg:0}),null);
+  }finally{c.P162.walkBuildingBlocked=prev;c.P162.roadsideCrossingBlocked=prevRamp;}
+});
+test('stop signs stay upstream of the mapped intersection and signal heads face the assigned approach',()=>{
+  setRoads([road([0,-100],[0,100],12),road([-100,0],[100,0],12)]);
+  const q=c.P129.signalPlacement({kind:'stop',lat:0,lon:0,axisDeg:0});assert(q&&q.lat<0&&q.approachLat<0&&q.headLon>0&&clampDist(q)>=.55);
+  const z=c.P129.signalPlacement({kind:'stop',lat:0,lon:0,axisDeg:180});assert(z&&z.lat>0&&z.headLon<0);
+});
+test('stale invalid roadside poles are hidden and restored only if valid, never if broken',()=>{
+  run(propscope,impact.slice(impact.indexOf('P.validateRoadsideObject='),impact.indexOf('  var lastRoadsideGrade=')));
+  const r={model:{visible:true}};assert(propscope.P.validateRoadsideObject(r,false));assert(!r.model.visible&&r.model._p162PlacementHidden);
+  assert(propscope.P.validateRoadsideObject(r,true));assert(r.model.visible&&!r.model._p162PlacementHidden);
+  r.model.visible=false;r.model._p162Broken=true;assert(!propscope.P.validateRoadsideObject(r,true));assert(!r.model.visible);
+});
+const laneScope=scope({P107:{},SKY:{lat:0,lon:0}});
+run(laneScope,trafficSrc.slice(trafficSrc.indexOf('function getRoadLaneInfo('),trafficSrc.indexOf('/* ---------- 1. Fast Road')));
+test('one-lane shared driveways and service roads use the centre rather than two overlapping offset lanes',()=>{
+  const lane=laneScope.P107.getRoadLaneInfo({cls:'service',tier:0,_osmWidth:3.4});assert.equal(lane.lanes,1);assert.equal(lane.offsets[0],0);
+  const multi=laneScope.P107.getRoadLaneInfo({cls:'primary',tier:2,_osmWidth:8});assert(multi.offsets[0]>0);
+});
+test('same-direction narrow paved divider uses identical polygons for paint and clearance, no pavement past its end',()=>{
+  const a=road([-4.7,-30],[-4.7,30],8,{oneway:true,name:'Local Avenue'}),b=road([4.7,-30],[4.7,30],8,{oneway:true,name:'Local Avenue'});
+  setRoads([a,b]);const vec=c.P102.vec,ctx=canvas();c.P162.drawRoadMask(ctx,512,80,vec,0,0,false);
+  const d=c.P162.getFlushDividers(vec,0,0);assert(d.quads.length>0&&ctx.fills.length>0);assert(c.P129.pavementClearance(0,0)<0);
+  assert(c.P129.pavementClearance(40/M,0)>0);
+  assert.equal(c.P162.getFlushDividers(vec,0,0),d);
+  b._physicalMedian=true;vec._osmRev=1;const next=c.P162.getFlushDividers(vec,0,0);assert.equal(next.quads.length,0);assert(c.P129.pavementClearance(0,0)>0);
+});
+test('legacy billboard renderer uses checked curb and lane head, and draws nothing when no placement is safe',()=>{
+  const calls=[],state={p:null},sig={kind:'signal',id:1,lat:0,lon:0,axisDeg:0},dummy={save(){},restore(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},fillRect(){},strokeRect(){},arc(){},fill(){}};
+  const sc=scope({SKY:{on:true,lat:0,lon:0,az:15},P116:{},P108:{playerAlt:0,groundAlt:0,getElevAt:()=>50},P162:{sampleWalkableGround:()=>100},P129:{signPlacement:()=>state.p},P102:{proj3D:(C,x,y,z)=>{calls.push([x,y,z]);return [x,300-z,10];}},fetchOverpassSignals(){},getActiveSignals:()=>[sig],getSignalPhase:()=> 'red',checkDriverCompliance(){}});
+  run(sc,signalSrc.slice(signalSrc.indexOf('function drawSignsAndSignals('),signalSrc.indexOf('function showDriverToast(')));
+  sc.P116.drawSignsAndSignals(dummy,{fl:100},500,500,1,45,0,0,M,ML,1.6);assert.equal(calls.length,0);
+  state.p={lat:-10/M,lon:8/ML,headLat:-10/M,headLon:1.6/ML,axisDeg:0};
+  sc.P116.drawSignsAndSignals(dummy,{fl:100},500,500,1,45,0,0,M,ML,1.6);
+  assert.equal(calls.length,3);assert(Math.abs(calls[0][0]-8)<.0001&&Math.abs(calls[2][0]-1.6)<.0001);assert(Math.abs(calls[0][2]-98.4)<.0001);
 });
 console.log(`${checks} roadside regression checks passed`);
