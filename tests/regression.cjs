@@ -101,6 +101,17 @@ test('bench splinters at a credible hit speed, minor bumps accumulate, stronger 
   assert.equal(damage.propResponse('fire_hydrant',0,3.5,1500).shattered,false);
   assert.equal(damage.propResponse('tree',0,100,1500),null);
 });
+test('tree damage scales with trunk size and heavy equipment leverage',()=>{
+  const tap=damage.treeResponse(.34,0,2,1500,false);
+  assert.equal(tap.stage,0);
+  const light=damage.treeResponse(.34,0,15,1500,false);
+  assert(light.stage>=1&&!light.uprooted);
+  assert(damage.treeResponse(.16,0,15,1500,false).uprooted);
+  assert(!damage.treeResponse(.55,0,15,1500,false).uprooted);
+  const heavy=damage.treeResponse(.55,0,9,12000,true);
+  assert(heavy.uprooted&&heavy.angle>.9);
+  assert(damage.treeResponse(.34,.94,2.5,12000,true).uprooted);
+});
 test('two impacts preserve both localized damage sites',()=>{
   const original=new Float32Array([0,.85,0,10,.85,0,20,.85,0]), out=new Float32Array(original);
   const origin={lat:0,lon:0,ml:111320,base:0};

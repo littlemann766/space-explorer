@@ -132,6 +132,34 @@ const server=http.createServer((req,res)=>{
     });
     assert(props.shattered&&!props.visible&&props.count>=26&&props.remaining===0&&props.meshPreserved>0);
     console.log('PASS actual bench mesh shatters into visible wood and metal fragments without a ghost collider');
+    // Verify selective deformation of a real batched tree mesh and no
+    // change to its neighbouring tree. Heavy equipment exposes a root plate.
+    const trees=await page.evaluate(()=>{
+      const code=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(code!=='ready')throw Error(code);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const root=new T.Group(),group=new T.Group(),forest=new T.Group();root.add(group);group.add(forest);
+      const mat=new T.MeshStandardMaterial({color:0x554433});
+      const lat=37,lon=-85,ml=111320*Math.cos(lat*Math.PI/180),samples=[0,12].map(e=>{
+        const inst=new T.Group();inst.position.x=e;const trunk=new T.Mesh(new T.CylinderGeometry(.35,.45,6,9),mat);trunk.position.y=3;inst.add(trunk);forest.add(inst);
+        return {inst,e,n:0,gy:0,h:7,r:.45,lat,lon:lon+e/ml};
+      });
+      P162.prepareTreeBatch(group,forest,samples);P123.mergeStaticGroup(T,group);P162.treeIndex(group,lat,lon,ml,100,samples);
+      const a=samples[0],b=samples[1];
+      if(!a.ranges.length||!b.ranges.length)throw Error('tree ranges not retained');
+      const rangeA=a.ranges[0],rangeB=b.ranges[0],pa=rangeA.mesh.geometry.attributes.position.array,pb=rangeB.mesh.geometry.attributes.position.array;
+      const prevA=Array.from(pa.slice(rangeA.start*3,rangeA.end*3)),prevB=Array.from(pb.slice(rangeB.start*3,rangeB.end*3));
+      const old=P127._livingGroup;P127._livingGroup=group;
+      try{
+        const candidates=P162.barrierCandidates(lat,lon,2,100,1.5),hit=candidates.find(c=>c.sample===a);
+        if(!hit)throw Error('standing tree had no collider');
+        const response=P162.hitTree(hit,{nx:-1,ny:0},{mass:12000,heavy:true,kind:'machine'},10);
+        P162.tickTreeEffects(performance.now()+1500);
+        const changed=prevA.some((v,i)=>Math.abs(v-pa[rangeA.start*3+i])>.01),otherChanged=prevB.some((v,i)=>Math.abs(v-pb[rangeB.start*3+i])>.01);
+        return {uprooted:response.uprooted,changed,otherChanged,angle:a.angle,roots:!!group.getObjectByName('tree_root_plate'),collider:hit.rings[0][1][0]-hit.rings[0][0][0]};
+      }finally{P127._livingGroup=old;root.remove(group);}
+    });
+    assert(trees.uprooted&&trees.changed&&!trees.otherChanged&&trees.angle>.9&&trees.roots&&trees.collider>1);
+    console.log('PASS actual batched tree geometry tilts, exposes roots and retains a physical fallen trunk');
     const apron=await page.evaluate(()=>{
       const pack=LuckyGettysburgAreaPack,center=pack.center,ml=111320*Math.cos(center.lat*Math.PI/180),p=(x,z)=>[center.lat-z/111132,center.lon+x/ml];
       const can=document.createElement('canvas');can.width=can.height=256;const ctx=can.getContext('2d',{willReadFrequently:true});
@@ -167,7 +195,7 @@ const server=http.createServer((req,res)=>{
     });
     assert.equal(render.shadowCount,1);assert(render.inside>render.edge&&render.edge>render.outside);assert.equal(render.outside,0);
     assert.equal(render.shaderError,'');assert(render.colors>3);assert(render.matte<.2);assert.equal(render.biome,'desert');
-    assert.equal(render.release,'20261227-road-detail-5');
+    assert.equal(render.release,'20261227-tree-impact-6');
     assert.deepEqual(errors,[]);
     console.log('PASS browser startup, chunk initialization, finite ship position');
   }finally{if(browser)await browser.close();server.close();}
