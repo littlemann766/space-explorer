@@ -473,5 +473,35 @@ test('missing parent imagery is filled using the bundled Earth texture',()=>{
   assert(draw.every(x=>x[3]>0&&x[4]>0));
 });
 
+
+test('high mountain ground remains ground-level scenery, independent of sea-level altitude',()=>{
+  const p=streamScope.P108;p.playerAlt=4200;p.groundAlt=4200;
+  assert.equal(p.heightAboveGround(),0);assert.equal(p.heightAboveGround(4210),10);
+  assert.equal(p.heightAboveGround(5500),1300);assert.equal(p.heightAboveGround(4190),0);
+});
+const floraSource=source('chunks/p127_wave14c.js'),flora=scope({P127:{},M_LAT:111132,DEG:Math.PI/180,P129:{roadHalfWidth:()=>4}});
+run(flora,floraSource.slice(floraSource.indexOf('  function disposeOwnedLiving('),floraSource.indexOf('  function clearLivingWorld('))+
+  floraSource.slice(floraSource.indexOf('  function treeRoadGrid('),floraSource.indexOf('  /* =========================================================================\n   * Wave 15A')));
+test('tree clearance uses the local segment grid instead of rescanning every road',()=>{
+  const grid=flora.P127.treeRoadGrid([{pts:[[-.01,0],[.001,0]],tier:1}],0,0,111320);
+  assert(flora.P127.nearTreeRoad(grid,0,0));
+  assert(flora.P127.nearTreeRoad(grid,6,100));
+  assert(!flora.P127.nearTreeRoad(grid,8,100));
+});
+test('generated vegetation retains geographic identity when the observer moves',()=>{
+  const first=flora.P127.stableTreeSites(39.75,-84.2,85000,300,1);
+  const second=flora.P127.stableTreeSites(39.7503,-84.1997,85000,300,1);
+  const toKey=q=>q.lat.toFixed(8)+','+q.lon.toFixed(8)+','+q.seed;
+  const ids=new Set(second.map(toKey));
+  const inner=first.filter(q=>q.d<200*200);
+  assert(inner.length>80);assert(inner.every(q=>ids.has(toKey(q))));
+});
+test('flora refresh disposes only owned GPU resources without invalidating shared cached trees',()=>{
+  let own=0,shared=0,material=0;
+  const group={traverse(fn){fn(this);fn({isMesh:true,name:'merged_batch',parent:this,userData:{_seOwnedGeometry:true,_seOwnedMaterial:true},geometry:{dispose(){own++;}},material:{dispose(){material++;}}});
+    fn({isMesh:true,name:'prototype_clone',parent:this,userData:{_seSharedGeometry:true},geometry:{dispose(){shared++;}},material:{dispose(){shared++;}}});}};
+  flora.P127.disposeOwnedLiving(group);assert.equal(own,1);assert.equal(material,1);assert.equal(shared,0);
+});
+
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;
