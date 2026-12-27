@@ -205,6 +205,17 @@ const server=http.createServer((req,res)=>{
     });
     assert.equal(render.shadowCount,1);assert(render.inside>render.edge&&render.edge>render.outside);assert.equal(render.outside,0);
     assert.equal(render.shaderError,'');assert(render.colors>3);assert(render.matte<.2);assert.equal(render.biome,'desert');
+    const elevationWrap=await page.evaluate(()=>{
+      const lat=39.77,lon=-84.25;
+      const a=P108.getRawElevAt(lat,lon),b=P108.getRawElevAt(lat,lon+360);
+      const c=P108.elevTileLoaded(lat,lon),d=P108.elevTileLoaded(lat,lon+360);
+      return {a,b,c,d,stream:P108.streamStats,ground:P129.groundBuildMetrics||null};
+    });
+    assert(Number.isFinite(elevationWrap.a)&&Number.isFinite(elevationWrap.b));
+    assert(Math.abs(elevationWrap.a-elevationWrap.b)<.001,'longitude wrapping must preserve elevation');
+    assert.equal(elevationWrap.c,elevationWrap.d);
+    assert(elevationWrap.stream.active<=4&&elevationWrap.stream.queued<=32);
+    console.log('STREAM DIAGNOSTICS '+JSON.stringify(elevationWrap));
     const expectedRelease=fs.readFileSync(require('node:path').join(root,'play.html'),'utf8').match(/const release='([^']+)'/)[1];
     const chunkRelease=fs.readFileSync(require('node:path').join(root,'chunks/index.js'),'utf8').match(/var v='([^']+)'/)[1];
     assert.equal(chunkRelease,expectedRelease,'launcher and chunk versions must agree');
