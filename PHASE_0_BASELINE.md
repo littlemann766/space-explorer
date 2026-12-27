@@ -16,3 +16,13 @@ Use same hardware, resolution, quality settings and weather; record cold and war
 
 ## Open gates
 Full code audit, duplicate-system inventory, measured performance/memory, baseline screenshots, manual controls and crash testing, and critical issue remediation remain pending. No measured FPS claims. Do not merge overhaul changes until verified.
+
+## Rendering and background audit
+- P123 already merges static geometry; preserve batching and disposal.
+- P129 replaces and disposes ground geometry; investigate rebuild frequency and material/texture ownership before modifying.
+- P161 uses worker building generation, texture replacement/disposal, 220 ms stream tick and 700 ms proxy/share tick; profile overlap with P123 local buildings rather than assuming duplication.
+- P155 has a continuous frame counter, timer-based tile delivery, shared rebuild budget and persistent cache. Persistent cache has no explicit size/age limit in inspected code; investigate provider policies and bounded eviction. Its timer-based delivery is not strictly synchronized to rendered frames.
+- P108 elevation queue change exists on baseline; test timeout, fallback, cache eviction and fast-travel behavior before release.
+- Startup frame pacing instrumentation committed in 95fc0ed09fe181560d38e9cf383ebc29a542bdb7. Headless startup is not a gameplay benchmark.
+
+Next: verify CI, inspect terrain rebuild ownership and collect actual ground/flight performance. Findings are static inspection, not measured bottlenecks.
