@@ -250,5 +250,101 @@ test('at-grade crossing puts the rail heads close to the road and preserves actu
   assert.equal(smp[3].y,5);
   assert.equal(smp[0].y,0);
 });
+
+const flightSource=source('chunks/p115_weather_flight.js');
+const flightScope=scope({DEG:Math.PI/180,MPS_PER_KT:.514444,FT_PER_M:3.28084,P115:{flight:{},airTraffic:[]},
+  P102:{veh:'prop',keys:{},vecLat:0,vecLon:0},P107:{},P108:{},
+  syncSafetyBanner(){},showMachBanner(){},P123:{mode:'explore'}});
+run(flightScope,flightSource.slice(flightSource.indexOf('function getAtmoLayer('),flightSource.indexOf('/* ==========================================================================\n * 3. OVERHEAD')));
+const flSweep=flightScope.P115.sweepFlightGround;
+test('aircraft ground path follows both downhill and uphill terrain while taxiing',()=>{
+  const runSlope=k=>flSweep(0,0,100/111132,0,100,1,50,50,50,false,lat=>50+k*lat*111132);
+  const down=runSlope(-.12),up=runSlope(.12);
+  assert(Math.abs(down.alt-38)<1e-7);assert.equal(down.alt,down.ground);assert.equal(down.t,1);
+  assert(Math.abs(up.alt-62)<1e-7);assert.equal(up.alt,up.ground);assert.equal(up.t,1);
+});
+test('aircraft sweep catches a rising ridge even when the destination terrain is lower',()=>{
+  const hit=flSweep(0,0,100/111132,0,100,1,20,20,0,true,lat=>Math.max(0,40-Math.abs(lat*111132-50)*2));
+  assert(hit.contact);assert(hit.t>.39&&hit.t<.41);assert(hit.sink< -8.5);
+  assert(Math.abs(hit.alt-20)<.02);
+});
+test('engine can rotate above the ground and touch down without tunnelling',()=>{
+  const rising=flSweep(0,0,5/111132,0,5,.1,20,20.02,20,true,()=>20);
+  assert.equal(rising.contact,false);assert(rising.alt>20);
+  const landing=flSweep(0,0,10/111132,0,10,.5,21,19,20,true,()=>20);
+  assert(landing.contact);assert(Math.abs(landing.t-.5)<.001);
+  assert.equal(landing.alt,20);assert.equal(landing.sink,-4);
+});
+test('grounded aircraft stop at steep terrain rather than teleport to the far side',()=>{
+  const hit=flSweep(0,0,40/111132,0,40,1,20,20,20,false,lat=>lat*111132>=20?32:20);
+  assert(hit.blocked);assert(hit.lat*111132<20);assert.equal(hit.alt,20);
+});
+test('a swept ground path across the antimeridian uses wrapped longitudes',()=>{
+  let sawWest=false;
+  const end=flSweep(0,179.999,0,.002,222,1,30,30,30,false,(_,lon)=>{
+    assert(lon>=-180&&lon<180);if(lon<0)sawWest=true;return 30;
+  });
+  assert(sawWest);assert(end.lon<0);assert.equal(end.alt,30);
+});
+function setupFlight(alt,ground,spd,pitch,veh='prop',airborne=true){
+  Object.assign(flightScope.P102,{veh,keys:{},spd});
+  Object.assign(flightScope.P108,{playerAlt:alt,groundAlt:ground,airborne,getElevAt:()=>ground});
+  Object.assign(flightScope.P115.flight,{active:true,lastVeh:veh,airborne,crashed:false,impactDamage:0,throttle:0,spdMps:spd,
+    pitchDeg:pitch,rollDeg:0,tawsTimer:0,tcasTimer:0,propSpin:0,vlVz:0,vlActive:false});
+  Object.assign(flightScope.P107,{crashed:false});
+  return {lat:0,lon:0,az:0};
+}
+test('physical aircraft crash is not suppressed by the replay cooldown',()=>{
+  const sky=setupFlight(101,100,50,-28);
+  flightScope.P115._lastPlaneCrashMs=performance.now();
+  flightScope.P115.stepPlanePhysics(sky,{style:'jet'},.2,0,0);
+  assert(flightScope.P115.flight.crashed);
+  assert.equal(flightScope.P115.flight.spdMps,0);
+  assert.equal(flightScope.P102.spd,0);
+  assert.equal(flightScope.P108.playerAlt,100);
+});
+test('grounded aircraft do not unexpectedly take off when elevation data changes',()=>{
+  const sky=setupFlight(120,100,5,0,'prop',false);
+  flightScope.P108.getElevAt=lat=>100-lat*111132*.1;
+  flightScope.P115.stepPlanePhysics(sky,{},.1,0,0);
+  assert.equal(flightScope.P115.flight.airborne,false);
+  assert.equal(flightScope.P108.playerAlt,flightScope.P108.groundAlt);
+  assert(sky.lat>0);assert(flightScope.P108.groundAlt<100);
+});
+test('vertical lift climbs from the ground and lands without a crash at low descent speed',()=>{
+  const sky=setupFlight(100,100,0,0,'heli',false);
+  flightScope.P102.keys.Tab=true;
+  for(let i=0;i<20;i++)flightScope.P115.stepPlanePhysics(sky,{vtol:true},.05,0,0);
+  assert(flightScope.P108.playerAlt>101);assert(flightScope.P115.flight.airborne);
+  flightScope.P102.keys={ControlLeft:true};
+  for(let i=0;i<100;i++)flightScope.P115.stepPlanePhysics(sky,{vtol:true},.05,0,0);
+  assert.equal(flightScope.P108.playerAlt,100);assert(!flightScope.P115.flight.crashed);
+  assert(!flightScope.P115.flight.airborne);
+});
+
+
+const elevStream=source('chunks/p108_terrain3d.js');
+const requested=[],streamScope=scope({DEG:Math.PI/180,performance:{now:()=>1000},P102:{spd:230,elev:{}},
+  Image:function(){Object.defineProperty(this,'src',{set(v){requested.push(v);}});},setTimeout(){return 1;},clearTimeout(){}});
+run(streamScope,elevStream.slice(elevStream.indexOf('var P108 = '),elevStream.indexOf('function getSlopeAt(')));
+test('cruise elevation starts center coverage at all resolutions before surrounding requests',()=>{
+  streamScope.P108.playerAlt=2800;streamScope.P108.groundAlt=100;
+  streamScope.streamChunks(40,-80,90);
+  assert.equal(requested.length,4);
+  const expected=[10,11,12,13].map(z=>{
+    const t=streamScope.latLonToTile(40,-80,z);
+    return '/'+z+'/'+t.tx+'/'+t.ty+'.png';
+  });
+  assert(requested.every((url,i)=>url.endsWith(expected[i])));
+  assert.equal(streamScope.P108.streamStats.active,4);
+});
+test('missing elevation coverage never returns an undefined or NaN height',()=>{
+  assert.equal(streamScope.P108.getRawElevAt(40,-80),0);
+  streamScope.P102.elev.h0=NaN;
+  assert.equal(streamScope.P108.getRawElevAt(40,-80),0);
+  streamScope.P102.elev.h0=145;
+  assert.equal(streamScope.P108.getRawElevAt(40,-80),145);
+});
+
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;
