@@ -228,13 +228,17 @@ test('bridge mesh follows solved deck heights and shares mitered curved joints',
   assert.equal(joints[0].nz,1);assert.equal(joints[2].nx,-1);
 });
 const rail=source('chunks/p153_railroads_trains.js');
-const railScope=scope({P153:{},WATER_CLEAR:5.6,RAIL_TOP:.665,llOf(x,z){return [x,z];},groundLocalY(x){return x===15?-7:0;},waterLocalY(){return null;},overWater(){return false;}});
+const railScope=scope({P153:{},fin:Number.isFinite,WATER_CLEAR:5.6,RAIL_TOP:.665,llOf(x,z){return [x,z];},groundLocalY(x){return x===15?-7:0;},waterLocalY(){return null;},overWater(){return false;}});
 run(railScope,rail.slice(rail.indexOf('  function frameAt('),rail.indexOf('  /* ---------------- ground sampling'))+
-  rail.slice(rail.indexOf('  function computeProfile('),rail.indexOf('  function extrudeProfile(')));
-test('ordinary rail follows terrain instead of floating over a depression',()=>{
+  rail.slice(rail.indexOf('  function computeProfile('),rail.indexOf('  function mkMesh(')));
+test('ordinary rail has bounded elevation and terrain-supported ballast',()=>{
   const smp=Array.from({length:11},(_,i)=>({x:i*3,z:0,s:i*3,br:0}));
   railScope.computeProfile(smp,null,0,0);
-  for(const p of smp){assert.equal(p.bridge,0);assert(p.y-p.g<=.160001);}
+  for(const p of smp){assert.equal(p.bridge,0);assert(p.y-p.g<=.850001);}
+  assert(smp[5].y-smp[5].g>.16);
+  const prof=[[-2.35,-.02],[2.35,-.02],[1.55,.2],[-1.55,.2]];prof._groundSkirt=true;
+  const P=[],I=[];railScope.extrudeProfile(null,smp,prof,0,P,I,0);
+  for(let i=0;i<smp.length;i++)for(let k=0;k<2;k++)assert(P[(i*4+k)*3+1]<=smp[i].g-.029);
 });
 test('at-grade crossing puts the rail heads close to the road and preserves actual bridges',()=>{
   const smp=Array.from({length:11},(_,i)=>({x:i*3,z:0,s:i*3,br:0,water:0,bridge:0,g:0,y:0}));
