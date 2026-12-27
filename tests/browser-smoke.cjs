@@ -23,6 +23,8 @@ const server=http.createServer((req,res)=>{
     assert.deepEqual(state.chunks.failed,[]);
     assert.equal(state.park,'function');assert.equal(state.impact,'function');
     assert(state.api.shipPos.every(Number.isFinite));
+    // Download completion precedes the chunks’ deferred evaluation timers.
+    await page.waitForFunction(()=>window.P129&&typeof P129.terrainBiomeKey==="function"&&window.P161&&typeof P161.roofQuality==="function"&&window.P153&&typeof P153.lowerGradeCrossing==="function"&&window.P162&&typeof P162.drawContactMask==="function"&&window.RachelWorldPerfect,{},{timeout:120000});
     // Exercise the actual browser canvas, not a mocked drawing surface.
     const visual=await page.evaluate(()=>{
       const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
