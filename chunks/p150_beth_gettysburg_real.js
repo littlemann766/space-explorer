@@ -1299,9 +1299,10 @@ function createAutoShop(THREE, opts) {
   const rise = 1.1;            // low-pitch sloped gable roof
   // weathered off-white painted cinderblock
   const weathered = L.cmu.white.clone();
-  weathered.color.set(0xdcd8cc);
+  weathered.color.set(0xe1d9bf);
+  L.materials.push(weathered);
   addBox(ctx, g, W + 0.08, 0.35, D + 0.08, L.foundation, 0, 0.175, 0, 2);
-  addBox(ctx, g, W, H - 0.35, D, weathered, 0, 0.35 + (H - 0.35) / 2, 0, 3.0);
+  addBox(ctx, g, W, H - 0.35, D, weathered, 0, 0.35 + (H - 0.35) / 2, 0, 0.8128);
   // weathering streaks near the base
   const stain = L.solid(0xbdb8aa, { roughness: 0.95 });
   addPlainBox(ctx, g, W + 0.02, 0.5, D + 0.02, stain, 0, 0.6, 0);
@@ -1317,7 +1318,7 @@ function createAutoShop(THREE, opts) {
     const z = s * (D / 2 + 0.01);
     for (let i = 0; i < n; i++) {
       const x = -W / 2 + (i + 0.5) * (W / n);
-      addWindow(ctx, g, 1.9, 1.5, (i % 3 === 1) ? steelDim : steel, x, 1.95, z, 'z', L.steelDark, 4, 3);
+      if (!(s === 1 && (i === 1 || i === 2))) addWindow(ctx, g, 1.9, 1.5, (i % 3 === 1) ? steelDim : steel, x, 1.95, z, 'z', L.steelDark, 4, 3);
       addWindow(ctx, g, 1.9, 1.5, (i % 4 === 2) ? steelDim : steel, x, 4.55, z, 'z', L.steelDark, 4, 3);
     }
   }
@@ -1349,6 +1350,25 @@ function createAutoShop(THREE, opts) {
     shed.position.set(sx, 0, sz - sd - 0.6);
     g.add(shed);
   }
+  // Weathered sectional workshop door, beneath the upper factory windows.
+  const bayX=-W/2+2*W/n, bayW=Math.min(4.2,W/n*1.6), bayH=3.5;
+  const doorMat=L.solid(0x575553,{roughness:0.96});
+  addPlainBox(ctx,g,bayW,bayH,0.12,doorMat,bayX,bayH/2,D/2+0.07);
+  for(let k=0;k<6;k++){
+    const panel=L.solid(k%2?0x686563:0x77736e,{roughness:0.96});
+    addPlainBox(ctx,g,bayW-0.12,bayH/6-0.035,0.04,panel,bayX,(k+0.5)*bayH/6,D/2+0.15);
+  }
+  // Raised masonry parapet on the street-facing end.
+  addBox(ctx,g,0.22,rise+0.2,D+0.1,weathered,ex-0.11,H+(rise+0.2)/2,0,0.8128);
+  // Open-sided covered extension at the rear; dimensions are visual estimates.
+  const aw=Math.min(8,W*0.25), az=D/2+1.6, ax=-ex+aw/2;
+  const canopy=addPlainBox(ctx,g,aw,0.15,3.5,L.roof.shingleDark,ax,3.8,az);
+  canopy.rotation.x=0.12;
+  for(let k=0;k<3;k++){
+    const x=ax-aw/2+0.15+k*(aw-0.3)/2;
+    addPlainBox(ctx,g,0.14,3.55,0.14,L.steelDark,x,1.775,az+1.55);
+  }
+  addPlainBox(ctx,g,aw,1.15,0.12,weathered,ax,0.575,az+1.55);
   g.userData.hero = 'auto_shop';
   g.userData.footprint = { width: W, depth: D };
   return groundAndFinish(ctx, g, 'hero_auto_shop');
