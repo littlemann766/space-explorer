@@ -4372,15 +4372,15 @@ function buildRoadMarkings(THREE, roads, rawElevFn, opts) {
       var lat = originLat + n / S.M_LAT;
       var lon = originLon + e / mLon;
       var baseY = (rawElevFn ? rawElevFn(lat, lon) : baseAlt) - baseAlt;
-      if (!state.grid) return baseY + S.DEFAULTS.roadClearanceM;
-
-      var gXZ = S.latLonToXZ(lat, lon, state.grid.originLat, state.grid.originLon);
-      var altOffset = state.grid.baseAlt - baseAlt;
-      var liftedInGrid = S.solveRoadRibbonPointY(gXZ.x, gXZ.z, baseY - altOffset, state.grid, {
-        halfWidth: 5.5,
-        roadClearanceM: S.DEFAULTS.roadClearanceM
-      });
-      return liftedInGrid + altOffset;
+      var grid=state.grid, clearance=S.DEFAULTS.roadClearanceM;
+      if(!grid)return baseY+clearance;
+      var gXZ=S.latLonToXZ(lat,lon,grid.originLat,grid.originLon);
+      if(grid.type==='polar' && Math.hypot(gXZ.x-grid.centerX,gXZ.z-grid.centerZ)>grid.maxRadius-2)return baseY+clearance;
+      if(grid.type!=='polar'&&(gXZ.x<grid.originX||gXZ.z<grid.originZ||gXZ.x>grid.originX+grid.width||gXZ.z>grid.originZ+grid.depth))return baseY+clearance;
+      var y=S.sampleTerrainTriangleY(grid,gXZ.x,gXZ.z)+grid.baseAlt-baseAlt;
+      // Sample the terrain directly underneath rather than lifting the road toward the surrounding hills.
+      if(!Number.isFinite(y)||Math.abs(y-baseY)>3)return baseY+clearance;
+      return Math.max(baseY,y)+clearance;
     };
   }
 
@@ -4396,12 +4396,14 @@ function buildRoadMarkings(THREE, roads, rawElevFn, opts) {
     return (window.P102 && P102.vec && P102.vec.roads) ? P102.vec.roads : [];
   }
   function solveSolidGroundHook(lat, lon, vehicleAlt, currentLayer) {
-    return S.solveSolidWorldGroundY(lat, lon, {
-      rawElevFn: solidRawElevFn(),
-      roads: solidRoads(),
-      vehicleY: vehicleAlt,
-      currentLayer: currentLayer
+    var res=S.solveSolidWorldGroundY(lat, lon, {
+      rawElevFn: solidRawElevFn(), roads: solidRoads(), vehicleY: vehicleAlt, currentLayer: currentLayer
     });
+    if(res&&res.layer===0&&res.source!=='ramp_deck'&&window.P123&&P123.sampleAsphaltY){
+      var y=P123.sampleAsphaltY(lat,lon);
+      if(Number.isFinite(y)){res.y=y;res.roadDeckY=y;res.onRoad=true;res.source='rendered_road_surface';}
+    }
+    return res;
   }
   function sanitizeTerrainYHook(lat, lon, rawElevFn) {
     return S.sanitizeTerrainY(lat, lon, { rawElevFn: rawElevFn || solidRawElevFn() });
