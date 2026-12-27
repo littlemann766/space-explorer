@@ -224,7 +224,9 @@ test('bridge mesh follows solved deck heights and shares mitered curved joints',
   assert(Math.abs(bridge3dScope.P154.bridgeProfileAt(p,0,5/m,m)-72.5)<.001);
   assert.equal(bridge3dScope.P154.bridgeProfileAt(p,0,20/m,m),75);
   const joints=bridge3dScope.P154.joinBridgeEdges([{x:0,z:0},{x:10,z:0},{x:10,z:10}]);
-  assert(Math.abs(joints[1].nx+1)<.001);assert(Math.abs(joints[1].nz-1)<.001);
+  const corner=1.35/Math.sqrt(2);
+  assert(Math.abs(joints[1].nx+corner)<.001);assert(Math.abs(joints[1].nz-corner)<.001);
+  assert(Math.hypot(joints[1].nx,joints[1].nz)<=1.350001);
   assert.equal(joints[0].nz,1);assert.equal(joints[2].nx,-1);
 });
 const rail=source('chunks/p153_railroads_trains.js');
