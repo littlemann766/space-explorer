@@ -1282,8 +1282,10 @@ function appendCurbSidewalkVerge(buckets, curve, elevFn, opts) {
       if (hasSidewalk) {
         var sw0e = a.e + oeA * (CURB_LIP_W + sidewalkW), sw0n = a.n + onA * (CURB_LIP_W + sidewalkW);
         var sw1e = b.e + oeB * (CURB_LIP_W + sidewalkW), sw1n = b.n + onB * (CURB_LIP_W + sidewalkW);
-        var ysw0 = elevFn(sw0e, sw0n) + Y_CURB_TOP;
-        var ysw1 = elevFn(sw1e, sw1n) + Y_CURB_TOP;
+        var rawSw0=elevFn(sw0e,sw0n),rawSw1=elevFn(sw1e,sw1n);
+        var maxCross=sidewalkW*.08;
+        var ysw0=Number.isFinite(rawSw0)?Math.max(yc0-maxCross,Math.min(yc0+maxCross,rawSw0+Y_CURB_TOP)):yc0;
+        var ysw1=Number.isFinite(rawSw1)?Math.max(yc1-maxCross,Math.min(yc1+maxCross,rawSw1+Y_CURB_TOP)):yc1;
         var sw0 = [sw0e, ysw0, -sw0n], sw1 = [sw1e, ysw1, -sw1n];
         var v0 = s0 / 3.0, v1 = s1 / 3.0;
         if (side > 0) {
@@ -1292,8 +1294,8 @@ function appendCurbSidewalkVerge(buckets, curve, elevFn, opts) {
           addQuad(buckets.sidewalk, ct0, ct1, sw1, sw0, upN, upN, upN, upN, [0, v0], [0, v1], [1, v1], [1, v0]);
         }
         // Outer back-drop skirt down to terrain so sidewalk never floats on sloped hills
-        var sk0 = [sw0e, elevFn(sw0e, sw0n) - 0.08, -sw0n];
-        var sk1 = [sw1e, elevFn(sw1e, sw1n) - 0.08, -sw1n];
+        var sk0 = [sw0e, Math.min(ysw0-.02,Number.isFinite(rawSw0)?rawSw0-.08:ysw0-.08), -sw0n];
+        var sk1 = [sw1e, Math.min(ysw1-.02,Number.isFinite(rawSw1)?rawSw1-.08:ysw1-.08), -sw1n];
         var outA = [oeA, 0, -onA], outB = [oeB, 0, -onB];
         if (side > 0) {
           addQuad(buckets.curb, sk0, sk1, sw1, sw0, outA, outB, outB, outA, [s0 * 0.5, 0], [s1 * 0.5, 0], [s1 * 0.5, 0.7], [s0 * 0.5, 0.7]);
