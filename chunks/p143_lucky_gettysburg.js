@@ -11,7 +11,7 @@
    Hero: 1629 N Gettysburg Ave, Dayton, OH 45417 (39.7693599, -84.2545051)
    Sources: OSM Building Footprints, Esri PointAddress Geocoder, Esri World Imagery z=18 */
 
-const PACK_VERSION = "1.0.0";
+const PACK_VERSION = "1.0.1";
 
 const AREA_CENTER = Object.freeze({
   lat: 39.7693599,
@@ -952,11 +952,16 @@ const BUILDINGS = [
 ];
 
 /* Paved parking lots & shared driveway aprons (grounded to terrain +0.05m with curbs) */
+function localPavedPad(id,x,z,w,d) {
+  return {id,lat:AREA_CENTER.lat-z/111132,lon:AREA_CENTER.lon+x/(111320*Math.cos(AREA_CENTER.lat*Math.PI/180)),w,d,rotDeg:0,mat:"asphalt",curbs:false};
+}
 const PAVED_PADS = [
   // Shared asphalt parking lot south of 1627 H&L Market + access drive back to 1629 Hero
   { id: "pad_1627_1629_lot", lat: 39.769155, lon: -84.253975, w: 46.0, d: 30.0, rotDeg: -1.2, mat: "asphaltStriped" },
-  // 1629 Hero east/south apron connecting to 1627 lot
-  { id: "pad_1629_drive", lat: 39.769265, lon: -84.254325, w: 30.0, d: 11.5, rotDeg: -1.2, mat: "asphalt", curbs: false },
+  // Corrected real-look layout: drive behind the brick house, with a spur north of the blue building.
+  localPavedPad("pad_1637_rear_drive",33.6,-25.5,26.4,24),
+  localPavedPad("pad_1637_drive_to_ave",60.7,-35.2,27.8,4.6),
+  localPavedPad("pad_1629_north_spur",11.5,-24.7,18,25.4),
   // 1601 Just For You Laundromat east parking lot
   { id: "pad_1601_lot", lat: 39.768735, lon: -84.253745, w: 21.0, d: 33.0, rotDeg: -1.2, mat: "asphaltStriped" },
   // 1655 Clark Gas concrete forecourt
@@ -2353,7 +2358,8 @@ var LuckyGettysburgAreaPack = {
   version: PACK_VERSION,
   center: AREA_CENTER,
   buildArea: buildArea,
-  getFootprints: getFootprints
+  getFootprints: getFootprints,
+  getPavedPads: function(){return PAVED_PADS.map(function(p){return Object.assign({},p);});}
 };
 
   if (typeof global !== "undefined") {

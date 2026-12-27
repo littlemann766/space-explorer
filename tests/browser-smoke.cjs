@@ -40,6 +40,33 @@ const server=http.createServer((req,res)=>{
     assert.equal(visual.count,1);assert.equal(visual.centerAlpha,255);assert.equal(visual.outsideAlpha,0);
     assert(visual.colors>1,'road aggregate has no visible color variation');
     assert.equal(visual.season,'winter_bare');assert.equal(visual.roof,'function');
+    // Real model meshes: verify there is no phantom wall across a driveway,
+    // and the blue building's true walls (not its oversized map envelope).
+    await page.waitForFunction(()=>window.LuckyGettysburgAreaPack&&typeof LuckyGettysburgAreaPack.getPavedPads==='function'&&window.BethGettysburgRealLookPack&&typeof P107.sweepWallBox==='function'&&typeof P162.wallSlice==='function',{},{timeout:120000});
+    const physical=await page.evaluate(()=>{
+      const code=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(code!=='ready')throw Error(code);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const root=new T.Group(),building=new T.Group();root.add(building);
+      const material=new T.MeshStandardMaterial();
+      // Two structures, separated by a 6m-wide opening. Overhead roof is not
+      // in contact with a ground-level car; no imaginary wall spans the gap.
+      for(const x of [-5,5]){const m=new T.Mesh(new T.BoxGeometry(4,4,8),material);m.position.set(x,2,0);building.add(m);}
+      const roof=new T.Mesh(new T.BoxGeometry(14,.2,8),material);roof.position.y=4.1;building.add(roof);
+      const walls=P162.wallSlice(root,building,.84);
+      const hit=P107.sweepWallBox(-5,-10,0,20,0,1,.94,2.4,walls);
+      const air=P107.sweepWallBox(0,-10,0,20,0,1,.94,2.4,walls);
+      const scene=new T.Scene();scene.add(root);
+      P162.registerFallback(root,building,{pts:[[0,0],[0,14/111320],[8/111132,14/111320],[8/111132,0]],h:4},0,0,0);
+      const blue=BethGettysburgRealLookPack.createBlockBuilding(T,'hero_1629_gettysburg',{heroTrees:false});
+      const blueRoot=new T.Group();blueRoot.add(blue);const blueWalls=P162.wallSlice(blueRoot,blue,.84);
+      const bb=blue.userData.footprint;const blueHit=P107.sweepWallBox(0,bb.depth/2+10,0,-20,0,-1,.94,2.4,blueWalls);
+      const pad=LuckyGettysburgAreaPack.getPavedPads(),c=LuckyGettysburgAreaPack.center,spur=pad.find(p=>p.id==='pad_1629_north_spur');
+      return {walls:walls.length,hit:hit&&hit.wallY,air:!!air,blueDepth:bb.depth,blueHit:blueHit&&blueHit.wallY,oldPad:pad.some(p=>p.id==='pad_1629_drive'),spurNorth:(spur.lat-c.lat)*111132,registered:root._impactRecords.size};
+    });
+    assert(physical.walls>=8);assert(Math.abs(physical.hit+4)<.05);assert.equal(physical.air,false);
+    assert(physical.blueDepth<12);assert(Math.abs(physical.blueHit-physical.blueDepth/2)<.7);
+    assert.equal(physical.oldPad,false);assert(Math.abs(physical.spurNorth-24.7)<.001);assert.equal(physical.registered,1);
+    console.log('PASS actual model wall slices, open passage, blue building, corrected driveway');
     // A real WebGL render compiles the new material; verify the shaders
     // and raster output, plus the contact-shadow texture and mapped biome.
     const render=await page.evaluate(()=>{
@@ -64,7 +91,7 @@ const server=http.createServer((req,res)=>{
     });
     assert.equal(render.shadowCount,1);assert(render.inside>render.edge&&render.edge>render.outside);assert.equal(render.outside,0);
     assert.equal(render.shaderError,'');assert(render.colors>3);assert(render.matte<.2);assert.equal(render.biome,'desert');
-    assert.equal(render.release,'20261227-grounded-world-2');
+    assert.equal(render.release,'20261227-wall-contact-3');
     assert.deepEqual(errors,[]);
     console.log('PASS browser startup, chunk initialization, finite ship position');
   }finally{if(browser)await browser.close();server.close();}
