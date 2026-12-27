@@ -310,6 +310,34 @@ const server=http.createServer((req,res)=>{
     });
     assert(props.shattered&&!props.visible&&props.count>=26&&props.remaining===0&&props.meshPreserved>0);
     console.log('PASS actual bench mesh shatters into visible wood and metal fragments without a ghost collider');
+    // A public works repair must restore the real damaged pole and persist
+    // across model reconstruction, rather than only paying the player.
+    await page.waitForFunction(()=>window.P164&&P164.state&&P162.repairPublicWorksObject,{},{timeout:120000});
+    const publicWorks=await page.evaluate(()=>{
+      const code=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(code!=='ready')throw Error(code);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const root=new T.Group(),group=new T.Group();root.add(group);
+      const lat=38,lon=-85,ml=111320*Math.cos(lat*Math.PI/180),key='streetlight:osm:999999991';
+      const old=[P128._lampGrp,P129.poleCandidateClear,P162.sampleWalkableGround];
+      P128._lampGrp=group;P129.poleCandidateClear=()=>true;P162.sampleWalkableGround=()=>100;
+      function fixture(){
+        const m=new T.Group();m.rotation.y=.4;group.add(m);
+        m.add(new T.Mesh(new T.CylinderGeometry(.1,.15,6,8),new T.MeshStandardMaterial()));
+        P162.objectIndex(group,lat,lon,ml,100,[{x:0,y:0,lo:0,hi:6,radius:.15,source:'streetlight',model:m,propKey:key}]);return m;
+      }
+      try{
+        const model=fixture(),rest=model.quaternion.clone(),pole=P162.barrierCandidates(lat,lon,3,100,2).find(b=>b.model===model);
+        if(!pole)throw Error('missing lamp collider');
+        P162.hitProp(pole,{nx:-1,ny:0},{mass:2500,kind:'car'},16);
+        const broken=model._p162Broken,offered=P162.publicWorksObjects({lat,lon},10).find(a=>a.key===key);
+        const restored=P162.repairPublicWorksObject(key),upright=model.quaternion.angleTo(rest)<.00001&&model.visible&&!model._p162Broken;
+        group.remove(model);const reloaded=fixture(),afterReload=P162.publicWorksObjects({lat,lon},10).find(a=>a.key===key);
+        P129.poleCandidateClear=()=>false;const invalid=P162.repairPublicWorksObject(key);
+        return {broken,offered:offered&&offered.damaged,restored,upright,reloaded:!!afterReload&&!afterReload.damaged&&!reloaded._p162Broken,invalid};
+      }finally{[P128._lampGrp,P129.poleCandidateClear,P162.sampleWalkableGround]=old;root.remove(group);}
+    });
+    assert(publicWorks.broken&&publicWorks.offered&&publicWorks.restored&&publicWorks.upright&&publicWorks.reloaded&&!publicWorks.invalid,JSON.stringify(publicWorks));
+    console.log('PASS public works restores a damaged actual lamp collider and clean reload; invalid siting cannot be repaired');
     // Verify selective deformation of a real batched tree mesh and no
     // change to its neighbouring tree. Heavy equipment exposes a root plate.
     const trees=await page.evaluate(()=>{

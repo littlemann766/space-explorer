@@ -730,5 +730,6 @@ test('aerial imagery gradually blends across its activation band and zoom does n
   assert.equal(p.highAltZoomFor(3100,11),11);assert.equal(p.highAltZoomFor(2800,11),12);
 });
 test('worldwide roadside, pavement, railroad and foundation fixtures',()=>{require('./roadside-regression.cjs');});
+test('public works dispatch and persistent job progression',()=>{require('./public-works-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;
