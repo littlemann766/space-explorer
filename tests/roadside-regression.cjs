@@ -194,4 +194,66 @@ test('rail head is just above actual asphalt even when road differs from terrain
 test('skew rail crossing remains flush across entire carriageway, including approach blend',()=>{const a=Array.from({length:31},(_,i)=>({x:i*3,z:0,s:i*3,g:0,y:0}));r.P153.lowerGradeCrossing(a,{s:45,roadW:12,rdx:Math.sqrt(3),rdz:1},()=>0.1);assert(Math.abs(a[12].y+.665-.155)<1e-8);assert.equal(a[0].y,0);assert(a[8].y<0&&a[8].y>a[12].y);});
 const earcutLiteral=bld.match(/var EARCUT = ("(?:[^"\\]|\\.)*");/)[1];const em={exports:{}};new Function('module',JSON.parse(earcutLiteral))(em);const bc=scope({EXT:4096,earcut:em.exports});run(bc,bld.slice(bld.indexOf('function area('),bld.indexOf('function addPoly('))+bld.slice(bld.indexOf('/* ---------- geometry ---------- */'),bld.indexOf('/* ---------- satellite roof pictures ---------- */')));
 test('large buildings remain grounded on sloped/uneven DEM, explicit elevated parts still lift',()=>{const N=41,half=330,e=new Float32Array(N*N);for(let j=0;j<N;j++)for(let i=0;i<N;i++)e[j*N+i]=Math.max(0,(i-20)*1.2);const msg={cx:0,cy:0,lat:0,lon:0,half,en:N,elev:e,lod:0,roads:[],excl:[]};const b={r:[[[420,420],[650,420],[650,650],[420,650]]],h:14,fl:4,mh:0,cls:'apartments',sub:'',fm:'',fc:'',rs:'flat',rh:0,seed:3,id:'fixture'};const g=bc.build(msg,[b],'synthetic');assert(g.foot.m.length);assert(g.foot.m[4]<1.25,`floor ${g.foot.m[4]}`);assert(g.foot.span[0]<0);const elevated=bc.build(msg,[{...b,mh:5}],'synthetic');assert(elevated.foot.span[0]>4.9);});
+// Visible building footprints drive mesh clipping and graph clearance.
+const wall=(x0,z0,x1,z1,extra={})=>({lat:0,lon:0,ml:ML,h:12,rings:[[[x0,-z0],[x1,-z0],[x1,-z1],[x0,-z1]]],...extra});
+test('raised sidewalk narrows against a protruding wall and keeps its walkable edge',()=>{
+  const clear=c.P162.makeWalkBuildingIndex([wall(5.4,-6,9,6)],0,0,ML,()=>100,0,0,65);
+  const data=sidewalkData([main()],[],{buildingClear:clear});
+  assert(data.trimmed>0);assert(Number.isFinite(raised(data,4.8,0)));assert(Number.isNaN(raised(data,5.6,0)));assert(Number.isFinite(raised(data,5.6,15)));
+  const graph=c.P162.buildPedestrianGraph(data,[],{radius:65,roadClear:(x,z)=>Math.abs(x)-4,blocked:(x,z)=>clear(x,z)<.3});
+  assert(reachable(graph,nearNode(graph,5,12),nearNode(graph,5,-12)),'valid narrow sidewalk disconnected');
+  assert(graph.nodes.every(n=>clear(n.x,n.z)>=.3));
+});
+test('a wall fully covering the sidewalk cuts both the visible mesh and walking route',()=>{
+  const clear=c.P162.makeWalkBuildingIndex([wall(4,-4,8,4)],0,0,ML,()=>100,0,0,65);
+  const data=sidewalkData([main()],[],{buildingClear:clear});assert(Number.isNaN(raised(data,5,0)));
+  const graph=c.P162.buildPedestrianGraph(data,[],{radius:65,roadClear:(x,z)=>Math.abs(x)-4,blocked:(x,z)=>clear(x,z)<.3});
+  assert(!reachable(graph,nearNode(graph,5,12),nearNode(graph,5,-12)));
+  assert(Number.isFinite(raised(data,-5,0)));
+});
+test('building index respects courtyard holes, elevated building parts and rendered origin',()=>{
+  const b=wall(-9,-9,9,9);b.rings.push([[-3,-3],[3,-3],[3,3],[-3,3]]);
+  const p=c.P162.makeWalkBuildingIndex([b],0,0,ML,()=>0,0,0,65);
+  assert(p(0,0)>2.9&&p(4,0)<0);assert(p(3.2,0)<0);assert(p(20,0)>0);
+  const elevated=c.P162.makeWalkBuildingIndex([wall(-2,-2,2,2,{groundAlt:6})],0,0,ML,()=>0,0,0,65);
+  assert(elevated(0,0)>0);
+  const old=c.P162.collisionFrame;c.P162.collisionFrame=()=>({lat:0,lon:10/ML,ml:ML,mLat:M,base:0});
+  const shifted=c.P162.makeWalkBuildingIndex([wall(-2,-2,2,2)],0,0,ML,()=>0,0,0,65);
+  c.P162.collisionFrame=old;assert(shifted(10,0)<0&&shifted(0,0)>0);
+});
+test('a mapped footway joins concrete without cutting the raised sidewalk as a road would',()=>{
+  const rd=main(),foot=road([5,0],[20,0],2,{cls:'footway',_osmWidth:2});
+  setRoads([rd,foot]);const ints=[];c.P162.drawRoadMask(canvas(),512,100,c.P102.vec,0,0,false,ints);
+  const clear=(x,z,skip)=>c.P129.pavementClearance(-z/M,x/ML,skip,true);
+  const data=c.P162.buildSidewalkData(ints,{radius:65,ground:()=>100,clearance:clear});
+  assert(Math.abs(c.P162.sampleSidewalkLocal(data,5,0)-100.153)<1e-6);
+  const graph=c.P162.buildPedestrianGraph(data,ints.paths,{radius:65,roadClear:clear});
+  assert(reachable(graph,nearNode(graph,5,12),nearNode(graph,16,0)));
+});
+test('projected ramp descriptors include unmarked nodes but no graph/paint crossing for them',()=>{
+  setRoads([main()]);const ints=[],old=c.P116;c.P116={signals:[{id:91,kind:'crossing',marked:false,lat:0,lon:0,axisDeg:0}]};
+  try{c.P162.drawRoadMask(canvas(),512,100,c.P102.vec,0,0,false,ints);}finally{c.P116=old;}
+  assert.equal(ints.crossings.length,0);assert.equal(ints.rampCrossings.length,1);
+  const data=c.P162.buildSidewalkData(ints,{radius:65,ground:()=>0,clearance:(x,z)=>Math.abs(x)-4,crossings:ints.rampCrossings});
+  assert(Math.abs(c.P162.sampleSidewalkLocal(data,5,0)-.033)<1e-7);
+});
+const entrancescope=scope({P162:{canEnter:b=>!b.collapsed}});
+run(entrancescope,impact.slice(impact.indexOf('/* P162 interiors:')));
+const In=entrancescope.P162,entry=(x,y,tags)=>crossScope.P116.entranceRecord({id:42,lat:y/M,lon:x/ML,tags});
+test('entrance survey preserves restrictions, exit-only nodes and upper-floor data',()=>{
+  assert(entry(0,0,{entrance:'main'}).usable);assert(!entry(0,0,{entrance:'yes',access:'private'}).usable);
+  assert(!entry(0,0,{entrance:'exit'}).usable);assert(!entry(0,0,{entrance:'yes',level:'1'}).usable);
+  assert(!entry(0,0,{entrance:'yes',layer:'-1'}).usable);assert(entry(0,0,{entrance:'yes',level:'0;1'}).usable);
+});
+test('mapped entrance must be close to the visible facade and reached from a safe approach',()=>{
+  const b=wall(-6,-12,6,0),e=entry(0,0,{entrance:'main'});
+  const q=In.interiorEntry(b,-1/M,0,{entrances:[e],approachClear:()=>true});
+  assert(q&&q.mapped&&q.entranceId===42&&q.p[1]>.5&&q.landingLat<0);
+  assert.equal(In.interiorEntry(b,-1/M,5/ML,{entrances:[e]}),null,'arbitrary wall entry on mapped building');
+  assert.equal(In.interiorEntry(b,-1/M,0,{entrances:[e],approachClear:()=>false}),null);
+  assert.equal(In.interiorEntry(b,-1/M,0,{entrances:[e],landingClear:()=>false}),null);
+  assert.equal(In.interiorEntry(b,-1/M,0,{entrances:[entry(0,0,{entrance:'exit'})]}),null);
+  const fallback=In.interiorEntry(b,-1/M,0,{entrances:[]});assert(fallback&&!fallback.mapped);
+  assert.equal(In.interiorEntry({...b,collapsed:true},-1/M,0,{entrances:[e]}),null);
+});
 console.log(`${checks} roadside regression checks passed`);

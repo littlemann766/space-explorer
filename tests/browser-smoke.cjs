@@ -401,13 +401,26 @@ const server=http.createServer((req,res)=>{
       const yieldRule=P141.pedestrianYieldRule({lat:-20/111132,lon:1/111320,hdg:0,spd:10,length:4.8},[{waitingCrossing:cross,crossRequest:true}]);
       person.pause=0;const commits=P141.pedAdvance(zebraNav,person,.1,()=>true,()=>true)&&!!person.crossing;
       let zebraPixels=0;const rgba=zebraCtx.getImageData(117,125,22,7).data;for(let i=0;i<rgba.length;i+=4)if(rgba[i]>180&&rgba[i+1]>180&&rgba[i+2]>180&&rgba[i+3]>200)zebraPixels++;
+      // Real mesh triangles and walking graph must stop at a wall rather
+      // than leave floating/hidden concrete under its footprint.
+      const wall={lat:0,lon:0,ml:111320,rings:[[[5.4,-8],[9,-8],[9,8],[5.4,8]]],h:12};
+      const wallClear=P162.makeWalkBuildingIndex([wall],0,0,111320,()=>0,0,0,40);
+      const clipped=P162.buildSidewalkData(intervals,{radius:40,ground:()=>0,clearance:clear,buildingClear:wallClear});
+      const clippedWalk=P162.makeSidewalkMesh();
+      clippedWalk.geometry.setAttribute('position',new T.Float32BufferAttribute(clipped.positions,3));
+      clippedWalk.geometry.setAttribute('color',new T.Float32BufferAttribute(clipped.colors,3));
+      clippedWalk.geometry.setAttribute('uv',new T.Float32BufferAttribute(clipped.uv,2));clippedWalk.geometry.computeVertexNormals();clippedWalk.visible=true;scene.add(clippedWalk);scene.updateMatrixWorld(true);
+      const clippedRay=new T.Raycaster(new T.Vector3(4.8,2,0),new T.Vector3(0,-1,0)),clippedHits=clippedRay.intersectObject(clippedWalk);
+      const coveredRay=new T.Raycaster(new T.Vector3(5.6,2,0),new T.Vector3(0,-1,0)),coveredHits=coveredRay.intersectObject(clippedWalk);
+      const trimmedY=P162.sampleSidewalkLocal(clipped,4.8,0),trimmedRay=clippedHits.length?clippedHits[0].point.y:null,trimOK=clipped.trimmed>0&&coveredHits.length===0&&!Number.isFinite(P162.sampleSidewalkLocal(clipped,5.6,0));
+      renderer.render(scene,camera);scene.remove(clippedWalk);clippedWalk.geometry.dispose();clippedWalk.material.dispose();
       renderer.render(scene,camera);let data=new Uint8Array(4*64*64);renderer.getContext().readPixels(0,0,64,64,renderer.getContext().RGBA,renderer.getContext().UNSIGNED_BYTE,data);
       const colors=new Set();for(let i=0;i<data.length;i+=4)colors.add(data[i]+','+data[i+1]+','+data[i+2]);
       geometry.dispose();renderer.dispose();renderer.forceContextLoss();
-      return {shadowCount,inside,edge,outside,shaderError,walkRay,walkQuery,ramp,moved,footY,ny,noLanePath,zebraPixels,crossId:cross.id,waits,commits,yields:!!yieldRule&&yieldRule.maxTravel>0,navNodes:nav.nodes.length,colors:colors.size,matte:material.envMapIntensity,biome:P129.terrainBiomeKey(24,30,150),release:__SE_RELEASE};
+      return {shadowCount,inside,edge,outside,shaderError,walkRay,walkQuery,ramp,moved,footY,ny,noLanePath,trimOK,trimmedY,trimmedRay,zebraPixels,crossId:cross.id,waits,commits,yields:!!yieldRule&&yieldRule.maxTravel>0,navNodes:nav.nodes.length,colors:colors.size,matte:material.envMapIntensity,biome:P129.terrainBiomeKey(24,30,150),release:__SE_RELEASE};
     });
     assert.equal(render.shadowCount,1);assert(render.inside>render.edge&&render.edge>render.outside);assert.equal(render.outside,0);
-    assert.equal(render.shaderError,'');assert(render.walkRay!==null&&Math.abs(render.walkRay-render.walkQuery)<.0001&&Math.abs(render.walkQuery-.153)<.001&&Math.abs(render.ramp-.033)<.001,JSON.stringify(render));console.log('PASS actual raised sidewalk shader, curb ramp and triangle raycast agree');assert(render.moved&&render.noLanePath&&render.navNodes>10&&Math.abs(render.footY-render.ny)<.002,JSON.stringify(render));console.log('PASS NPC advances on the real sidewalk graph with model soles at the rendered curb height');assert(render.crossId==='88'&&render.zebraPixels>10&&render.waits&&render.commits&&render.yields,JSON.stringify(render));console.log('PASS mapped zebra paint and walking graph agree with curb waiting and vehicle yielding');assert(render.colors>3);assert(render.matte<.2);assert.equal(render.biome,'desert');
+    assert.equal(render.shaderError,'');assert(render.walkRay!==null&&Math.abs(render.walkRay-render.walkQuery)<.0001&&Math.abs(render.walkQuery-.153)<.001&&Math.abs(render.ramp-.033)<.001,JSON.stringify(render));console.log('PASS actual raised sidewalk shader, curb ramp and triangle raycast agree');assert(render.moved&&render.noLanePath&&render.navNodes>10&&Math.abs(render.footY-render.ny)<.002,JSON.stringify(render));console.log('PASS NPC advances on the real sidewalk graph with model soles at the rendered curb height');assert(render.crossId==='88'&&render.zebraPixels>10&&render.waits&&render.commits&&render.yields,JSON.stringify(render));console.log('PASS mapped zebra paint and walking graph agree with curb waiting and vehicle yielding');assert(render.trimOK&&render.trimmedRay!==null&&Math.abs(render.trimmedY-render.trimmedRay)<.0001,JSON.stringify(render));console.log('PASS trimmed sidewalk mesh and height query terminate at the building wall');assert(render.colors>3);assert(render.matte<.2);assert.equal(render.biome,'desert');
     const elevationWrap=await page.evaluate(()=>{
       const lat=39.77,lon=-84.25;
       const a=P108.getRawElevAt(lat,lon),b=P108.getRawElevAt(lat,lon+360);
