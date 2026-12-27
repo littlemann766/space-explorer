@@ -106,6 +106,30 @@ const server=http.createServer((req,res)=>{
     });
     assert(bridgeSurface.covered>100&&bridgeSurface.clear>100&&bridgeSurface.failures===0,JSON.stringify(bridgeSurface));
     console.log('PASS bridge floor queries match raycast hits on the actual mitered, sloped triangles');
+    await page.waitForFunction(()=>window.P127&&typeof P127.buildSeasonalRegionalTrees==='function'&&window.BethWorldPerfect,{},{timeout:120000});
+    const forest=await page.evaluate(()=>{
+      const result=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(result!=='ready')throw Error(result);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const lat=39.75,lon=-84.2,ml=111320*Math.cos(lat*Math.PI/180),ll=(x,y)=>[lat+y/111132,lon+x/ml],rect=(a,b,c,d)=>[ll(a,b),ll(c,b),ll(c,d),ll(a,d)];
+      const poly={rings:[rect(-60,-60,60,60),rect(-10,-10,10,10)]},parking={pts:rect(25,25,55,55)};
+      const old={vec:P102.vec,tier:P109.performanceTier,samples:P127._treeSamples,water:P154.queryWater,clear:P153.treeClear,inBuilding:P161.inBuilding};
+      let model;
+      try{
+        P102.vec={woodlands:[poly],roads:[],buildings:[],parkings:[parking],trees:[],waters:[]};
+        P109.performanceTier='low';P154.queryWater=()=>({over:false});P153.treeClear=()=>false;P161.inBuilding=()=>false;
+        model=P127.buildSeasonalRegionalTrees(T,lat,lon,ml,100,()=>100,[],{season:'summer',snowCover:0});
+        const points=P127._treeSamples,known=points.filter(p=>p.source==='woodland_polygon');
+        const index=P127.woodlandGrid([poly],lat,lon,ml,340);
+        const clear=points.every(p=>!(p.e>25&&p.e<55&&p.n>25&&p.n<55));
+        return {count:points.length,known:known.length,inside:known.every(p=>P127.woodlandContains(index,p.e,p.n)),
+          clear,finite:points.every(p=>Number.isFinite(p.gy)&&Math.abs(p.gy)<.2),rendered:!!model};
+      }finally{
+        if(model)P127.disposeOwnedLiving(model);
+        P102.vec=old.vec;P109.performanceTier=old.tier;P127._treeSamples=old.samples;P154.queryWater=old.water;P153.treeClear=old.clear;P161.inBuilding=old.inBuilding;
+      }
+    });
+    assert(forest.rendered&&forest.known>15&&forest.count<=55&&forest.inside&&forest.clear&&forest.finite,JSON.stringify(forest));
+    console.log('PASS mapped woodland creates grounded tree models, respects holes and parking footprints, and stays within the low-tier budget');
     // Actual lightweight NPC geometry, not only the appearance selector.
     await page.waitForFunction(()=>window.BethCharacterAvatarPack&&typeof BethCharacterAvatarPack.pedestrianLook==='function'&&window.P141&&typeof P141.pedRoadIndex==='function',{},{timeout:120000});
     const people=await page.evaluate(()=>{

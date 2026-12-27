@@ -594,5 +594,60 @@ test('flora refresh disposes only owned GPU resources without invalidating share
   flora.P127.disposeOwnedLiving(group);assert.equal(own,1);assert.equal(material,1);assert.equal(shared,0);
 });
 
+const mvtSrc=source('chunks/p102_livesky.js'),mvtScope=scope({DEG:Math.PI/180,TextDecoder});
+run(mvtScope,mvtSrc.slice(mvtSrc.indexOf('function tileToLatLon('),mvtSrc.indexOf('function getTileTemplate(')));
+function pbVar(n){const out=[];while(n>=128){out.push((n%128)|128);n=Math.floor(n/128);}out.push(n);return out;}
+const pbField=(n,a)=>[...pbVar(n*8+2),...pbVar(a.length),...a];
+const pbNum=(n,a)=>[...pbVar(n*8),...pbVar(a)];
+function forestTile(){
+  const rings=[[[20,20],[4070,20],[4070,4070],[20,4070]],[[1950,1950],[1950,2150],[2150,2150],[2150,1950]]];
+  let x=0,y=0,g=[];
+  const zig=n=>n<0?-2*n-1:2*n;
+  for(const ring of rings){
+    g.push(9,...pbVar(zig(ring[0][0]-x)),...pbVar(zig(ring[0][1]-y)));[x,y]=ring[0];
+    g.push(((ring.length-1)<<3)|2);
+    for(const p of ring.slice(1)){g.push(...pbVar(zig(p[0]-x)),...pbVar(zig(p[1]-y)));[x,y]=p;}
+    g.push(15);
+  }
+  const feature=[...pbField(2,[0,0]),...pbNum(3,3),...pbField(4,g)];
+  const layer=[...pbField(1,Buffer.from('landcover')),...pbField(2,feature),...pbField(3,Buffer.from('class')),...pbField(4,pbField(1,Buffer.from('wood'))),...pbNum(5,4096),...pbNum(15,2)];
+  return Uint8Array.from(pbField(3,layer)).buffer;
+}
+test('woodland source MVT preserves the full polygon including an inner clearing',()=>{
+  const tile=mvtScope.parseMvtTile(forestTile(),8192,8192,14);
+  assert.equal(tile.woodlands.length,1);assert.equal(tile.woodlands[0].src,'osm_mvt');
+  assert.equal(tile.woodlands[0].rings.length,2);
+  assert(tile.trees.length<=180&&tile.trees.every(t=>t.source==='woodland'));
+  const center=mvtScope.tileToLatLon(8192.5,8192.5,14),ml=111320*Math.cos(center.lat*Math.PI/180);
+  const grid=flora.P127.woodlandGrid(tile.woodlands,center.lat,center.lon,ml,340);
+  assert.equal(grid.count,1);assert(!flora.P127.woodlandContains(grid,0,0));assert(flora.P127.woodlandContains(grid,150,0));
+  const sites=flora.P127.mappedWoodlandSites(grid,center.lat,center.lon,ml,340,120);
+  assert.equal(sites.length,120);assert(sites.every(t=>flora.P127.woodlandContains(grid,t.e,t.n)));
+  assert(sites.filter(t=>t.d>115*115).length>=35);
+});
+test('local forest sampling is bounded, dense nearby, and spreads surviving trees into the distance',()=>{
+  const ll=(x,y)=>[y/111132,x/111320],poly={rings:[[ll(-400,-400),ll(400,-400),ll(400,400),ll(-400,400)]]};
+  const grid=flora.P127.woodlandGrid([poly],0,0,111320,340);
+  let checks=0;
+  const selected=flora.P127.mappedWoodlandSites(grid,0,0,111320,340,100,q=>{checks++;return Math.abs(q.e)>5&&Math.abs(q.n)>5;});
+  assert.equal(selected.length,100);assert(checks<=600);assert(selected.every(q=>Math.abs(q.e)>5&&Math.abs(q.n)>5));
+  assert(selected.some(q=>q.d<30*30));assert(selected.some(q=>q.d>250*250));
+  const original=flora.P127.mappedWoodlandSites(grid,0,0,111320,340,100);
+  assert.equal(JSON.stringify(original),JSON.stringify(flora.P127.mappedWoodlandSites(grid,0,0,111320,340,100)));
+  const grid2=flora.P127.woodlandGrid([poly],.00015,0,111320,340);
+  const shifted=flora.P127.mappedWoodlandSites(grid2,.00015,0,111320,340,100);
+  const ids=new Set(original.map(q=>q.lat.toFixed(8)+'/'+q.lon.toFixed(8)));
+  assert(shifted.filter(q=>ids.has(q.lat.toFixed(8)+'/'+q.lon.toFixed(8))).length>20);
+});
+test('woodland holes, multiple islands and buffered duplicate polygons are respected',()=>{
+  const ll=(x,y)=>[y/111132,x/111320],rect=(x0,y0,x1,y1)=>[ll(x0,y0),ll(x1,y0),ll(x1,y1),ll(x0,y1)];
+  const p={rings:[rect(-100,-100,100,100),rect(-20,-20,20,20),rect(140,140,200,200)]};
+  const grid=flora.P127.woodlandGrid([p,p],0,0,111320,340);
+  assert(!flora.P127.woodlandContains(grid,0,0));assert(flora.P127.woodlandContains(grid,30,0));
+  assert(flora.P127.woodlandContains(grid,170,170));assert(!flora.P127.woodlandContains(grid,130,130));
+  const sites=flora.P127.mappedWoodlandSites(grid,0,0,111320,340,100);
+  assert.equal(new Set(sites.map(t=>t.lat+','+t.lon)).size,sites.length);
+});
+
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

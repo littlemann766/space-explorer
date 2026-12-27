@@ -1,4 +1,4 @@
-# Earth overhaul — test build 20261227-earth-overhaul-13
+# Earth overhaul — test build 20261227-earth-overhaul-14
 
 This is the separate **earth-overhaul** development branch; it does not replace the public game.
 Open `play.html` using a local HTTP server, or use the usual branch-based test workflow. The launcher
@@ -56,3 +56,10 @@ live verification and further tuning. No claim is made that all previously repor
 - Actual mitered deck triangle interpolation replaces the oversized centerline capsules, including sloped decks, wide edges, ends and stacked levels. The deck queries use the same 0.14 m surface offset as the rendered asphalt. Player ground/slope queries now pass the current vehicle altitude; the legacy bridge fallback cannot create an invisible deck around an active 3D bridge group.
 - Render bridges if a real segment is near the observer, not just if its midpoint is. Pier construction reserves lower-road and rail crossing corridors; its exposed concrete columns have indexed collision perimeters. A water surface below a bridge does not automatically mean a vehicle is supported on the deck.
 - Browser build 12 workflow 52140148871 passed both jobs, including 56 source checks and real model profiles for all 18 aircraft. Build 13 adds bridge triangle, level selection, crossing clearance, and loading tests, with browser raycasting against a matching deck mesh. Still requires actual gameplay at earlier river crossing and multilayer roadway examples, along with bridge structural design, underside and watercraft collision, and performance validation.
+
+## Mapped woodland pass — build 14
+
+- Preserve existing licensed OpenStreetMap/OpenFreeMap vector woodland polygons, including multipart rings and holes, through the vector decoder and partial tile retry. The earlier tile-wide 180-point cap remains only for older point consumers; nearby 3D trees use a stable 11 m geographic lattice within mapped wood. Edge-strip indexing and bounded placement checks keep polygon sampling local.
+- The existing model budget is preserved (55 low / 140 normal); mapped canopy reserves nearby dense sites and a spread of coarser distant sites. Trees avoid mapped roads, water, building footprints, rail clearance and parking areas, and generic procedural fill avoids mapped woodland. Scene refresh uses woodland revision and a speed/quality-sensitive travel threshold. Tree samples retain their provenance for diagnostics.
+- Build 13 workflow 52141103366 passed both jobs, 63 source checks, all 18 aircraft profiles, and bridge-floor queries matching actual raycast mesh intersections. Build 14 adds synthetic MVT fixtures for polygon holes and local forest selection plus a real-tree browser test.
+- This improves coverage where woodland polygons exist in the existing map source. It does not supply independently licensed land-cover data for unmapped woods, guarantee exact individual trees, or eliminate all distance LOD transitions. Validate west of Gettysburg and other forest regions in live gameplay; benchmark moving-world rebuild durations/FPS before raising tree budgets.
