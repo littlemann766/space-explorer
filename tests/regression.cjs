@@ -162,5 +162,34 @@ test('moving to another area releases owned pedestrian geometry, not shared mate
   pedScope.P141.pedestrians=[{mesh:{userData:{isBethPedestrian:true},traverse(fn){fn({isMesh:true,geometry:g,material:m});}}}];
   pedScope.P141.clearPedestrians();assert.equal(disposedGeo,1);assert.equal(disposedMat,0);assert.equal(removed,1);assert.equal(pedScope.P141.pedestrians.length,0);
 });
+const bridges=source('chunks/p116_bridges_signs.js');
+const bridgeScope=scope({P116:{},P108:{getRawElevAt(lat){return Math.abs(lat-.0005)<.0001?65:75;}},DEG:Math.PI/180,M_LAT:111132});
+run(bridgeScope,bridges.slice(bridges.indexOf('function mLonAt('),bridges.indexOf('function ensureBridges(')));
+test('a terrain depression on a major road cannot create a phantom bridge',()=>{
+  const road={tier:2,cls:'primary',pts:[[0,0],[.0005,0],[.001,0]]};
+  bridgeScope.buildBridgesForVec({roads:[road]});
+  assert.equal(bridgeScope.P116.bridges.length,0);
+  bridgeScope.buildBridgesForVec({roads:[{...road,bridge:1}]});
+  assert.equal(bridgeScope.P116.bridges.length,1);
+  bridgeScope.buildBridgesForVec({roads:[{...road,bridge:1,tunnel:1}]});
+  assert.equal(bridgeScope.P116.bridges.length,0);
+});
+const rail=source('chunks/p153_railroads_trains.js');
+const railScope=scope({P153:{},WATER_CLEAR:5.6,RAIL_TOP:.665,llOf(x,z){return [x,z];},groundLocalY(x){return x===15?-7:0;},waterLocalY(){return null;},overWater(){return false;}});
+run(railScope,rail.slice(rail.indexOf('  function frameAt('),rail.indexOf('  /* ---------------- ground sampling'))+
+  rail.slice(rail.indexOf('  function computeProfile('),rail.indexOf('  function extrudeProfile(')));
+test('ordinary rail follows terrain instead of floating over a depression',()=>{
+  const smp=Array.from({length:11},(_,i)=>({x:i*3,z:0,s:i*3,br:0}));
+  railScope.computeProfile(smp,null,0,0);
+  for(const p of smp){assert.equal(p.bridge,0);assert(p.y-p.g<=.160001);}
+});
+test('at-grade crossing puts the rail heads close to the road and preserves actual bridges',()=>{
+  const smp=Array.from({length:11},(_,i)=>({x:i*3,z:0,s:i*3,br:0,water:0,bridge:0,g:0,y:0}));
+  smp[3].bridge=1;smp[3].y=5;
+  railScope.P153.lowerGradeCrossing(smp,{s:15,roadW:8,rdx:0,rdz:1});
+  assert(Math.abs(smp[5].y+.665-.035)<1e-8);
+  assert.equal(smp[3].y,5);
+  assert.equal(smp[0].y,0);
+});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;
