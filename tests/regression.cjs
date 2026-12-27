@@ -59,6 +59,30 @@ test('guardrail, tree and parked-car corners are solid',()=>{
 test('contact permits moving away instead of sticking to a wall',()=>{
   assert.equal(sweep(-.5,0,-5,0,.5,[[[0,-5],[0,5]]]),null);
 });
+const boxSweep=collisionScope.P107.sweepWallBox;
+test('building contact reaches the wall exactly, including at high speed',()=>{
+  const h=boxSweep(0,-40,0,80,0,1,.95,2.4,[[[-10,0],[10,0]]]);
+  assert(h);assert(Math.abs(h.t-.47)<1e-8);assert.equal(h.wallY,0);assert(h.ny<-.99);
+});
+test('a car can drive through a real opening and reverse away from walls',()=>{
+  const gap=[[[-10,0],[-1.1,0]],[[1.1,0],[10,0]]];
+  assert.equal(boxSweep(0,-5,0,10,0,1,.95,2.4,gap),null);
+  assert(boxSweep(.3,-5,0,10,0,1,.95,2.4,gap));
+  assert.equal(boxSweep(0,-2.4,0,-5,0,1,.95,2.4,[[[-10,0],[10,0]]]),null);
+});
+test('paved patch is on the north side in the live pack, not merely in preview',()=>{
+  const pack=require('../chunks/p143_lucky_gettysburg.js'),pads=pack.getPavedPads(),p=pads.find(x=>x.id==='pad_1629_north_spur');
+  assert(!pads.some(x=>x.id==='pad_1629_drive'));
+  assert(Math.abs((p.lat-pack.center.lat)*111132-24.7)<.001);
+  assert(pads.some(x=>x.id==='pad_1637_drive_to_ave'));
+});
+test('map-only footprints do not create ghost collisions worldwide',()=>{
+  collisionScope.P102={vec:{buildings:[{pts:[[0,0],[0,.001],[.001,0]]}]}};
+  assert.equal(collisionScope.P107.localBuildingCandidates(0,0,10,0,2).length,0);
+  const trueWall={source:'streamed'};collisionScope.P161={collisionCandidates:()=>[trueWall]};
+  assert.equal(collisionScope.P107.localBuildingCandidates(0,0,10,0,2)[0],trueWall);
+  delete collisionScope.P161;delete collisionScope.P102;
+});
 const impact=source('chunks/p162_impact_world.js');
 const c=scope();run(c,impact.slice(0,impact.indexOf('/* Projected pavement')));
 const damage=c.P162;
