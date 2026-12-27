@@ -1522,7 +1522,7 @@ function buildIntersectionApron(buckets, node, elevFn) {
       var acuteScale = theta < 1.22 ? Math.max(0.42, (theta - 0.35) / 0.87) : 1.0;
       appendCurbSidewalkVerge(buckets, filletCurve, elevFn, {
         curb: true,
-        sidewalk: gA.arm.prof.sidewalk && gB.arm.prof.sidewalk,
+        sidewalk: (gA.arm.isStart ? gA.arm.prof.sidewalkLeft : gA.arm.prof.sidewalkRight) && (gB.arm.isStart ? gB.arm.prof.sidewalkRight : gB.arm.prof.sidewalkLeft),
         sidewalkW: baseSwW * acuteScale,
         side: +1
       });
