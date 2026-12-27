@@ -93,6 +93,14 @@ test('impact strength scales with speed, mass and building size',()=>{
   assert(damage.response(0,30,12000,64,5).damage>small.damage);
   assert.equal(damage.response(0,100,12000,900,40).collapsed,false);
 });
+test('bench splinters at a credible hit speed, minor bumps accumulate, stronger objects resist',()=>{
+  const bump=damage.propResponse('bench',0,2.5,1500);
+  assert.equal(bump.shattered,false);
+  assert.equal(damage.propResponse('bench',0,8,1500).shattered,true);
+  assert.equal(damage.propResponse('bench',bump.damage,2.5,1500).shattered,true);
+  assert.equal(damage.propResponse('fire_hydrant',0,3.5,1500).shattered,false);
+  assert.equal(damage.propResponse('tree',0,100,1500),null);
+});
 test('two impacts preserve both localized damage sites',()=>{
   const original=new Float32Array([0,.85,0,10,.85,0,20,.85,0]), out=new Float32Array(original);
   const origin={lat:0,lon:0,ml:111320,base:0};
@@ -197,6 +205,16 @@ test('a terrain depression on a major road cannot create a phantom bridge',()=>{
   assert.equal(bridgeScope.P116.bridges.length,1);
   bridgeScope.buildBridgesForVec({roads:[{...road,bridge:1,tunnel:1}]});
   assert.equal(bridgeScope.P116.bridges.length,0);
+});
+const bridge3d=source('chunks/p154_water_bridges_jetski.js'), bridge3dScope=scope({P154:{},M_LAT:111132});
+run(bridge3dScope,bridge3d.slice(bridge3d.indexOf('  function bridgeProfileAt('),bridge3d.indexOf('  function buildRefinedBridges3D(')));
+test('bridge mesh follows solved deck heights and shares mitered curved joints',()=>{
+  const m=111320,p={pts:[[0,0],[0,10/m],[0,20/m]],y:[70,75,75]};
+  assert(Math.abs(bridge3dScope.P154.bridgeProfileAt(p,0,5/m,m)-72.5)<.001);
+  assert.equal(bridge3dScope.P154.bridgeProfileAt(p,0,20/m,m),75);
+  const joints=bridge3dScope.P154.joinBridgeEdges([{x:0,z:0},{x:10,z:0},{x:10,z:10}]);
+  assert(Math.abs(joints[1].nx+1)<.001);assert(Math.abs(joints[1].nz-1)<.001);
+  assert.equal(joints[0].nz,1);assert.equal(joints[2].nx,-1);
 });
 const rail=source('chunks/p153_railroads_trains.js');
 const railScope=scope({P153:{},WATER_CLEAR:5.6,RAIL_TOP:.665,llOf(x,z){return [x,z];},groundLocalY(x){return x===15?-7:0;},waterLocalY(){return null;},overWater(){return false;}});
