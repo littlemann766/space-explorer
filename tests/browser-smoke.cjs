@@ -38,6 +38,31 @@ const server=http.createServer((req,res)=>{
     assert.equal(visual.count,1);assert.equal(visual.centerAlpha,255);assert.equal(visual.outsideAlpha,0);
     assert(visual.colors>1,'road aggregate has no visible color variation');
     assert.equal(visual.season,'winter_bare');assert.equal(visual.roof,'function');
+    // A real WebGL render compiles the new material; verify the shaders
+    // and raster output, plus the contact-shadow texture and mapped biome.
+    const render=await page.evaluate(()=>{
+      const result=__SE.p6eval('window.__SETestThree=THREE; "ready"');
+      if(result!=='ready')throw Error(result);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+      canvas.width=canvas.height=256;
+      const shadowCount=P162.drawContactMask(ctx,256,20,[{lat:0,lon:0,ml:111320,rings:[[[-3,-3],[3,-3],[3,3],[-3,3]]]}],0,0);
+      const inside=ctx.getImageData(128,128,1,1).data[3],edge=ctx.getImageData(152,128,1,1).data[3],outside=ctx.getImageData(230,230,1,1).data[3];
+      const material=RachelWorldPerfect.getTerrainMaterial('temperate','winter_bare',{THREE:T});
+      const renderer=new T.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});renderer.setSize(64,64,false);
+      let shaderError='';renderer.debug.onShaderError=(gl,p,v,f)=>{shaderError=gl.getProgramInfoLog(p)||gl.getShaderInfoLog(f)||'shader failed';};
+      const scene=new T.Scene(),camera=new T.PerspectiveCamera(50,1,.1,100);
+      camera.position.set(0,6,0.01);camera.lookAt(0,0,0);
+      scene.add(new T.HemisphereLight(0xffffff,0x999999,2));
+      const geometry=new T.PlaneGeometry(8,8);geometry.rotateX(-Math.PI/2);scene.add(new T.Mesh(geometry,material));
+      renderer.render(scene,camera);let data=new Uint8Array(4*64*64);renderer.getContext().readPixels(0,0,64,64,renderer.getContext().RGBA,renderer.getContext().UNSIGNED_BYTE,data);
+      const colors=new Set();for(let i=0;i<data.length;i+=4)colors.add(data[i]+','+data[i+1]+','+data[i+2]);
+      geometry.dispose();renderer.dispose();renderer.forceContextLoss();
+      return {shadowCount,inside,edge,outside,shaderError,colors:colors.size,matte:material.envMapIntensity,biome:P129.terrainBiomeKey(24,30,150),release:__SE_RELEASE};
+    });
+    assert.equal(render.shadowCount,1);assert(render.inside>render.edge&&render.edge>render.outside);assert.equal(render.outside,0);
+    assert.equal(render.shaderError,'');assert(render.colors>3);assert(render.matte<.2);assert.equal(render.biome,'desert');
+    assert.equal(render.release,'20261227-grounded-world-2');
     assert.deepEqual(errors,[]);
     console.log('PASS browser startup, chunk initialization, finite ship position');
   }finally{if(browser)await browser.close();server.close();}
