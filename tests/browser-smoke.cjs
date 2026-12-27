@@ -418,6 +418,7 @@ const server=http.createServer((req,res)=>{
     });assert.equal(apron.old,0);assert.equal(apron.lot,255);assert.equal(apron.road,255);
     // A real WebGL render compiles the new material; verify the shaders
     // and raster output, plus the contact-shadow texture and mapped biome.
+    await page.waitForFunction(()=>window.P167&&P162.publicWorksSidewalkFrame,{},{timeout:120000});
     const render=await page.evaluate(()=>{
       const result=__SE.p6eval('window.__SETestThree=THREE; "ready"');
       if(result!=='ready')throw Error(result);
@@ -449,6 +450,27 @@ const server=http.createServer((req,res)=>{
       const ray=new T.Raycaster(new T.Vector3(0,3,6),new T.Vector3(0,-1,0)),hits=ray.intersectObject(walk);
       const walkRay=hits.length?hits[0].point.y:null,walkQuery=P162.sampleSidewalkLocal(sw,5,6),ramp=P162.sampleSidewalkLocal(sw,5,0);
       scene.remove(walk);walk.geometry.dispose();walk.material.dispose();
+      // Real repair triangles must sit on the native raised surface and
+      // follow its curb's actual vertical face, rather than a floating plane.
+      const workFrame={lat:0,lon:0,ml:111320,data:sw};
+      const localHeight=p=>P162.sampleSidewalkLocal(sw,p.lon*111320,-p.lat*111132);
+      const workEnv={roadOK:P164.roadOK,sidewalk:localHeight,ground:()=>0,pavement:p=>Math.abs(p.lon*111320)-4,blocked:()=>false,crossing:p=>Math.abs(p.lat*111132)<3,completed:()=>false,obstacle:()=>false};
+      const workOffers=P167.offers(workFrame,{lat:-8/111132,lon:5/111320},workEnv);
+      const sj=workOffers.find(q=>q.kind==='sidewalk'),cj=workOffers.find(q=>q.kind==='curb');
+      if(!sj||!cj)throw Error('no actual concrete repair sites: '+JSON.stringify(workOffers));
+      const origin={lat:0,lon:0,base:0},slab=P167.makeMesh(T,workFrame,sj,1,'new',origin),curb=P167.makeMesh(T,workFrame,cj,1,'removed',origin);
+      if(!slab||!curb)throw Error('missing clipped sidewalk repair mesh');
+      scene.add(slab,curb);scene.updateMatrixWorld(true);
+      const sp=P167.offset(sj,sj.hdg,0,.3),sx=sp.lon*111320,sz=-sp.lat*111132;
+      const slabHits=new T.Raycaster(new T.Vector3(sx,3,sz),new T.Vector3(0,-1,0)).intersectObject(slab);
+      const laneHits=new T.Raycaster(new T.Vector3(0,3,sz),new T.Vector3(0,-1,0)).intersectObject(slab);
+      const start=P167.offset(cj,cj.hdg,0,-.5),end=P167.offset(cj,cj.hdg,0,.4);
+      const startVec=new T.Vector3(start.lon*111320,.06,-start.lat*111132),endVec=new T.Vector3(end.lon*111320,.06,-end.lat*111132);
+      const curbHits=new T.Raycaster(startVec,endVec.clone().sub(startVec).normalize(),0,1).intersectObject(curb);
+      const patchOK=slabHits.length>0&&Math.abs(slabHits[0].point.y-localHeight(sp)-.009)<.0002&&laneHits.length===0&&curbHits.length>0;
+      camera.position.set(sx,4,sz+.01);camera.lookAt(sx,0,sz);renderer.render(scene,camera);
+      scene.remove(slab,curb);for(const m of [slab,curb]){m.geometry.dispose();m.material.dispose();}
+      camera.position.set(0,6,.01);camera.lookAt(0,0,0);
       // The real walking graph and NPC model must use the rendered sidewalk.
       const nav=P162.buildPedestrianGraph(sw,[],{radius:40,roadClear:(x,z)=>Math.abs(x)-4});
       const match=P162.matchWalkEdge(nav,-6/111132,5/111320,.85);
@@ -502,10 +524,10 @@ const server=http.createServer((req,res)=>{
       renderer.render(scene,camera);let data=new Uint8Array(4*64*64);renderer.getContext().readPixels(0,0,64,64,renderer.getContext().RGBA,renderer.getContext().UNSIGNED_BYTE,data);
       const colors=new Set();for(let i=0;i<data.length;i+=4)colors.add(data[i]+','+data[i+1]+','+data[i+2]);
       geometry.dispose();renderer.dispose();renderer.forceContextLoss();
-      return {shadowCount,inside,edge,outside,shaderError,walkRay,walkQuery,ramp,moved,footY,ny,noLanePath,trimOK,trimmedY,trimmedRay,driveOK,divOK,zebraPixels,crossId:cross.id,waits,commits,yields:!!yieldRule&&yieldRule.maxTravel>0,navNodes:nav.nodes.length,colors:colors.size,matte:material.envMapIntensity,biome:P129.terrainBiomeKey(24,30,150),release:__SE_RELEASE};
+      return {shadowCount,inside,edge,outside,shaderError,patchOK,walkRay,walkQuery,ramp,moved,footY,ny,noLanePath,trimOK,trimmedY,trimmedRay,driveOK,divOK,zebraPixels,crossId:cross.id,waits,commits,yields:!!yieldRule&&yieldRule.maxTravel>0,navNodes:nav.nodes.length,colors:colors.size,matte:material.envMapIntensity,biome:P129.terrainBiomeKey(24,30,150),release:__SE_RELEASE};
     });
     assert.equal(render.shadowCount,1);assert(render.inside>render.edge&&render.edge>render.outside);assert.equal(render.outside,0);
-    assert.equal(render.shaderError,'');assert(render.walkRay!==null&&Math.abs(render.walkRay-render.walkQuery)<.0001&&Math.abs(render.walkQuery-.153)<.001&&Math.abs(render.ramp-.033)<.001,JSON.stringify(render));console.log('PASS actual raised sidewalk shader, curb ramp and triangle raycast agree');assert(render.moved&&render.noLanePath&&render.navNodes>10&&Math.abs(render.footY-render.ny)<.002,JSON.stringify(render));console.log('PASS NPC advances on the real sidewalk graph with model soles at the rendered curb height');assert(render.crossId==='88'&&render.zebraPixels>10&&render.waits&&render.commits&&render.yields,JSON.stringify(render));console.log('PASS mapped zebra paint and walking graph agree with curb waiting and vehicle yielding');assert(render.trimOK&&render.trimmedRay!==null&&Math.abs(render.trimmedY-render.trimmedRay)<.0001,JSON.stringify(render));console.log('PASS trimmed sidewalk mesh and height query terminate at the building wall');assert(render.driveOK&&render.divOK,JSON.stringify(render));console.log('PASS mapped driveway curb and reserved walking link, and divider canvas/clearance agreement');assert(render.colors>3);assert(render.matte<.2);assert.equal(render.biome,'desert');
+    assert.equal(render.shaderError,'');assert(render.walkRay!==null&&Math.abs(render.walkRay-render.walkQuery)<.0001&&Math.abs(render.walkQuery-.153)<.001&&Math.abs(render.ramp-.033)<.001,JSON.stringify(render));console.log('PASS actual raised sidewalk shader, curb ramp and triangle raycast agree');assert(render.patchOK,JSON.stringify(render));console.log('PASS clipped sidewalk repair top and real curb face raycast; no patch over traffic lanes');assert(render.moved&&render.noLanePath&&render.navNodes>10&&Math.abs(render.footY-render.ny)<.002,JSON.stringify(render));console.log('PASS NPC advances on the real sidewalk graph with model soles at the rendered curb height');assert(render.crossId==='88'&&render.zebraPixels>10&&render.waits&&render.commits&&render.yields,JSON.stringify(render));console.log('PASS mapped zebra paint and walking graph agree with curb waiting and vehicle yielding');assert(render.trimOK&&render.trimmedRay!==null&&Math.abs(render.trimmedY-render.trimmedRay)<.0001,JSON.stringify(render));console.log('PASS trimmed sidewalk mesh and height query terminate at the building wall');assert(render.driveOK&&render.divOK,JSON.stringify(render));console.log('PASS mapped driveway curb and reserved walking link, and divider canvas/clearance agreement');assert(render.colors>3);assert(render.matte<.2);assert.equal(render.biome,'desert');
     const elevationWrap=await page.evaluate(()=>{
       const lat=39.77,lon=-84.25;
       const a=P108.getRawElevAt(lat,lon),b=P108.getRawElevAt(lat,lon+360);
