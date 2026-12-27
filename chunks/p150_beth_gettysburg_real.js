@@ -842,12 +842,12 @@ function createMarketStore(THREE, opts) {
   const g = new THREE.Group();
 
   addBox(ctx, g, W + 0.06, 0.25, D + 0.06, L.foundation, 0, 0.125, 0, 2);
-  addBox(ctx, g, W, H, D, L.cmu.cream, 0, H / 2, 0, 3.25);
+  addBox(ctx, g, W, H, D, L.cmu.cream, 0, H / 2, 0, 0.8128);
   // v1.2.0: cream/beige painted cinderblock on south (+Z) and west (-X) walls
   addPlainBox(ctx, g, W + 0.03, H - 0.05, 0.03, L.cmu.cream, 0, H / 2, D / 2 + 0.015);
   addPlainBox(ctx, g, 0.03, H - 0.05, D + 0.03, L.cmu.cream, -W / 2 - 0.015, H / 2, 0);
   // thin dark-charcoal trim band near roofline
-  addPlainBox(ctx, g, W + 0.06, 0.32, D + 0.06, L.charcoalBand, 0, H - 0.62, 0);
+  addPlainBox(ctx, g, W + 0.06, 0.48, D + 0.06, L.charcoalBand, 0, H - 0.62, 0);
   // parapet cap + flat membrane roof
   addPlainBox(ctx, g, W + 0.12, 0.12, D + 0.12, L.trimWhite, 0, H + 0.06, 0);
   addPlainBox(ctx, g, W - 0.3, 0.04, D - 0.3, L.roof.membrane, 0, H + 0.02, 0);
@@ -916,6 +916,10 @@ function createMarketStore(THREE, opts) {
   }
   // service door on the south wall
   addDoor(ctx, g, 0.95, 2.1, L.doorBrown, -W * 0.3, 0, D / 2 + 0.035, 'z', L.trimWhite);
+  // Exterior utility conduits and service equipment, based on reference photographs.
+  for(let k=0;k<3;k++) addPlainBox(ctx,g,W-0.3,0.035,0.035,L.galv,0,H-0.15-k*0.09,D/2+0.07);
+  addPlainBox(ctx,g,0.45,0.65,0.18,L.acUnit,W*0.39,1.45,D/2+0.12);
+  addPlainBox(ctx,g,0.045,H-1.8,0.045,L.galv,W*0.39,(H+1.8)/2,D/2+0.11);
   g.userData.hero = 'market_store';
   g.userData.footprint = { width: W, depth: D };
   return groundAndFinish(ctx, g, 'hero_market_store');
@@ -1013,7 +1017,7 @@ function createRedBrickHouse(THREE, opts) {
   addBox(ctx, g, 0.8, wallTop + rise * 0.75, 0.8, L.brick, W * 0.28, (wallTop + rise * 0.75) / 2, bodyZ + bodyD * 0.2, 1.6);
   addPlainBox(ctx, g, 0.92, 0.1, 0.92, L.concrete, W * 0.28, wallTop + rise * 0.75 + 0.05, bodyZ + bodyD * 0.2);
 
-  const win = windowMat(ctx, true);
+  const win = windowMat(ctx, false);
   const win2 = windowMat(ctx, false);
   const frontFace = bodyZ - bodyD / 2;
   // front windows flanking / beside porch
@@ -1072,7 +1076,7 @@ function createRedBrickHouse(THREE, opts) {
     const dx = (W / 2) * 0.48; // v1.2.0: south slope (+X local -> +Z world), visible from the east / south-east street view
     const surfY = wallTop + rise * (1 - Math.abs(dx) / (W / 2));
     const dW = 1.6, dH = 1.45, dD = 1.9;
-    for (const zz of [bodyZ + bodyD * 0.12, bodyZ + bodyD * 0.40]) {
+    for (const zz of [bodyZ - bodyD * 0.30, bodyZ, bodyZ + bodyD * 0.30]) {
       const dg = new THREE.Group();
       addBox(ctx, dg, dD, dH, dW, L.siding.white, 0, dH / 2 - 0.3, 0, 1.2);
       const dr = new THREE.Group();
@@ -1122,6 +1126,23 @@ function createRedBrickHouse(THREE, opts) {
   // front (east) windows on the gable wall
   addWindow(ctx, out, 1.2, 1.5, win, W / 2 + 0.02, found + 1.5, -D * 0.22, 'x', L.trimWhite, 2, 2);
   addWindow(ctx, out, 1.2, 1.5, win2, W / 2 + 0.02, found + 1.5, D * 0.2, 'x', L.trimWhite, 2, 2);
+  // Board only visible ground-floor openings; preserve upper dormer glazing.
+  const plyCanvas = mkCanvas(256,256), pg = plyCanvas.getContext('2d');
+  pg.fillStyle='#b99565'; pg.fillRect(0,0,256,256);
+  const prng=mulberry32(1637);
+  for(let k=0;k<100;k++){pg.strokeStyle='rgba(92,57,29,0.16)';pg.beginPath();let x=prng()*256;pg.moveTo(x,0);pg.bezierCurveTo(x+20,80,x-18,170,x+4,256);pg.stroke();}
+  noiseFill(pg,256,256,9,1637);
+  const ply = new THREE.MeshStandardMaterial({map:L.T(plyCanvas,1,1,true),roughness:0.96});
+  const boards=[];
+  out.traverse(n=>{
+    if(!n.isMesh || n.material!==win && n.material!==win2) return;
+    let p=n.parent; if(!p || p===out || p.position.y>3.4) return;
+    for(let a=p;a&&a!==out;a=a.parent) if(a.visible===false || a.position.y>wallTop) return;
+    const b=new THREE.Box3().setFromObject(n); const size=b.getSize(new THREE.Vector3());
+    if(size.y<0.5) return;
+    boards.push(n);
+  });
+  for(const n of boards){n.material=ply;}
   out.userData.hero = 'red_brick_house';
   out.userData.footprint = { width: W, depth: D };
   return groundAndFinish(ctx, out, 'hero_red_brick_house');
