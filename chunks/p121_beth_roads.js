@@ -334,7 +334,7 @@ function createRoadMaterials(THREE, opts) {
   if (_sharedRoadMats && _sharedRoadMats._three === THREE) return _sharedRoadMats.mats;
   var mats = paintRoadMaterials(THREE, opts);
   mats._textures.forEach(function(t) { if (t) t.dispose = function() {}; });
-  ['asphalt', 'curb', 'sidewalk', 'verge', 'paintWhite', 'paintYellow'].forEach(function(k) { mats[k].dispose = function() {}; });
+  ['asphalt', 'unpaved', 'curb', 'sidewalk', 'verge', 'paintWhite', 'paintYellow'].forEach(function(k) { mats[k].dispose = function() {}; });
   _sharedRoadMats = { _three: THREE, mats: mats };
   return mats;
 }
@@ -410,6 +410,7 @@ function paintRoadMaterials(THREE, opts) {
 
   return {
     asphalt: asphaltMat,
+    unpaved: new THREE.MeshStandardMaterial({color:0x99876a,roughness:1,bumpMap:asp.bumpMap,bumpScale:.055,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),
     curb: curbMat,
     sidewalk: sidewalkMat,
     verge: vergeMat,
@@ -441,19 +442,21 @@ function getRoadProfile(road) {
   var isHighway = (tier === 3 || cls === 'motorway' || cls === 'trunk' || cls === 'motorway_link');
   var isService = (tier === 0 || cls === 'service' || cls === 'track' || cls === 'path' || cls === 'footway');
 
-  var curb = !isHighway && !isService && (road.curb !== false);
+  var unpaved=/^(unpaved|gravel|fine_gravel|dirt|earth|sand|ground|mud|grass|compacted|pebblestone)$/i.test(road.surface||'');
+  var curb = !unpaved && !isHighway && !isService && (road.curb !== false);
   var sidewalk = curb && (road.sidewalk !== false);
   var sidewalkW = tier === 2 ? 1.85 : 1.50;
   var crosswalk = curb && (road.crosswalk !== false);
-  var centerLine = isService ? 'none' : (tier >= 2 ? 'double_yellow' : 'dashed_yellow');
+  var centerLine = isService || unpaved ? 'none' : (tier >= 2 ? 'double_yellow' : 'dashed_yellow');
   if (road && road.oneway) centerLine = 'none';
-  var laneDash = (halfW >= 5.0 && !isService); // 2+ lanes per direction
-  var edgeLine = (tier >= 2 || isHighway);
+  var laneDash = (halfW >= 5.0 && !isService && !unpaved); // 2+ lanes per direction
+  var edgeLine = !unpaved && (tier >= 2 || isHighway);
 
   return {
     tier: tier,
     cls: cls || ('tier' + tier),
     halfW: halfW,
+    unpaved: unpaved,
     isHighway: isHighway,
     isService: isService,
     curb: curb,
@@ -560,11 +563,14 @@ function buildRoadGraph(roads, opts) {
     }
   }
 
+  // Sweep spatially before checking crossings; avoids all pairs across the tile.
+  segs.sort(function(a,b){return a.minX-b.minX;});
   // Step 2: Detect segment-segment crossings & T-junction near-hits (same layer)
   for (var i = 0; i < segs.length; i++) {
     var s1 = segs[i];
     for (var k = i + 1; k < segs.length; k++) {
       var s2 = segs[k];
+      if(s2.minX>s1.maxX)break;
       if (s1.prof.layer !== s2.prof.layer) continue;
       if (s1.maxX < s2.minX || s1.minX > s2.maxX || s1.maxY < s2.minY || s1.minY > s2.maxY) continue;
 
@@ -707,7 +713,7 @@ function buildRoadGraph(roads, opts) {
     var a0 = nd.arms[0], a1 = nd.arms[1];
     var e0 = a0.edge, e1 = a1.edge;
     if (e0 === e1) continue; // self-loop
-    if (Math.abs(e0.prof.halfW - e1.prof.halfW) > 0.2 || e0.prof.tier !== e1.prof.tier || e0.prof.curb !== e1.prof.curb) continue;
+    if (Math.abs(e0.prof.halfW - e1.prof.halfW) > 0.2 || e0.prof.tier !== e1.prof.tier || e0.prof.curb !== e1.prof.curb || e0.prof.unpaved !== e1.prof.unpaved || e0.prof.oneway !== e1.prof.oneway) continue;
     // Merge e1 into e0 at node ni
     var pts0 = e0.pts.slice();
     var pts1 = e1.pts.slice();
@@ -792,15 +798,19 @@ function buildRoadGraph(roads, opts) {
         if (cNm && !cwStreetNames[cNm]) { cwStreetNames[cNm] = true; cwNamedCount++; }
       }
     }
-    var nodeCanHaveCW = (cwMajorArms >= 3 && (cwNamedCount >= 2 || (cwNamedCount === 0 && cwWideArms >= 3)));
+    var nodeCanHaveCW = false;
+    if(opts.originLat!=null&&typeof window!=='undefined'&&window.P116&&P116.getActiveSignals){
+      var la=opts.originLat+node.n/111132,lo=opts.originLon+node.e/(111320*Math.cos(opts.originLat*DEG)||1);
+      nodeCanHaveCW=P116.getActiveSignals().some(function(p){return p.kind==='crossing'&&Math.hypot((p.lat-la)*111132,(p.lon-lo)*111320*Math.cos(la*DEG))<=22;});
+    }
     if (nodeCanHaveCW) {
       for (var cci = 0; cci < cwClusters.length; cci++) {
-        if (Math.hypot(node.x - cwClusters[cci][0], node.z - cwClusters[cci][1]) < 50) {
+        if (Math.hypot(node.e - cwClusters[cci][0], node.n - cwClusters[cci][1]) < 50) {
           nodeCanHaveCW = false;
           break;
         }
       }
-      if (nodeCanHaveCW) cwClusters.push([node.x, node.z]);
+      if (nodeCanHaveCW) cwClusters.push([node.e, node.n]);
     }
 
     // Find widest arm at this intersection
@@ -1525,6 +1535,7 @@ function buildRoadMeshes(THREE, graph, opts) {
 
   var buckets = {
     asphalt: makeBucket(),
+    unpaved: makeBucket(),
     curb: makeBucket(),
     sidewalk: makeBucket(),
     verge: makeBucket(),
@@ -1574,7 +1585,7 @@ function buildRoadMeshes(THREE, graph, opts) {
         var pR1 = [rPtE, elevFn(rPtE, rPtN) + Y_ASPHALT, -rPtN];
         var pL1 = [lPtE, elevFn(lPtE, lPtN) + Y_ASPHALT, -lPtN];
         var pL0 = [prevL.e, elevFn(prevL.e, prevL.n) + Y_ASPHALT, -prevL.n];
-        addQuad(buckets.asphalt, pR0, pR1, pL1, pL0, upN, upN, upN, upN, [1, v0], [1, v1], [0, v1], [0, v0]);
+        addQuad(prof.unpaved?buckets.unpaved:buckets.asphalt, pR0, pR1, pL1, pL0, upN, upN, upN, upN, [1, v0], [1, v1], [0, v1], [0, v0]);
       }
     }
 
@@ -1627,6 +1638,7 @@ function buildRoadMeshes(THREE, graph, opts) {
   var meshSpecs = [
     ['roads_verge',       buckets.verge,       mats.verge,       1],
     ['roads_asphalt',     buckets.asphalt,     mats.asphalt,     2],
+    ['roads_unpaved', buckets.unpaved,mats.unpaved,2],
     ['roads_curbs',       buckets.curb,        mats.curb,        3],
     ['roads_sidewalks',   buckets.sidewalk,    mats.sidewalk,    4],
     ['roads_paint_white', buckets.paintWhite,  mats.paintWhite,  5],
@@ -1678,7 +1690,19 @@ var VERSION = '1.0.0';
 function buildRoads(THREE, roads, opts) {
   opts = opts || {};
   opts._rawRoads = roads;
-  var graph = buildRoadGraph(roads, opts);
+  var graph;
+  // Geometry can still be staged eight roads per frame, but intersections
+  // must be calculated across the complete nearby road graph first.
+  var all=opts.allRoads;
+  if(all&&all!==roads&&all.length>roads.length){
+    if(opts._fullRoadSource!==all){opts._fullRoadSource=all;opts._fullRoadGraph=buildRoadGraph(all,opts);}
+    var full=opts._fullRoadGraph,start=all.indexOf(roads[0]);
+    if(start>=0){
+      var f0=start/all.length,f1=(start+roads.length)/all.length;
+      graph={nodes:full.nodes.slice(Math.floor(f0*full.nodes.length),Math.floor(f1*full.nodes.length)),edges:full.edges.slice(Math.floor(f0*full.edges.length),Math.floor(f1*full.edges.length)),stats:full.stats};
+    }
+  }
+  if(!graph)graph=buildRoadGraph(roads,opts);
   var group = buildRoadMeshes(THREE, graph, opts);
   group.userData.graphStats = graph.stats;
   if (opts.nightFactor !== undefined) {
@@ -1745,7 +1769,7 @@ function disposeRoads(group) {
   });
   var mats = group.userData && group.userData.materials;
   if (mats) {
-    var keys = ['asphalt', 'curb', 'sidewalk', 'verge', 'paintWhite', 'paintYellow'];
+    var keys = ['asphalt', 'unpaved', 'curb', 'sidewalk', 'verge', 'paintWhite', 'paintYellow'];
     for (var i = 0; i < keys.length; i++) {
       if (mats[keys[i]]) mats[keys[i]].dispose();
     }
