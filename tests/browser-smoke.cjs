@@ -338,6 +338,26 @@ const server=http.createServer((req,res)=>{
     });
     assert(publicWorks.broken&&publicWorks.offered&&publicWorks.restored&&publicWorks.upright&&publicWorks.reloaded&&!publicWorks.invalid,JSON.stringify(publicWorks));
     console.log('PASS public works restores a damaged actual lamp collider and clean reload; invalid siting cannot be repaired');
+    await page.waitForFunction(()=>window.P165&&P102.VEHICLES.road_roller&&P102.VEHICLES.utility_bucket_truck,{},{timeout:120000});
+    const equipment=await page.evaluate(()=>{
+      const code=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(code!=='ready')throw Error(code);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const roller=P165.buildEquipment(T,'road_roller'),truck=P165.buildEquipment(T,'utility_bucket_truck');
+      const rb=new T.Box3().setFromObject(roller),tb=new T.Box3().setFromObject(truck);
+      const b={deployed:true,raise:.85,extension:.8,swing:90},q=P165.armPose(b);
+      P165.animateEquipment(truck,'utility_bucket_truck',b,T);
+      const arm=truck.userData.workArm,tip=arm.basket.position.clone();
+      const tipError=tip.distanceTo(new T.Vector3(q.tip.x,q.tip.y,q.tip.z));
+      const out={rollerWheels:roller.userData.wheels.length,rollerZ:roller.userData.wheels[0].position.z,rollerBase:rb.min.y,rollerWidth:rb.max.x-rb.min.x,
+        truckWheels:truck.userData.wheels.length,truckBase:tb.min.y,truckLength:tb.max.z-tb.min.z,tipError,tipHeight:tip.y,legs:arm.legs.every(l=>l.mesh.visible),
+        models:[roller.userData._publicWorksEquipment,truck.userData._publicWorksEquipment],registry:[P102.VEHICLES.road_roller.heavy,P102.VEHICLES.utility_bucket_truck.heavy]};
+      P165.animateEquipment(truck,'utility_bucket_truck',{deployed:false},T);
+      out.stowed=arm.legs.every(l=>!l.mesh.visible)&&arm.basket.position.y<3.5;
+      return out;
+    });
+    assert(equipment.rollerWheels===2&&Math.abs(equipment.rollerZ+1.42)<.001&&Math.abs(equipment.rollerBase)<.04&&equipment.rollerWidth>1.8);
+    assert(equipment.truckWheels===6&&Math.abs(equipment.truckBase)<.04&&equipment.truckLength>6&&equipment.tipError<.00001&&equipment.tipHeight>6&&equipment.legs&&equipment.stowed&&equipment.registry.every(Boolean));
+    console.log('PASS actual original roller and bucket-truck models, rolling axles, deployed basket and stowed outriggers');
     // Verify selective deformation of a real batched tree mesh and no
     // change to its neighbouring tree. Heavy equipment exposes a root plate.
     const trees=await page.evaluate(()=>{
