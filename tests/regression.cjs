@@ -732,5 +732,6 @@ test('aerial imagery gradually blends across its activation band and zoom does n
 test('worldwide roadside, pavement, railroad and foundation fixtures',()=>{require('./roadside-regression.cjs');});
 test('public works dispatch and persistent job progression',()=>{require('./public-works-regression.cjs');});
 test('work equipment, actual drum coverage, lift reach and safe lane stop',()=>{require('./work-equipment-regression.cjs');});
+test('resurfacing site, truck delivery, paving and compaction contracts',()=>{require('./resurfacing-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

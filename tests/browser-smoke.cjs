@@ -358,6 +358,28 @@ const server=http.createServer((req,res)=>{
     assert(equipment.rollerWheels===2&&Math.abs(equipment.rollerZ+1.42)<.001&&Math.abs(equipment.rollerBase)<.04&&equipment.rollerWidth>1.8);
     assert(equipment.truckWheels===6&&Math.abs(equipment.truckBase)<.04&&equipment.truckLength>6&&equipment.tipError<.00001&&equipment.tipHeight>6&&equipment.legs&&equipment.stowed&&equipment.registry.every(Boolean));
     console.log('PASS actual original roller and bucket-truck models, rolling axles, deployed basket and stowed outriggers');
+    await page.waitForFunction(()=>window.P166&&P102.VEHICLES.asphalt_truck&&P102.VEHICLES.asphalt_paver,{},{timeout:120000});
+    const paving=await page.evaluate(()=>{
+      const code=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(code!=='ready')throw Error(code);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const truck=P165.buildEquipment(T,'asphalt_truck'),paver=P165.buildEquipment(T,'asphalt_paver');
+      const bounds=new T.Box3().setFromObject(truck);
+      const t=truck.userData.asphaltBed,p=paver.userData.paver;
+      P166.control('bed',{vehicle:'asphalt_truck',speed:0});P166.animateEquipment(truck,'asphalt_truck',{kind:'resurface',stage:2});
+      const loaded=t.load.visible&&t.bed.rotation.x>.6&&P165.driveLocked('asphalt_truck');
+      P166.control('bed',{vehicle:'asphalt_truck',speed:0});P166.animateEquipment(truck,'asphalt_truck',{kind:'resurface',stage:3});
+      const empty=!t.load.visible&&t.bed.rotation.x===0&&!P165.driveLocked('asphalt_truck');
+      P166.control('screed',{vehicle:'asphalt_paver',speed:0});P166.animateEquipment(paver,'asphalt_paver',{kind:'resurface',stage:3});
+      const laying=p.hopper.visible&&Math.abs(p.screed.position.y-.13)<.001&&Math.abs(p.screed.position.z-2.04)<.001;
+      P166.control('screed',{vehicle:'asphalt_paver',speed:0});P166.animateEquipment(paver,'asphalt_paver',{kind:'resurface',stage:4});
+      const stowed=!p.hopper.visible&&Math.abs(p.screed.position.y-.42)<.001;
+      const result={loaded,empty,laying,stowed,truckWheels:truck.userData.wheels.length,paverWheels:paver.userData.wheels.length,truckLength:bounds.max.z-bounds.min.z};
+      for(const m of [truck,paver])m.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});
+      return result;
+    });
+    assert(paving.loaded&&paving.empty&&paving.laying&&paving.stowed&&paving.truckWheels===6&&paving.paverWheels===8&&paving.truckLength>6,JSON.stringify(paving));
+    console.log('PASS original asphalt haul truck and paver geometry, tipping bed, material visibility and working screed');
+
     // Verify selective deformation of a real batched tree mesh and no
     // change to its neighbouring tree. Heavy equipment exposes a root plate.
     const trees=await page.evaluate(()=>{
