@@ -649,5 +649,50 @@ test('woodland holes, multiple islands and buffered duplicate polygons are respe
   assert.equal(new Set(sites.map(t=>t.lat+','+t.lon)).size,sites.length);
 });
 
+const vesselSource=source('chunks/p154_water_bridges_jetski.js');
+const wetScope=scope({P154:{},M_LAT:111132,DEG:Math.PI/180});
+run(wetScope,vesselSource.slice(vesselSource.indexOf('  P154.sweepShoreline='),vesselSource.indexOf('  function installHooks(')));
+run(wetScope,vesselSource.slice(vesselSource.indexOf('  P154.bridgeCollisionTriangles='),vesselSource.indexOf('  function bridgePierClear(')));
+const wet=wetScope.P154,pt=(x,y,alt=200)=>({lat:y/111132,lon:x/111320,alt});
+test('boat bow contacts a bank before its center; rotating hull is checked too',()=>{
+  const profile={reach:5,shore:[{x:0,z:0},{x:0,z:-4},{x:0,z:4}]};
+  const lake=(la,lo)=>la*111132<10;
+  const hit=wet.sweepShoreline(pt(0,0),pt(0,8),0,0,profile,lake);
+  assert(hit&&Math.abs(hit.t-.75)<.01&&hit.ny<-.9);
+  const turn=wet.sweepShoreline(pt(0,8),pt(0,8),90,0,profile,lake);
+  assert(turn&&turn.t>0&&turn.t<1);
+});
+test('boat shore sweep detects a narrow bar even when the start and end are in water',()=>{
+  const channel=(la,lo)=>lo*111320<3||lo*111320>5;
+  const hit=wet.sweepShoreline(pt(0,0),pt(10,0),90,90,null,channel);
+  assert(hit&&Math.abs(hit.t-.3)<.01&&hit.nx<-.9);
+  assert.equal(wet.sweepShoreline(pt(4,0),pt(0,0),90,90,null,channel),null);
+});
+test('watercraft flooding builds gradually and resets on repair',()=>{
+  assert.equal(wet.floodDepth(.2,.5,1,3),0);
+  const first=wet.floodDepth(.9,0,.05,3),later=wet.floodDepth(.9,first,1,3);
+  assert(first>0&&later>first&&later<3.35);
+  assert.equal(wet.floodDepth(1,0,100,3),3.35);
+});
+test('bridge collision emits real deck underside/girders at inland absolute altitude',()=>{
+  const samples=[{la:-10/111132,lo:0,deckAbs:205,nx:1,nz:0},{la:10/111132,lo:0,deckAbs:205,nx:1,nz:0}];
+  wet._bridgeGrp={visible:true,parent:{visible:true}};wet._bridgeSpans=[{ml:111320,hw:4,samples,minLa:-.01,maxLa:.01,minLo:-.01,maxLo:.01}];
+  const out=[];wet.bridgeCollisionTriangles(pt(0,0),10,200,10,(a,b,c,k)=>out.push({a,b,c,k}));
+  assert.equal(out.length,26);assert(out.some(t=>t.k==='bridge_deck'&&Math.abs(t.a[1]-4.59)<.001));
+  assert(out.some(t=>t.k==='bridge_girder'&&Math.abs(t.a[1]-3.94)<.001));
+  const none=[];wet.bridgeCollisionTriangles(pt(0,0),10,220,10,(...a)=>none.push(a));assert.equal(none.length,0);
+  wet._bridgeGrp.visible=false;wet.bridgeCollisionTriangles(pt(0,0),10,200,10,(...a)=>none.push(a));assert.equal(none.length,0);
+});
+test('actual boat controller moves freely on a 200 metre inland lake, then stops at a bank',()=>{
+  const c=scope({P154:wet,P111:{boatHeave:0,boatPitch:0,boatRoll:0},P102:{veh:'jetski',keys:{},steer:0,spd:0},P107:{vx:0,vy:15,damage:0},P108:{},
+    M_LAT:111132,DEG:Math.PI/180,queryWaterLL:(la,lo)=>({over:la*111132<2,kind:'poly',y:200}),rawElev:()=>200,updateWake3D(){}});
+  const a=vesselSource.indexOf('P111.stepBoatPhysics = function'),b=vesselSource.indexOf('    if (P138 && P138.decorateWorld3D',a);
+  run(c,vesselSource.slice(a,b).trim().replace(/\}\s*$/,''));
+  const pos={lat:0,lon:0,az:0},v={kind:'boat',maxSpd:30};
+  c.P111.stepBoatPhysics(pos,v,.05,1,0);
+  assert(pos.lat>0&&pos.lat*111132<2);assert.equal(c.P108.playerAlt,200);
+  for(let i=0;i<15;i++)c.P111.stepBoatPhysics(pos,v,.05,1,0);
+  assert(pos.lat*111132<2.01);assert(c.P107.damage>0);
+});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

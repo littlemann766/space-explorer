@@ -254,6 +254,26 @@ const server=http.createServer((req,res)=>{
     console.log('PASS live geometry shifted-wall, ghost rejection, scar projection, indexed streaming and corrected driveway');
     // A visible bench is a physical object until the wood shatters. The
     // shards are rendered, not a second invisible bench collider.
+    const vessels=await page.evaluate(()=>{
+      const result=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(result!=='ready')throw Error(result);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const keys=['speedboat','jetski','jet_hydroplane','ocean_sailboat','cruise_ship','submarine','airboat','hovercraft','fishing_trawler'];
+      const models=keys.map(key=>{const m=BethVehicles95.build(T,key,{}),p=P109.vesselProfile(m,key);return {key,draft:p.draft,height:p.height,probes:p.probes.length,shore:p.shore.length,cached:P109.vesselProfile(m,key)===p};});
+      const prev=[P154._bridgeGrp,P154._bridgeSpans,P107.localBuildingCandidates,P162.barrierCandidates,P132.parkedCollisionCandidates];
+      const root=new T.Group(),group=new T.Group();root.add(group);P154._bridgeGrp=group;P107.localBuildingCandidates=()=>[];P162.barrierCandidates=()=>[];P132.parkedCollisionCandidates=()=>[];
+      const samples=[{la:0,lo:-8/111320,deckAbs:204,nx:0,nz:1},{la:0,lo:8/111320,deckAbs:204,nx:0,nz:1}];
+      P154._bridgeSpans=[{ml:111320,hw:4,samples,minLa:-4/111132,maxLa:4/111132,minLo:-8/111320,maxLo:8/111320}];
+      try{
+        const a={lat:-9/111132,lon:0,alt:200},b={lat:9/111132,lon:0,alt:200},pose={pitch:0,roll:0,lift:0};
+        const small={reach:2,height:1,probes:[{x:0,y:1,z:0,r:.2}]},tall={reach:5,height:4,probes:[{x:0,y:3.1,z:0,r:.25}]};
+        const low=P162.sweepVessel(a,b,small,0,0,pose,pose),high=P162.sweepVessel(a,b,tall,0,0,pose,pose);
+        group.visible=false;const hidden=P162.sweepVessel(a,b,tall,0,0,pose,pose);
+        return {models,low,high:high&&{source:high.source,t:high.t,part:high.part},hidden};
+      }finally{[P154._bridgeGrp,P154._bridgeSpans,P107.localBuildingCandidates,P162.barrierCandidates,P132.parkedCollisionCandidates]=prev;}
+    });
+    for(const v of vessels.models)assert(v.cached&&v.draft>=0&&v.draft<v.height&&v.probes>2&&v.probes<=220&&v.shore>=2&&v.shore<=9,JSON.stringify(v));
+    assert.equal(vessels.low,null);assert(vessels.high&&vessels.high.source==='bridge_girder'&&vessels.high.part==='hull',JSON.stringify(vessels.high));assert.equal(vessels.hidden,null);
+    console.log('PASS nine vessel hull profiles, real bridge girder clearance, and absent ghost bridge contacts');
     const props=await page.evaluate(()=>{
       const code=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(code!=='ready')throw Error(code);
       const T=window.__SETestThree;delete window.__SETestThree;
