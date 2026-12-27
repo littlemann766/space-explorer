@@ -464,6 +464,8 @@ function getRoadProfile(road) {
     isService: isService,
     curb: curb,
     sidewalk: sidewalk,
+    sidewalkLeft: sidewalk && road._sidewalkTag!=='right',
+    sidewalkRight: sidewalk && road._sidewalkTag!=='left',
     sidewalkW: sidewalkW,
     crosswalk: crosswalk,
     centerLine: centerLine,
@@ -1632,10 +1634,10 @@ function buildRoadMeshes(THREE, graph, opts) {
     }
 
     appendCurbSidewalkVerge(buckets, rightEdgeCurve, elevFn, {
-      curb: prof.curb, sidewalk: prof.sidewalk, sidewalkW: prof.sidewalkW, side: +1, roadGrid: roadGrid, edgeHW: hw, source:prof.source
+      curb: prof.curb, sidewalk: prof.sidewalkRight, sidewalkW: prof.sidewalkW, side: +1, roadGrid: roadGrid, edgeHW: hw, source:prof.source
     });
     appendCurbSidewalkVerge(buckets, leftEdgeCurve, elevFn, {
-      curb: prof.curb, sidewalk: prof.sidewalk, sidewalkW: prof.sidewalkW, side: -1, roadGrid: roadGrid, edgeHW: hw, source:prof.source
+      curb: prof.curb, sidewalk: prof.sidewalkLeft, sidewalkW: prof.sidewalkW, side: -1, roadGrid: roadGrid, edgeHW: hw, source:prof.source
     });
 
     if (ed.crosswalkA) {
