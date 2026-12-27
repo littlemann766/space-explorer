@@ -63,3 +63,11 @@ Local Windows browser test successfully launched via localhost. Player reports t
 Rail acceptance: use a shared engineered rail elevation profile for track meshes, railbed and train wheel contact; smooth artificial short-wavelength dips while retaining legitimate grades, bridges and crossings. Validate road/rail crossing alignment, wheel contact, derailment gravity and persistent damage. North Gettysburg Avenue and North James H. McGee Boulevard are reference areas. Do not claim root causes from screenshots alone.
 
 Aircraft regression: North Gettysburg Avenue business jet appears partially submerged in terrain. Verify aircraft model origin, landing gear contact offset, rendered terrain versus physics elevation, and crash state before changing clearance. Test every aircraft class on road, grass, runway and during terrain replacement; no sinking or artificial altitude jumps.
+
+
+### December 27 second playable regression pass
+- North Gettysburg crossing: investigate derail prompt while vehicle appears stationary; verify actual contact before damage, gate placement and train wheel alignment.
+- West of Gettysburg: user confirms missing woodland despite increased mapped tree density; require independent licensed land-cover coverage and stable polygon sampling.
+- Gettysburg river crossing: disconnected deck, distorted guardrails and block supports; unify road, bridge approach, deck and collision elevation.
+- Flight north over Dayton: abrupt detailed-scene boundary, flat distant buildings, sparse vegetation and disc-like clouds; require continuous 360-degree LOD, preserve altitude map overlay.
+- These are open regressions, not verified fixes. Use screenshots from the second local test build as reference.
