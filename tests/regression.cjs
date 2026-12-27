@@ -131,5 +131,36 @@ test('leaving a vehicle parks it immediately, even without a rendered frame',()=
   assert.equal(p.parkedCars[0].id,id);
   assert.equal(p.parkedCars[0].seed,seed);
 });
+const terrain=source('chunks/p129_wave14e.js');
+const terrainScope=scope({P129:{}});
+run(terrainScope,terrain.slice(terrain.indexOf('function normalizeSeason('),terrain.indexOf('// Deterministic toroidal'))+
+  terrain.slice(terrain.indexOf('  function terrainSeasonKey('),terrain.indexOf('  function buildGround(')));
+test('winter texture follows observed snow cover, not the calendar',()=>{
+  const key=terrainScope.P129.terrainSeasonKey;
+  assert.equal(key({season:'winter',snowCover:0}),'winter_bare');
+  assert.equal(key({season:'winter',snowCover:1}),'winter');
+  assert.equal(key({season:'spring',snowCover:0}),'spring');
+  assert.equal(key(null),'summer');
+  assert.equal(terrainScope.normalizeSeason('winter_bare'),'winter_bare');
+});
+const buildings=source('chunks/p161_all_3d_buildings.js');
+const roofScope=scope({P161:{_A:0},PHONE:false,tier:()=> 'high'});
+run(roofScope,buildings.slice(buildings.indexOf('  function wantQ('),buildings.indexOf('  function request(')));
+test('near roofs retain photo detail while far roofs use procedural surfaces',()=>{
+  const q=roofScope.P161.roofQuality;
+  assert.equal(q(20),2);assert.equal(q(200),1);assert.equal(q(400),0);assert.equal(q(500),-1);
+  roofScope.P161._A=100;assert.equal(q(900),0);assert.equal(q(1000),-1);
+  roofScope.PHONE=true;assert.equal(q(300),-1);
+});
+const ped=source('chunks/p141_wave14k.js');
+const pedScope=scope({P141:{},P126:{}});
+run(pedScope,ped.slice(ped.indexOf('  function clearPedestrians('),ped.indexOf('  function spawnPedestrians(')));
+test('moving to another area releases owned pedestrian geometry, not shared materials',()=>{
+  let disposedGeo=0,disposedMat=0,removed=0;
+  const g={dispose(){disposedGeo++}},m={dispose(){disposedMat++}};
+  pedScope.P141._pedGrp={parent:{remove(){removed++}}};
+  pedScope.P141.pedestrians=[{mesh:{userData:{isBethPedestrian:true},traverse(fn){fn({isMesh:true,geometry:g,material:m});}}}];
+  pedScope.P141.clearPedestrians();assert.equal(disposedGeo,1);assert.equal(disposedMat,0);assert.equal(removed,1);assert.equal(pedScope.P141.pedestrians.length,0);
+});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

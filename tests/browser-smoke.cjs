@@ -23,6 +23,21 @@ const server=http.createServer((req,res)=>{
     assert.deepEqual(state.chunks.failed,[]);
     assert.equal(state.park,'function');assert.equal(state.impact,'function');
     assert(state.api.shipPos.every(Number.isFinite));
+    // Exercise the actual browser canvas, not a mocked drawing surface.
+    const visual=await page.evaluate(()=>{
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+      const ctx=canvas.getContext('2d',{willReadFrequently:true});
+      const road={cls:'residential',tier:1,w:8,pts:[[39.75,-84.2],[39.75,-84.1995]]};
+      const count=P162.drawRoadMask(ctx,256,45,{roads:[road]},39.75,-84.2,true);
+      const center=ctx.getImageData(155,128,1,1).data;
+      const outside=ctx.getImageData(155,35,1,1).data;
+      let colors=new Set();const data=ctx.getImageData(145,125,30,7).data;
+      for(let i=0;i<data.length;i+=4)if(data[i+3]===255)colors.add(data[i]+','+data[i+1]+','+data[i+2]);
+      return {count,centerAlpha:center[3],outsideAlpha:outside[3],colors:colors.size,season:P129.terrainSeasonKey({season:'winter',snowCover:0}),roof:typeof P161.roofQuality};
+    });
+    assert.equal(visual.count,1);assert.equal(visual.centerAlpha,255);assert.equal(visual.outsideAlpha,0);
+    assert(visual.colors>1,'road aggregate has no visible color variation');
+    assert.equal(visual.season,'winter_bare');assert.equal(visual.roof,'function');
     assert.deepEqual(errors,[]);
     console.log('PASS browser startup, chunk initialization, finite ship position');
   }finally{if(browser)await browser.close();server.close();}
