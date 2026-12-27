@@ -366,13 +366,26 @@ const server=http.createServer((req,res)=>{
       renderer.render(scene,camera);const mask=P162.makeRoadMask(75,512,true,true),roadGeo=new T.PlaneGeometry(8,8);roadGeo.rotateX(-Math.PI/2);
       mask.ctx.fillStyle='#49494a';mask.ctx.fillRect(0,0,512,512);mask.texture.needsUpdate=true;
       const roadMesh=new T.Mesh(roadGeo,mask.mesh.material);roadMesh.position.y=.02;scene.add(roadMesh);renderer.render(scene,camera);
-      scene.remove(roadMesh);roadGeo.dispose();mask.mesh.material.dispose();mask.texture.dispose();renderer.render(scene,camera);let data=new Uint8Array(4*64*64);renderer.getContext().readPixels(0,0,64,64,renderer.getContext().RGBA,renderer.getContext().UNSIGNED_BYTE,data);
+      scene.remove(roadMesh);roadGeo.dispose();mask.mesh.material.dispose();mask.texture.dispose();
+      // The actual curb geometry and shader must render and match the query.
+      const rd={cls:'primary',tier:2,w:8,_osmWidth:8,_sidewalkTag:'both',pts:[[-30/111132,0],[30/111132,0]]};
+      const intervals=[];P162.drawRoadMask(ctx,256,45,{roads:[rd]},0,0,false,intervals);
+      const sw=P162.buildSidewalkData(intervals,{radius:40,crossings:[{x:0,z:0,kerb:'lowered'}],ground:()=>0,clearance:(x,z,skip)=>skip===rd?1e6:Math.abs(x)-4});
+      const walk=P162.makeSidewalkMesh();
+      walk.geometry.setAttribute('position',new T.Float32BufferAttribute(sw.positions,3));
+      walk.geometry.setAttribute('color',new T.Float32BufferAttribute(sw.colors,3));
+      walk.geometry.setAttribute('uv',new T.Float32BufferAttribute(sw.uv,2));walk.geometry.computeVertexNormals();walk.visible=true;walk.position.x=-5;scene.add(walk);
+      renderer.render(scene,camera);scene.updateMatrixWorld(true);
+      const ray=new T.Raycaster(new T.Vector3(0,3,6),new T.Vector3(0,-1,0)),hits=ray.intersectObject(walk);
+      const walkRay=hits.length?hits[0].point.y:null,walkQuery=P162.sampleSidewalkLocal(sw,5,6),ramp=P162.sampleSidewalkLocal(sw,5,0);
+      scene.remove(walk);walk.geometry.dispose();walk.material.dispose();
+      renderer.render(scene,camera);let data=new Uint8Array(4*64*64);renderer.getContext().readPixels(0,0,64,64,renderer.getContext().RGBA,renderer.getContext().UNSIGNED_BYTE,data);
       const colors=new Set();for(let i=0;i<data.length;i+=4)colors.add(data[i]+','+data[i+1]+','+data[i+2]);
       geometry.dispose();renderer.dispose();renderer.forceContextLoss();
-      return {shadowCount,inside,edge,outside,shaderError,colors:colors.size,matte:material.envMapIntensity,biome:P129.terrainBiomeKey(24,30,150),release:__SE_RELEASE};
+      return {shadowCount,inside,edge,outside,shaderError,walkRay,walkQuery,ramp,colors:colors.size,matte:material.envMapIntensity,biome:P129.terrainBiomeKey(24,30,150),release:__SE_RELEASE};
     });
     assert.equal(render.shadowCount,1);assert(render.inside>render.edge&&render.edge>render.outside);assert.equal(render.outside,0);
-    assert.equal(render.shaderError,'');assert(render.colors>3);assert(render.matte<.2);assert.equal(render.biome,'desert');
+    assert.equal(render.shaderError,'');assert(render.walkRay!==null&&Math.abs(render.walkRay-render.walkQuery)<.0001&&Math.abs(render.walkQuery-.153)<.001&&Math.abs(render.ramp-.033)<.001,JSON.stringify(render));console.log('PASS actual raised sidewalk shader, curb ramp and triangle raycast agree');assert(render.colors>3);assert(render.matte<.2);assert.equal(render.biome,'desert');
     const elevationWrap=await page.evaluate(()=>{
       const lat=39.77,lon=-84.25;
       const a=P108.getRawElevAt(lat,lon),b=P108.getRawElevAt(lat,lon+360);

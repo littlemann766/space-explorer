@@ -1415,7 +1415,13 @@ function getExactSurfaceY(x, z, opts, out) {
   res.isBridge = isBridge;
   res.isTunnel = isTunnel;
   res.layer = layer;
-  res.clearanceOverTerrain = surfaceY - terrainTriY;
+  // A projected sidewalk may replace only a ground-level surface. The
+  // callback returns the exact rendered surface in this grid's local datum.
+  if (!isBridge && !isTunnel && layer === 0 && typeof o.surfaceOverride === 'function') {
+    var renderedY = o.surfaceOverride(x, z, res);
+    if (Number.isFinite(renderedY)) res.surfaceY = renderedY;
+  }
+  res.clearanceOverTerrain = res.surfaceY - terrainTriY;
   return res;
 }
 
@@ -1441,7 +1447,8 @@ function computeVehiclePlacement(x, z, yaw, wheelbaseM, trackWidthM, opts) {
     preferElevY: center.surfaceY,
     minClearanceM: o.minClearanceM,
     enforceFloor: o.enforceFloor,
-    onRoadMarginM: o.onRoadMarginM
+    onRoadMarginM: o.onRoadMarginM,
+    surfaceOverride: o.surfaceOverride
   };
 
   var fl = getExactSurfaceY(x + fwdX * halfL - rightX * halfW, z + fwdZ * halfL - rightZ * halfW, wheelOpts);
@@ -4400,7 +4407,9 @@ function buildRoadMarkings(THREE, roads, rawElevFn, opts) {
       rawElevFn: solidRawElevFn(), roads: solidRoads(), vehicleY: vehicleAlt, currentLayer: currentLayer
     });
     if(res&&res.layer===0&&res.source!=='ramp_deck'&&window.P162&&P162.projectedActive&&P162.sampleGround){
-      var pY=P162.sampleGround(lat,lon);if(Number.isFinite(pY)){res.y=pY;res.roadDeckY=pY;res.source='projected_terrain';return res;}
+      var sw=P162.sampleSidewalkY&&P162.sampleSidewalkY(lat,lon);
+      var pY=P162.sampleWalkableGround?P162.sampleWalkableGround(lat,lon):P162.sampleGround(lat,lon);
+      if(Number.isFinite(pY)){res.y=pY;res.roadDeckY=pY;res.onSidewalk=Number.isFinite(sw);res.source='projected_terrain';return res;}
     }
     if(res&&res.layer===0&&res.source!=='ramp_deck'&&window.P123&&P123.sampleAsphaltY){
       var y=P123.sampleAsphaltY(lat,lon);
@@ -4428,11 +4437,18 @@ function buildRoadMarkings(THREE, roads, rawElevFn, opts) {
     var carXZ = S.latLonToXZ(latCar, lonCar, state.grid.originLat, state.grid.originLon);
     var yaw = ((window.P109 && P109._vehAz != null) ? P109._vehAz : ((typeof SKY !== 'undefined' && SKY.az) || 0)) * (Math.PI / 180);
 
+    var surfaceOverride = function(x,z) {
+      if(!window.P162||!P162.projectedActive||!P162.sampleSidewalkY)return NaN;
+      var ll=S.xzToLatLon(x,z,state.grid.originLat,state.grid.originLon);
+      var h=P162.sampleSidewalkY(ll.lat,ll.lon);
+      return Number.isFinite(h)?h-state.grid.baseAlt:NaN;
+    };
     var place = S.computeVehiclePlacement(carXZ.x, carXZ.z, yaw, 2.75, 1.78, {
       grid: state.grid,
       roadIndex: state.roadIndex,
       localMinY: localMinY,
-      preferElevY: pAlt - state.grid.baseAlt
+      preferElevY: pAlt - state.grid.baseAlt,
+      surfaceOverride: surfaceOverride
     });
 
     /* Hook 6b (v1.2.0): Clamp tire contact to the solid worldwide road/terrain floor */
@@ -4462,7 +4478,8 @@ function buildRoadMarkings(THREE, roads, rawElevFn, opts) {
           targetX: carXZ.x,
           targetZ: carXZ.z,
           minCamClearanceM: 1.6,
-          raySamples: 12
+          raySamples: 12,
+          surfaceOverride: surfaceOverride
         }
       );
       if (camRes.lifted && gl.root) {

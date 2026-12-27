@@ -22,6 +22,50 @@ function canvas(){return {strokes:[],fills:[],setTransform(){},clearRect(){},set
 test('nearby urban buildings permit untagged sidewalks but explicit no-sidewalk is honored',()=>{const ctx=canvas();setRoads([road([0,-25],[0,25],8,{cls:'residential',tier:1})],buildings);c.P162.drawRoadMask(ctx,512,80,c.P102.vec,0,0,false);assert(ctx.strokes.some(p=>p.color==='#a6a39d'));const none=canvas();c.P102.vec.roads[0]._sidewalkTag='no';c.P162.drawRoadMask(none,512,80,c.P102.vec,0,0,false);assert(!none.strokes.some(p=>p.color==='#a6a39d'));});
 test('rural untagged streets do not invent sidewalks',()=>{setRoads([road([0,-25],[0,25],8,{cls:'residential',tier:1})]);const ctx=canvas();c.P162.drawRoadMask(ctx,512,80,c.P102.vec,0,0,false);assert(!ctx.strokes.some(p=>p.color==='#a6a39d'));});
 test('same-name divided urban lanes fill a small unmapped gap and prohibit poles there',()=>{setRoads([road([-6,-50],[-6,50],8,{name:'Church Street',oneway:true}),road([6,50],[6,-50],8,{name:'Church Street',oneway:true})],buildings);const ctx=canvas();c.P162.drawRoadMask(ctx,512,80,c.P102.vec,0,0,false);assert(ctx.fills.length>0);assert(c.P129.pavementClearance(0,0)<0);c.P102.vec.roads[0]._physicalMedian=true;c.P102.vec._osmRev=1;const ctx2=canvas();c.P162.drawRoadMask(ctx2,512,80,c.P102.vec,0,0,false);assert.equal(ctx2.fills.length,0);assert(c.P129.pavementClearance(0,0)>0);});
+// Test the actual layout collector, road-edge clipping, mesh triangles and wheel queries.
+function sidewalkData(roads,crossings=[],extra={}){
+  setRoads(roads);const intervals=[];c.P162.drawRoadMask(canvas(),512,100,c.P102.vec,0,0,false,intervals);
+  return c.P162.buildSidewalkData(intervals,{radius:65,ground:(x,z)=>100+x*.01+z*.02,clearance:(x,z,skip)=>c.P129.pavementClearance(-z/M,x/ML,skip),crossings,...extra});
+}
+function raised(data,x,z){return c.P162.sampleSidewalkLocal(data,x,z)-(100+x*.01+z*.02);}
+const main=()=>road([0,-50],[0,50],8,{_sidewalkTag:'both',_sidewalkWidth:1.8});
+test('raised sidewalks follow slopes, and the actual triangles equal the height sampler',()=>{
+  const data=sidewalkData([main()]);assert(data.count>0);assert(Math.abs(raised(data,5,12)-.153)<1e-7);
+  assert(Number.isNaN(raised(data,0,12)));assert(Number.isNaN(raised(data,8,12)));
+  for(const t of data.top){const x=(t.a[0]+t.b[0]+t.c[0])/3,z=(t.a[2]+t.b[2]+t.c[2])/3,y=(t.a[1]+t.b[1]+t.c[1])/3;
+    assert(Math.abs(c.P162.sampleSidewalkLocal(data,x,z)-y)<1e-6);}
+});
+test('intersection and service driveway clear the carriageway and have a low curb approach',()=>{
+  const data=sidewalkData([main(),road([-25,0],[25,0],6,{cls:'service',_sidewalkTag:'no'})]);
+  assert(Number.isNaN(raised(data,5,0)));assert(Number.isNaN(raised(data,5,2)));
+  assert(raised(data,5,3.3)<.07&&raised(data,5,3.3)>=.032);
+  assert(Math.abs(raised(data,5,6)-.153)<1e-7);assert(data.ramps>0);
+});
+test('mapped pedestrian crossings lower the sidewalk, except explicitly raised kerbs',()=>{
+  const data=sidewalkData([main()],[{x:0,z:0,kerb:'lowered'}]);
+  assert(Math.abs(raised(data,5,0)-.033)<1e-7);
+  assert(raised(data,5,1.8)>.033&&raised(data,5,1.8)<.153);
+  assert(Math.abs(raised(data,5,4)-.153)<1e-7);
+  const explicit=sidewalkData([main()],[{x:0,z:0,kerb:'raised'}]);
+  assert(Math.abs(raised(explicit,5,0)-.153)<1e-7);
+});
+test('no-sidewalk, flush kerb, bridge-only and local geometry extent are respected',()=>{
+  assert.equal(sidewalkData([{...main(),_sidewalkTag:'no'}]).count,0);
+  assert.equal(sidewalkData([{...main(),bridge:true}]).count,0);
+  const flush=sidewalkData([{...main(),_kerbTag:'flush'}]);assert(Math.abs(raised(flush,5,10)-.033)<1e-7);
+  const local=sidewalkData([main()],[],{radius:25});assert(Number.isNaN(raised(local,5,40)));
+});
+const solverSrc=source('p146_rachel_road_solver.js'),solverScope=scope();
+run(solverScope,solverSrc.slice(0,solverSrc.indexOf('/* RachelWorldRoadSolverHooks')));
+const solver=solverScope.RachelWorldRoadSolver;
+test('four wheel sampling climbs curbs and maintains bridge and tunnel layers',()=>{
+  const f=solver.computeVehiclePlacement(0,0,0,2.75,1.78,{surfaceOverride:x=>x>0?.153:0});
+  assert.equal(f.wheels.fl,0);assert.equal(f.wheels.fr,.153);assert(f.rollRad<0);
+  const index={segments:[{}],queryRoadAt(x,z,opt,out){Object.assign(out,{onRoad:true,seg:{isTunnel:false,nx:1,nz:0},isBridge:true,layer:1,roadY:5,slopeVec:{x:0,y:0,z:1}});}};
+  assert.equal(solver.getExactSurfaceY(0,0,{roadIndex:index,surfaceOverride:()=>.153}).surfaceY,5);
+  index.queryRoadAt=(x,z,opt,out)=>Object.assign(out,{onRoad:true,seg:{isTunnel:true,nx:1,nz:0},isBridge:false,layer:-1,roadY:-5,slopeVec:{x:0,y:0,z:1}});
+  assert.equal(solver.getExactSurfaceY(0,0,{roadIndex:index,surfaceOverride:()=>.153}).surfaceY,-5);
+});
 const r=scope({P153:{},fin:Number.isFinite,RAIL_TOP:.665});run(r,rail.slice(rail.indexOf('  function frameAt('),rail.indexOf('  /* ---------------- ground sampling'))+rail.slice(rail.indexOf('  function lowerGradeCrossing('),rail.indexOf('  function extrudeProfile(')));
 test('rail head is just above actual asphalt even when road differs from terrain; real bridges untouched',()=>{const a=Array.from({length:21},(_,i)=>({x:i*3,z:0,s:i*3,g:0,y:0}));a[9].bridge=1;a[9].y=5;r.P153.lowerGradeCrossing(a,{s:30,roadW:10,rdx:0,rdz:1},()=>1.2);assert(Math.abs(a[10].y+.665-1.255)<1e-9);assert.equal(a[9].y,5);assert.equal(a[0].y,0);});
 test('skew rail crossing remains flush across entire carriageway, including approach blend',()=>{const a=Array.from({length:31},(_,i)=>({x:i*3,z:0,s:i*3,g:0,y:0}));r.P153.lowerGradeCrossing(a,{s:45,roadW:12,rdx:Math.sqrt(3),rdz:1},()=>0.1);assert(Math.abs(a[12].y+.665-.155)<1e-8);assert.equal(a[0].y,0);assert(a[8].y<0&&a[8].y>a[12].y);});
