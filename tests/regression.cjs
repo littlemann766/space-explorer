@@ -736,5 +736,6 @@ test('resurfacing site, truck delivery, paving and compaction contracts',()=>{re
 test('native sidewalk and curb reconstruction with persistent section progression',()=>{require('./sidewalk-works-regression.cjs');});
 test('physical excavation, material accounting, haul checkpoints and native terrain restore',()=>{require('./excavation-regression.cjs');});
 test('construction traffic local diversion, occupied entry, work crew sites and equipment clearance',()=>{require('./construction-traffic-regression.cjs');});
+test('deterministic road wear, autonomous roller and lift, obstruction gates and persistent repair',()=>{require('./ambient-maintenance-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

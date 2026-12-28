@@ -479,6 +479,31 @@ const server=http.createServer((req,res)=>{
     });
     assert(crew.height>1.5&&crew.height<2&&Math.abs(crew.ground)<.02&&crew.parts>20&&crew.count>100&&crew.moved&&!crew.shaderError,JSON.stringify(crew));
     console.log('PASS animated construction crew mesh, boots at ground, flagger arm and WebGL render');
+    await page.waitForFunction(()=>window.P170&&P164.ambientEnv,{},{timeout:120000});
+    const wear=await page.evaluate(()=>{
+      const result=__SE.p6eval('window.__SETestThree=THREE; "ready"');
+      if(result!=='ready')throw Error(result);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const j={lat:0,lon:0,hdg:0,key:'fixture',seed:37,severity:3},origin={lat:0,lon:0,base:100};
+      const ground=q=>100+q.lon*111320*.12+q.lat*111132*.10;
+      const patch=P170.wearMesh(T,j,origin,ground),pos=patch.geometry.attributes.position,cols=patch.geometry.attributes.color;
+      let max=0,within=true,colors=new Set();
+      for(let i=0;i<pos.count;i++){
+        const x=pos.getX(i),z=pos.getZ(i),h=pos.getY(i)-(.12*x-.10*z);
+        max=Math.max(max,Math.min(Math.abs(h-.075),Math.abs(h-.081)));
+        within=within&&Math.abs(x)<.76&&Math.abs(z)<1.26;colors.add(cols.getX(i).toFixed(3));
+      }
+      const scene=new T.Scene(),cam=new T.PerspectiveCamera(50,1,.1,20),renderer=new T.WebGLRenderer({antialias:false});
+      renderer.setSize(64,64);cam.position.set(0,3,1.5);cam.lookAt(0,0,0);scene.add(patch);scene.updateMatrixWorld(true);
+      let shaderError='';renderer.debug.onShaderError=(gl,p,v,f)=>{shaderError=gl.getProgramInfoLog(p)||gl.getProgramInfoLog(f)||'shader failed';};
+      renderer.render(scene,cam);const tris=renderer.info.render.triangles;
+      const hit=new T.Raycaster(new T.Vector3(0,2,0),new T.Vector3(0,-1,0)).intersectObject(patch)[0];
+      const ray=hit&&hit.point.y;
+      patch.geometry.dispose();patch.material.dispose();renderer.dispose();renderer.forceContextLoss();
+      return {vertices:pos.count,max,within,colors:colors.size,tris,ray,shaderError};
+    });
+    assert(wear.vertices>60&&wear.max<.0001&&wear.within&&wear.colors>=3&&wear.tris>20&&wear.ray>=.074&&wear.ray<.083&&!wear.shaderError,JSON.stringify(wear));
+    console.log('PASS cracked asphalt draped to sampled sloping road surface, in-lane footprint and actual WebGL raycast');
     await page.waitForFunction(()=>window.P167&&P162.publicWorksSidewalkFrame,{},{timeout:120000});
     const render=await page.evaluate(()=>{
       const result=__SE.p6eval('window.__SETestThree=THREE; "ready"');
