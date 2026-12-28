@@ -573,6 +573,37 @@ const server=http.createServer((req,res)=>{
     });
     assert(highwayProject.heightError<.005&&highwayProject.paved<highwayProject.rolled&&highwayProject.rolled<highwayProject.worn&&highwayProject.truckWorks&&highwayProject.paverWorks&&highwayProject.pitch>.01&&highwayProject.arrowHeight>1.5&&highwayProject.tris>100&&!highwayProject.shaderError,JSON.stringify(highwayProject));
     console.log('PASS actual highway resurfacing bands, sloped asphalt raycast, independent machinery and merge arrow');
+    await page.waitForFunction(()=>window.P175&&window.P164&&P164.types.highway,{},{timeout:120000});
+    const playableHighway=await page.evaluate(()=>{
+      const result=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(result!=='ready')throw Error(result);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const M=111132,ML=111320,rd={pts:[[-200/M,0],[200/M,0]],cls:'motorway',tier:3,oneway:true,name:'Fixture highway'},info={offsets:[3.6,0,-3.6],lanes:3,dirLanes:3,laneW:3.6,sideSign:1};
+      const env={ready:true,roads:[rd],lanes:()=>info,halfWidth:()=>6.9,pavement:q=>Math.abs(q.lon*ML)-6.9,otherRoad:()=>100,ground:q=>100+.012*q.lat*M,clear:()=>true,zoneBusy:()=>false};
+      const job=P175.offers({lat:-190/M,lon:8/ML},env,[])[0];if(!job)throw Error('No fitted highway contract');
+      const zone=P175.makeZone(job,env);if(!zone)throw Error('No player zone');
+      zone.active=true;job.stage=1;
+      const point=(f,key='asphalt_truck',speed=1)=>{const p=P166.offset(job,job.hdg,f,job.shift);return {...p,az:job.hdg*180/Math.PI,alt:env.ground(p),vehicle:key,speed};};
+      const entry=point(-job.halfLength-5),gate=P175.gate(job,zone,entry,env);
+      const board=zone.plan.find(i=>i.kind==='barricade'&&i.lat<job.lat),boardModel=P173.make(T,board);
+      boardModel.rotation.y=-board.hdg;boardModel.updateMatrixWorld(true);
+      const boardHit=new T.Raycaster(new T.Vector3(0,.8,3),new T.Vector3(0,0,-1)).intersectObject(boardModel,true).length;
+      const truck=P165.buildEquipment(T,'asphalt_truck'),bounds=new T.Box3().setFromObject(truck).getSize(new T.Vector3());
+      const fit=P174.controlClear(zone,zone.plan,0,job.shift+.16,bounds.z/2,bounds.x/2)&&P174.controlClear(zone,zone.plan,0,job.shift-.16,bounds.z/2,bounds.x/2);
+      const scene=new T.Scene(),worldGroup=new T.Group();scene.add(worldGroup);
+      const saved=P173.highways;P173.highways=[zone];
+      const world={_worldGroup:worldGroup,_originLat:job.lat,_originLon:job.lon,_baseAlt:env.ground(job)};
+      P175.syncVisual(job,point(-job.halfLength+7),env,T,world);
+      const visual=worldGroup.getObjectByName('P175_PlayerHighway'),surface=visual&&visual.getObjectByName('P174_HighwayAsphalt');
+      const mark=visual&&visual.children.find(x=>x!==surface),markGround=mark&&mark.position.y;
+      scene.add(new T.HemisphereLight(0xffffff,0x777777,2));const cam=new T.PerspectiveCamera(54,1,.1,100),renderer=new T.WebGLRenderer({antialias:false});cam.position.set(7,12,23);cam.lookAt(0,0,0);renderer.setSize(64,64);
+      let shaderError='';renderer.debug.onShaderError=(g,p,v,f)=>{shaderError=g.getProgramInfoLog(p)||g.getShaderInfoLog(f)||'shader failed';};renderer.render(scene,cam);const tris=renderer.info.render.triangles;
+      P175.syncVisual(null,null,env,T,world);P173.highways=saved;
+      for(const m of [truck,boardModel])m.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});renderer.dispose();renderer.forceContextLoss();
+      return {gate,boardHit,fit,marker:!!mark,markGround,surface:!!surface,tris,shaderError};
+    });
+    assert(playableHighway.gate===-1&&playableHighway.boardHit>0&&playableHighway.fit&&playableHighway.marker&&Number.isFinite(playableHighway.markGround)&&playableHighway.surface&&playableHighway.tris>100&&!playableHighway.shaderError,JSON.stringify(playableHighway));
+    console.log('PASS playable highway contract, real truck shoulder clearance, gate raycast and grounded work markers');
+
 
     await page.waitForFunction(()=>window.P167&&P162.publicWorksSidewalkFrame,{},{timeout:120000});
     const render=await page.evaluate(()=>{

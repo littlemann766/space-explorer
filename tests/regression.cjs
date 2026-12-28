@@ -740,5 +740,6 @@ test('deterministic road wear, autonomous roller and lift, obstruction gates and
 test('persistent road condition, immediate physical potholes, traffic and weather wear, wheel response and repair',()=>{require('./road-condition-regression.cjs');});
 test('solid work-zone controls, divided highway barriers, safe merge and staged physical pothole filling',()=>{require('./work-zone-regression.cjs');});
 test('highway projects, fitted crews, staged resurfacing and completed closure removal',()=>{require('./highway-projects-regression.cjs');});
+test('player highway contracts, gated equipment access, actual work bands and persistent completion',()=>{require('./highway-contracts-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;
