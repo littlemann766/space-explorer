@@ -744,5 +744,6 @@ test('player highway contracts, gated equipment access, actual work bands and pe
 test('persistent directional highway deterioration, observed traffic, weather and repeat resurfacing',()=>{require('./highway-condition-regression.cjs');});
 test('vehicle condition and individual ownership across garage, parking, repairs, vessels, aircraft and modes',()=>{require('./vehicle-condition-regression.cjs');});
 test('railroad crossings share directional gate geometry, train occupancy, traffic and pedestrian rules',()=>{require('./rail-crossing-regression.cjs');});
+test('native connected-road traffic spacing, legal merges, cross-traffic yielding and spawn clearance',()=>{require('./traffic-flow-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

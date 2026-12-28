@@ -809,6 +809,17 @@ const server=http.createServer((req,res)=>{
       return {rightHand:g.x>4&&g.ax<0,stop:!!rule&&rule.maxTravel>0,inside:inside===null,other:other===null,solid:parts.some(p=>p.source==='rail_gate_arm'),registered:typeof P153.collisionCandidates==='function'&&typeof P153.pedestrianBlocked==='function'};
     });
     assert(Object.values(railControl).every(Boolean),JSON.stringify(railControl));console.log('PASS browser railroad gate and native traffic/pedestrian/solid object interfaces');
+    await page.waitForFunction(()=>window.P179&&window.P107&&P107.continueTrafficRoad,{},{timeout:120000});
+    const trafficFlow=await page.evaluate(()=>{
+      const rd={tier:3,oneway:true,pts:[[0,0],[200/111132,0]]},next={tier:3,oneway:true,pts:[[200/111132,0],[400/111132,0]]};
+      const a={rd,seg:0,t:.92,dir:1,vehLen:4.8,spd:16,baseSpd:22,laneOffsetM:3.6,curLaneOffsetM:3.6,mass:1650,id:1};
+      const b={...a,rd:next,t:.02,spd:0,id:2},c={...a,t:.93,curLaneOffsetM:0,laneOffsetM:0,id:3};
+      const f=P179.frame([a,b,c]),p=P179.pose(a),info={offsets:[3.6,0],laneW:3.6};
+      const rule=P179.follow(p,f),route={rd:next,seg:0,t:0,dir:1};
+      const blocked=!P179.entryClear(route,a,3.6,f),clear=P179.entryClear(route,a,3.6,P179.frame([a,c]));
+      return {connected:rule.lead.car===b&&rule.maxTravel>0,merge:!P179.canMerge(p,0,info,f),blocked,clear,spawn:!P179.spawnClear(p,P179.frame([{...a}]))};
+    });
+    assert(Object.values(trafficFlow).every(Boolean),JSON.stringify(trafficFlow));console.log('PASS browser physical connected-road following, safe merge and junction entry');
     assert.deepEqual(errors,[]);
     console.log('PASS browser startup, chunk initialization, finite ship position');
   }finally{if(browser)await browser.close();server.close();}
