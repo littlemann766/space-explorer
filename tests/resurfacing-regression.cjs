@@ -21,9 +21,9 @@ test('long straight ground road, actual loading and delivery berths and shoulder
   const left=P.offers([rd],pt(-5,0),{...env,driveSide:()=>-1})[0];
   assert(left&&P.project(left,left.worksite,left.hdg).l>0);
 });
-test('loading zone moves to strip after loading and is absent before setup or far away',()=>{
-  const j=clone(candidate);assert.equal(P.zone(j,j),null);j.stage=1;assert.equal(P.zone(j,j).lat,j.loading.lat);
-  j.stage=2;assert.equal(P.zone(j,j).lat,j.lat);assert.equal(P.zone(j,pt(0,200)),null);
+test('continuous loading-to-paving corridor remains reserved through all construction stages until final verification',()=>{
+  const j=clone(candidate);assert.equal(P.zone(j,j),null);j.stage=1;const z=P.zone(j,j);assert(Math.abs(P.project(z,j,j.hdg).f+13)<.001);assert.equal(z.halfLength,23);
+  for(j.stage=2;j.stage<=5;j.stage++)assert.deepEqual(P.zone(j,j),z);assert.equal(P.zone(j,j),null);assert.equal(P.zone({...j,stage:3},pt(0,200)),null);
 });
 test('actual truck delivery requires ordered checkpoint movement, cannot jump or skip',()=>{
   const j=clone(candidate);j.stage=2;let n=0,prev=null;

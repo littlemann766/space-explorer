@@ -457,6 +457,28 @@ const server=http.createServer((req,res)=>{
     });
     assert(digging.tip<.00001&&Math.abs(digging.boomLength-3.3)<.0001&&Math.abs(digging.strokeLength-3.3)<.0001&&digging.locked&&digging.hauling&&digging.empty&&digging.wheels===10&&digging.cutOK&&digging.restoreOK,JSON.stringify(digging));
     console.log('PASS functional excavator boom, soil bed, actual native polar terrain cut, collision triangle query and restored mesh');
+    await page.waitForFunction(()=>window.P169&&P107.workTurn,{},{timeout:120000});
+    const crew=await page.evaluate(()=>{
+      const result=__SE.p6eval('window.__SETestThree=THREE; "ready"');
+      if(result!=='ready')throw Error(result);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const worker=P169.makeCrew(T,'flagger',1),helper=P169.makeCrew(T,'worker',2);
+      P169.animateCrew(worker,0,0);const arm=worker.userData.arms[1].rotation.x;P169.animateCrew(worker,0.6,0);
+      worker.updateMatrixWorld(true);helper.updateMatrixWorld(true);
+      const bounds=new T.Box3().setFromObject(worker),height=bounds.max.y-bounds.min.y;
+      let parts=0;worker.traverse(o=>{if(o.isMesh)parts++});
+      const renderer=new T.WebGLRenderer({antialias:false});renderer.setSize(64,64);
+      const scene=new T.Scene(),cam=new T.PerspectiveCamera(42,1,.1,20);cam.position.set(2,1.3,3);cam.lookAt(0,.8,0);
+      scene.add(worker,helper,new T.HemisphereLight(0xffffff,0x777777,2));helper.position.x=.9;
+      let shaderError='';renderer.debug.onShaderError=(gl,p,v,f)=>{shaderError=gl.getProgramInfoLog(p)||gl.getShaderInfoLog(f)||'shader failed';};
+      renderer.render(scene,cam);const count=renderer.info.render.triangles;
+      const moved=Math.abs(arm-worker.userData.arms[1].rotation.x)>.05;
+      renderer.dispose();renderer.forceContextLoss();
+      for(const m of [worker,helper])m.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});
+      return {height,ground:bounds.min.y,parts,count,moved,shaderError};
+    });
+    assert(crew.height>1.5&&crew.height<2&&Math.abs(crew.ground)<.02&&crew.parts>20&&crew.count>100&&crew.moved&&!crew.shaderError,JSON.stringify(crew));
+    console.log('PASS animated construction crew mesh, boots at ground, flagger arm and WebGL render');
     await page.waitForFunction(()=>window.P167&&P162.publicWorksSidewalkFrame,{},{timeout:120000});
     const render=await page.evaluate(()=>{
       const result=__SE.p6eval('window.__SETestThree=THREE; "ready"');
