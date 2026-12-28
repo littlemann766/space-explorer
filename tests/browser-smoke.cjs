@@ -338,6 +338,36 @@ const server=http.createServer((req,res)=>{
     });
     assert(publicWorks.broken&&publicWorks.offered&&publicWorks.restored&&publicWorks.upright&&publicWorks.reloaded&&!publicWorks.invalid,JSON.stringify(publicWorks));
     console.log('PASS public works restores a damaged actual lamp collider and clean reload; invalid siting cannot be repaired');
+    const worldProps=await page.evaluate(()=>{
+      const result=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(result!=='ready')throw Error(result);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const scene=new T.Group(),poles=new T.Group(),furniture=new T.Group();scene.add(poles,furniture);
+      const lat=0,lon=0,ml=111320,base=100,old=[P128._lampGrp,P141._propsGrp,P129.poleCandidateClear,P129.pavementClearance,P162.walkBuildingBlocked,P162.sampleWalkableGround];
+      P128._lampGrp=poles;P141._propsGrp=furniture;P129.poleCandidateClear=()=>true;P129.pavementClearance=()=>2;P162.walkBuildingBlocked=()=>false;P162.sampleWalkableGround=()=>100;
+      const pole=new T.Group();pole.position.x=31;poles.add(pole);
+      function box(x,y,z,px,py,pz){const m=new T.Mesh(new T.BoxGeometry(x,y,z),new T.MeshStandardMaterial());m.position.set(px,py,pz);pole.add(m);return m;}
+      box(.2,6,.2,0,3,0);box(3,.16,.18,1.5,5.8,0);
+      const glow=new T.Mesh(new T.BoxGeometry(4,.01,4),new T.MeshBasicMaterial({transparent:true,opacity:.15,depthWrite:false}));glow.position.y=.06;pole.add(glow);
+      P162.objectIndex(poles,lat,lon,ml,base,[{x:31,y:0,lo:0,hi:6,radius:.15,source:'traffic_signal',model:pole,propKey:'traffic_signal:fixture:whole-world'}]);
+      function near(x,y,height,model){return P162.barrierCandidates(lat,lon+x/ml,.24,y,height).filter(v=>v.model===model);}
+      const upright=near(31,100,1.8,pole).length>0,under=near(33,100,1.8,pole).length===0,over=near(33,105.6,.4,pole).length>0;
+      pole.rotation.z=-Math.PI/2;
+      const fallen=near(36.2,100,.8,pole).some(v=>v.owner&&v.lo<100.3&&v.hi<101),noGhost=near(31,104,1,pole).length===0;
+      const bench=new T.Group();bench.position.set(10,0,0);furniture.add(bench);const seat=new T.Mesh(new T.BoxGeometry(1.6,.3,.75),new T.MeshStandardMaterial());seat.position.y=.5;bench.add(seat);
+      const items=[];P162.addProp(items,bench,'bench');P162.objectIndex(furniture,lat,lon,ml,base,items);
+      const before=P162.barrierCandidates(lat,lon+10/ml,1.5,100,1.8).find(v=>v.model===bench);if(!before)throw Error('missing bench collider');
+      const hit=P162.hitProp(before,{nx:1,ny:0},{kind:'car',mass:2500},14);
+      const shattered=hit.shattered&&!bench.visible&&furniture.children.some(o=>o.name==='P162_PropDebris')&&!P162.barrierCandidates(lat,lon+10/ml,1.5,100,1.8).some(v=>v.model===bench);
+      const offer=P162.publicWorksObjects({lat,lon:lon+10/ml},4).find(a=>a.key===before.propKey);
+      const repaired=P162.repairPublicWorksObject(before.propKey)&&bench.visible&&!furniture.children.some(o=>o.name==='P162_PropDebris')&&P162.barrierCandidates(lat,lon+10/ml,1.5,100,1.8).some(v=>v.model===bench);
+      const clean=P162.publicWorksObjects({lat,lon:lon+10/ml},4).find(a=>a.key===before.propKey);
+      [P128._lampGrp,P141._propsGrp,P129.poleCandidateClear,P129.pavementClearance,P162.walkBuildingBlocked,P162.sampleWalkableGround]=old;
+      scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});
+      return {upright,under,over,fallen,noGhost,shattered,offered:offer&&offer.kind==='bench'&&offer.damaged,repaired,clean:clean&&!clean.damaged,job:!!P164.types.bench&&!!P164.types.fire_hydrant&&!!P164.types.bus_shelter};
+    });
+    assert(Object.values(worldProps).every(Boolean),JSON.stringify(worldProps));
+    console.log('PASS transformed pole/arm collision above and across roadway, no ghost shaft, shattered furniture repair and debris removal');
+
     await page.waitForFunction(()=>window.P165&&P102.VEHICLES.road_roller&&P102.VEHICLES.utility_bucket_truck,{},{timeout:120000});
     const equipment=await page.evaluate(()=>{
       const code=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(code!=='ready')throw Error(code);
@@ -603,6 +633,23 @@ const server=http.createServer((req,res)=>{
     });
     assert(playableHighway.gate===-1&&playableHighway.boardHit>0&&playableHighway.fit&&playableHighway.marker&&Number.isFinite(playableHighway.markGround)&&playableHighway.surface&&playableHighway.tris>100&&!playableHighway.shaderError,JSON.stringify(playableHighway));
     console.log('PASS playable highway contract, real truck shoulder clearance, gate raycast and grounded work markers');
+    await page.waitForFunction(()=>window.P176,{},{timeout:120000});
+    const highwayCondition=await page.evaluate(()=>{
+      const result=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(result!=='ready')throw Error(result);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const M=111132,ML=111320,rd={pts:[[-220/M,0],[220/M,0]],cls:'motorway',tier:3,oneway:true,name:'Condition test'},info={offsets:[3.6,0,-3.6],lanes:3,dirLanes:3,laneW:3.6,sideSign:1};
+      const env={ready:true,tile:'condition-fixture',roads:[rd],lanes:()=>info,halfWidth:()=>6.9,pavement:q=>Math.abs(q.lon*ML)-6.9,otherRoad:()=>100,ground:q=>100+.012*q.lat*M,clear:()=>true,zoneBusy:()=>false},p={lat:-160/M,lon:8/ML},sites=P176.scan(p,env);if(!sites.length)throw Error('No condition sites');
+      const near=sites[0],scene=new T.Scene(),group=new T.Group();scene.add(group);const world={_worldGroup:group,_originLat:near.lat,_originLon:near.lon,_baseAlt:env.ground(near)};
+      P176.sync(1000,p,env,T,world,[]);const mesh=group.getObjectByName('P176_WornHighwayAsphalt');if(!mesh)throw Error('Missing highway condition mesh');
+      const a=mesh.geometry.attributes.position,errors=[];for(let i=0;i<a.count;i++){const ground=-a.getZ(i)*.012;errors.push(a.getY(i)-ground);}
+      const aligned=Math.min(...errors)>.072&&Math.max(...errors)<.084,vertices=a.count,cam=new T.PerspectiveCamera(48,1,.1,100),renderer=new T.WebGLRenderer({antialias:false});
+      cam.position.set(4,13,19);cam.lookAt(0,0,0);renderer.setSize(64,64);let shaderError='';renderer.debug.onShaderError=(g,p,v,f)=>{shaderError=g.getProgramInfoLog(p)||g.getShaderInfoLog(f)||'shader failed';};renderer.render(scene,cam);const tris=renderer.info.render.triangles;
+      P176.sync(1300,p,env,T,world,P176.catalog.map(z=>({...z,active:true})));const suppressed=!group.getObjectByName('P176_WornHighwayAsphalt');
+      P176.sync(1400,null,{ready:false},T,world,[]);const cleared=!group.getObjectByName('P176_HighwayWear');renderer.dispose();renderer.forceContextLoss();return {aligned,vertices,tris,shaderError,suppressed,cleared};
+    });
+    assert(highwayCondition.aligned&&highwayCondition.vertices>50&&highwayCondition.tris>0&&!highwayCondition.shaderError&&highwayCondition.suppressed&&highwayCondition.cleared,JSON.stringify(highwayCondition));
+    console.log('PASS actual draped highway wear batch, active-work suppression and scene cleanup');
+
 
 
     await page.waitForFunction(()=>window.P167&&P162.publicWorksSidewalkFrame,{},{timeout:120000});

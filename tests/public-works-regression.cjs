@@ -18,4 +18,13 @@ test('credits and completed road patches survive a fresh session',()=>{c=load();
 test('asset repairs require successful world repair callback; interrupted repair earns nothing',()=>{let lamp={...pt(8,-20),worksite:pt(8,-20),stage:0,key:'streetlight:osm:7',kind:'streetlight',damaged:true};assert(P.accept(lamp));let a=P.state.active;assert(P.advance(a,{}));assert(!P.advance(a,{repair:()=>false}));assert.equal(a.stage,1);assert.equal(P.state.credits,150);assert(P.advance(a,{repair:k=>k===lamp.key}));assert.equal(a.stage,2);assert(P.advance(a,{}));assert.equal(P.state.credits,275);});
 test('cancelled work cannot pay or leak an active assignment',()=>{assert(P.accept({...j,key:'another-road'}));let active=P.state.active;P.cancel();assert.equal(P.state.active,null);assert(!P.advance(active,{}));assert.equal(P.state.credits,275);});
 test('active assignment restored without auto-completing or auto-paying',()=>{assert(P.accept({...j,key:'resume'}));assert(P.advance(P.state.active,{}));let p=load().P164;assert.equal(p.state.active.stage,1);assert.equal(p.state.credits,275);});
+test('all five street furniture trades require actual restoration before payment and survive reload',()=>{
+ P.cancel();let credits=P.state.credits;
+ for(const kind of ['bench','park_bench','mailbox','fire_hydrant','bus_shelter']){
+   const job={...pt(7,-20),worksite:pt(7,-20),stage:0,key:kind+':fixture',kind,damaged:true};
+   assert(P.accept(job));const a=P.state.active;assert(P.advance(a,{}));assert(!P.advance(a,{repair:()=>false}));assert.equal(P.state.credits,credits);
+   assert(P.advance(a,{repair:key=>key===job.key}));assert.equal(a.stage,2);assert(P.advance(a,{}));credits+=P.types[kind].pay;assert.equal(P.state.credits,credits);
+ }
+ const loaded=load().P164;assert.equal(loaded.state.credits,credits);assert.equal(loaded.state.active,null);
+});
 console.log(count+' public works regression checks passed');
