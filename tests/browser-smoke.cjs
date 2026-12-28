@@ -545,6 +545,35 @@ const server=http.createServer((req,res)=>{
     });
     assert(Math.abs(constructionControls.width-.58)<.001&&Math.abs(constructionControls.length-3)<.001&&constructionControls.height>.85&&Math.abs(constructionControls.coneGround)<.001&&constructionControls.coneHeight>.64&&constructionControls.barHeight>.99&&constructionControls.hit<-.11&&constructionControls.independentBed&&constructionControls.empty&&constructionControls.tris>100&&!constructionControls.shaderError,JSON.stringify(constructionControls));
     console.log('PASS actual concrete Jersey wall, reflective cones and barricades, wall raycast and independent staged asphalt truck');
+    await page.waitForFunction(()=>window.P174,{},{timeout:120000});
+    const highwayProject=await page.evaluate(()=>{
+      const result=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(result!=='ready')throw Error(result);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const z={lat:0,lon:0,hdg:0,key:'fixture-render',halfLength:36,halfWidth:1.73,innerSign:-1},s={shift:.125,start:-29,end:29},ground=q=>100+.012*q.lat*111132;
+      const surface=P174.surfaceMesh(T,z,s,12,6,ground,{lat:0,lon:0,base:100});
+      if(!surface)throw Error('missing highway asphalt');
+      surface.updateMatrixWorld(true);
+      const ray=f=>new T.Raycaster(new T.Vector3(.125,2,-f),new T.Vector3(0,-1,0)).intersectObject(surface)[0]?.point.y;
+      const heightError=Math.max(...[-10,-4,6].map(f=>Math.abs(ray(f)-(.012*f+.047))));
+      const colors=surface.geometry.attributes.color,rolled=colors.getX(0),paved=colors.getX(8*48),worn=colors.getX(20*48);
+      const truck=P165.buildEquipment(T,'asphalt_truck'),paver=P165.buildEquipment(T,'asphalt_paver'),roller=P165.buildEquipment(T,'road_roller');
+      const playerBed=P166.controls.bed;
+      P174.animate(T,truck,{key:'asphalt_truck',phase:'unload',load:3,bed:1,f:0,spec:s},250);
+      const b=truck.userData.asphaltBed,discharge=truck.userData.patchDischarge,truckWorks=b.bed.rotation.x>.6&&b.gate.rotation.x<-.6&&b.load.visible&&discharge.visible;
+      P174.animate(T,paver,{key:'asphalt_paver',phase:'pave',hopper:18,f:0,spec:s},250);
+      const paverWorks=paver.userData.paver.screed.position.y===.13&&paver.userData.paver.hopper.visible&&P166.controls.bed===playerBed;
+      P174.animate(T,roller,{key:'road_roller',phase:'roll',f:0,spec:s},250);
+      const pose=P174.groundPose(z,s,3,'road_roller',ground);
+      const arrow=P173.make(T,{kind:'barricade',length:1.35,width:.30,arrowSign:1}),arrowHeight=new T.Box3().setFromObject(arrow).max.y;
+      const scene=new T.Scene(),cam=new T.PerspectiveCamera(50,1,.1,70),renderer=new T.WebGLRenderer({antialias:false});
+      scene.add(surface,paver,arrow,new T.HemisphereLight(0xffffff,0x666666,2));arrow.position.set(0,0,-14);cam.position.set(5,6,11);cam.lookAt(0,0,-2);renderer.setSize(64,64);
+      let shaderError='';renderer.debug.onShaderError=(g,p,v,f)=>{shaderError=g.getProgramInfoLog(p)||g.getShaderInfoLog(f)||'shader failed';};renderer.render(scene,cam);const tris=renderer.info.render.triangles;
+      for(const m of [surface,truck,paver,roller,arrow])m.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});renderer.dispose();renderer.forceContextLoss();
+      return {heightError,rolled,paved,worn,truckWorks,paverWorks,pitch:pose.pitch,arrowHeight,tris,shaderError};
+    });
+    assert(highwayProject.heightError<.005&&highwayProject.paved<highwayProject.rolled&&highwayProject.rolled<highwayProject.worn&&highwayProject.truckWorks&&highwayProject.paverWorks&&highwayProject.pitch>.01&&highwayProject.arrowHeight>1.5&&highwayProject.tris>100&&!highwayProject.shaderError,JSON.stringify(highwayProject));
+    console.log('PASS actual highway resurfacing bands, sloped asphalt raycast, independent machinery and merge arrow');
+
     await page.waitForFunction(()=>window.P167&&P162.publicWorksSidewalkFrame,{},{timeout:120000});
     const render=await page.evaluate(()=>{
       const result=__SE.p6eval('window.__SETestThree=THREE; "ready"');
