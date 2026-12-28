@@ -734,5 +734,6 @@ test('public works dispatch and persistent job progression',()=>{require('./publ
 test('work equipment, actual drum coverage, lift reach and safe lane stop',()=>{require('./work-equipment-regression.cjs');});
 test('resurfacing site, truck delivery, paving and compaction contracts',()=>{require('./resurfacing-regression.cjs');});
 test('native sidewalk and curb reconstruction with persistent section progression',()=>{require('./sidewalk-works-regression.cjs');});
+test('physical excavation, material accounting, haul checkpoints and native terrain restore',()=>{require('./excavation-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

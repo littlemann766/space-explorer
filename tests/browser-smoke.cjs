@@ -418,6 +418,45 @@ const server=http.createServer((req,res)=>{
     });assert.equal(apron.old,0);assert.equal(apron.lot,255);assert.equal(apron.road,255);
     // A real WebGL render compiles the new material; verify the shaders
     // and raster output, plus the contact-shadow texture and mapped biome.
+    await page.waitForFunction(()=>window.P168&&P102.VEHICLES.trench_excavator&&P102.VEHICLES.soil_haul_truck,{},{timeout:120000});
+    const digging=await page.evaluate(()=>{
+      const code=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(code!=='ready')throw Error(code);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const excavator=P165.buildEquipment(T,P168.EX),truck=P165.buildEquipment(T,P168.TR);
+      const p={vehicle:P168.EX,speed:0},tr={vehicle:P168.TR,speed:0};
+      P168.control('deploy',p);P168.control('right',p);P168.control('right',p);
+      const pose=P168.pose(P168.controls);P165.animateEquipment(excavator,P168.EX,null,T);
+      const arm=excavator.userData.trench,b=arm.bucket.position,tip=Math.hypot(b.x-pose.tip.x,b.y-pose.tip.y,b.z-pose.tip.z);
+      const boomLength=arm.boom.scale.y,strokeLength=arm.stick.scale.y,locked=P165.driveLocked(P168.EX);
+      P168.control('deploy',p);P168.control('bed',tr);
+      P168.animateEquipment(truck,P168.TR,{kind:'excavation',truck:3},T);
+      const bed=truck.userData.asphaltBed,hauling=bed.load.visible&&bed.bed.rotation.x>.6&&P165.driveLocked(P168.TR);
+      P168.control('bed',tr);P168.animateEquipment(truck,P168.TR,{kind:'excavation',truck:0},T);
+      const empty=!bed.load.visible&&!P165.driveLocked(P168.TR);
+      // Reproduce the native polar terrain topology exactly; preserve its
+      // original vertex indices and replace only triangles near a work pit.
+      const S=RachelWorldRoadSolver,rings=S.P129_RINGS,sectors=S.P129_SECT,pos=[],col=[],uv=[],idx=[];
+      for(const r of rings)for(let i=0;i<sectors;i++){const a=i/sectors*Math.PI*2,x=Math.sin(a)*r,z=-Math.cos(a)*r;pos.push(x,x*.003+z*.004,z);col.push(1,1,1);uv.push(x/7,-z/7);}
+      for(let r=0;r<rings.length-1;r++)for(let s=0;s<sectors;s++){const a=r*sectors+s,b=r*sectors+(s+1)%sectors,c=a+sectors,d=b+sectors;idx.push(a,b,c,b,d,c);}
+      const native=new T.BufferGeometry();native.setAttribute('position',new T.Float32BufferAttribute(pos,3));native.setAttribute('color',new T.Float32BufferAttribute(col,3));native.setAttribute('uv',new T.Float32BufferAttribute(uv,2));native.setIndex(idx);native.computeVertexNormals();
+      const origin={lat:0,lon:0,baseAlt:100},x=53,z=16,j={kind:'excavation',key:'fixture-pit',lat:-z/111132,lon:x/111320,hdg:0,worksite:{lat:0,lon:0},stage:1,dug:3,bucket:1,stock:2,truck:0,stored:0,filled:0,outCount:0,backCount:0};
+      const nativeMesh=new T.Mesh(native,new T.MeshBasicMaterial({side:T.DoubleSide})),fixture={_gMesh:nativeMesh,_gOrigin:origin};
+      if(!P168.meshOK(native,origin,j))throw Error('native polar edit rejected');
+      P168.syncTerrain(fixture,T,j);nativeMesh.updateMatrixWorld(true);
+      const hit=new T.Raycaster(new T.Vector3(x,5,z),new T.Vector3(0,-1,0)).intersectObject(nativeMesh)[0];
+      const query=P168.sampleGround(j.lat,j.lon,nativeMesh);
+      const outside=new T.Raycaster(new T.Vector3(x+5,5,z),new T.Vector3(0,-1,0)).intersectObject(nativeMesh)[0];
+      const originalY=x*.003+z*.004;
+      const cutOK=!!hit&&Math.abs(hit.point.y-(query-100))<.0002&&Math.abs(hit.point.y-(originalY-.96))<.045&&!!outside&&Math.abs(outside.point.y-((x+5)*.003+z*.004))<.001;
+      P168.syncTerrain(fixture,T,null);const restored=nativeMesh.geometry===native;
+      const restoredHit=new T.Raycaster(new T.Vector3(x,5,z),new T.Vector3(0,-1,0)).intersectObject(nativeMesh)[0];
+      const restoreOK=restored&&!!restoredHit&&Math.abs(restoredHit.point.y-originalY)<.001;
+      const wheels=excavator.userData.wheels.length;
+      native.dispose();nativeMesh.material.dispose();for(const m of [excavator,truck])m.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});
+      return {tip,boomLength,strokeLength,locked,hauling,empty,wheels,cutOK,restoreOK,depth:hit&&originalY-hit.point.y,query};
+    });
+    assert(digging.tip<.00001&&Math.abs(digging.boomLength-3.3)<.0001&&Math.abs(digging.strokeLength-3.3)<.0001&&digging.locked&&digging.hauling&&digging.empty&&digging.wheels===10&&digging.cutOK&&digging.restoreOK,JSON.stringify(digging));
+    console.log('PASS functional excavator boom, soil bed, actual native polar terrain cut, collision triangle query and restored mesh');
     await page.waitForFunction(()=>window.P167&&P162.publicWorksSidewalkFrame,{},{timeout:120000});
     const render=await page.evaluate(()=>{
       const result=__SE.p6eval('window.__SETestThree=THREE; "ready"');
