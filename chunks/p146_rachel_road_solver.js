@@ -4440,10 +4440,12 @@ function buildRoadMarkings(THREE, roads, rawElevFn, opts) {
     var surfaceOverride = function(x,z) {
       if(!window.P162||!P162.projectedActive||!P162.sampleSidewalkY)return NaN;
       var ll=S.xzToLatLon(x,z,state.grid.originLat,state.grid.originLon);
+      var ph=window.P171&&window.P129&&P171.sampleGround(ll.lat,ll.lon,P129._gMesh);if(Number.isFinite(ph))return ph-state.grid.baseAlt+.03;
       var h=P162.sampleSidewalkY(ll.lat,ll.lon);
       return Number.isFinite(h)?h-state.grid.baseAlt:NaN;
     };
-    var place = S.computeVehiclePlacement(carXZ.x, carXZ.z, yaw, 2.75, 1.78, {
+    var vehicle=window.P102&&P102.VEHICLES&&P102.VEHICLES[P102.veh],dims=window.P171?P171.wheelDims(vehicle):[2.75,1.78];
+    var place = S.computeVehiclePlacement(carXZ.x, carXZ.z, yaw, dims[0], dims[1], {
       grid: state.grid,
       roadIndex: state.roadIndex,
       localMinY: localMinY,
@@ -4452,6 +4454,10 @@ function buildRoadMarkings(THREE, roads, rawElevFn, opts) {
     });
 
     /* Hook 6b (v1.2.0): Clamp tire contact to the solid worldwide road/terrain floor */
+    if(window.P171&&_solid.layer===0&&!place.isBridge&&vehicle&&/^(car|bike|moto)$/.test(vehicle.kind)&&window.P107&&P107.surface==='Road'){
+      var points=P171.support({lat:latCar,lon:lonCar},yaw,vehicle),susp=P171.suspension;points.push({lat:latCar,lon:lonCar});
+      if(points.some(function(q){return P171.sampleDepth(q)>.001;})||Math.abs(susp.heave)+Math.abs(susp.pitch)+Math.abs(susp.roll)>.002){var wheels=place.wheels;place.tireBottomY=Math.max(place.tireBottomY,(wheels.fl+wheels.fr+wheels.rl+wheels.rr)/4)+susp.heave;place.pitchRad+=susp.pitch;place.rollRad+=susp.roll;place.potholeContact=true;}
+    }
     var _solidLocal = _solid.y - state.grid.baseAlt;
     if (!(place.tireBottomY >= _solidLocal)) place.tireBottomY = _solidLocal;
     var _cl = S.clampVehicleToSolidFloor({ y: state.grid.baseAlt + place.tireBottomY, dt: 1 / 60 }, _solid.y, { key: 'p135' });

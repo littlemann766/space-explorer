@@ -737,5 +737,6 @@ test('native sidewalk and curb reconstruction with persistent section progressio
 test('physical excavation, material accounting, haul checkpoints and native terrain restore',()=>{require('./excavation-regression.cjs');});
 test('construction traffic local diversion, occupied entry, work crew sites and equipment clearance',()=>{require('./construction-traffic-regression.cjs');});
 test('deterministic road wear, autonomous roller and lift, obstruction gates and persistent repair',()=>{require('./ambient-maintenance-regression.cjs');});
+test('persistent road condition, immediate physical potholes, traffic and weather wear, wheel response and repair',()=>{require('./road-condition-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

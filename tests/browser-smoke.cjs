@@ -504,6 +504,25 @@ const server=http.createServer((req,res)=>{
     });
     assert(wear.vertices>60&&wear.max<.0001&&wear.within&&wear.colors>=3&&wear.tris>20&&wear.ray>=.074&&wear.ray<.083&&!wear.shaderError,JSON.stringify(wear));
     console.log('PASS cracked asphalt draped to sampled sloping road surface, in-lane footprint and actual WebGL raycast');
+    await page.waitForFunction(()=>window.P171&&P171.remesh,{},{timeout:120000});
+    const physicalWear=await page.evaluate(()=>{
+      const result=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(result!=='ready')throw Error(result);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const S=RachelWorldRoadSolver,rings=S.P129_RINGS,sectors=S.P129_SECT,pos=[],col=[],uv=[],idx=[];
+      for(const r of rings)for(let i=0;i<sectors;i++){const a=i/sectors*Math.PI*2,x=Math.sin(a)*r,z=-Math.cos(a)*r;pos.push(x,x*.003+z*.004,z);col.push(1,1,1);uv.push(x/7,-z/7);}
+      for(let r=0;r<rings.length-1;r++)for(let s=0;s<sectors;s++){const a=r*sectors+s,b=r*sectors+(s+1)%sectors,c=a+sectors,d=b+sectors;idx.push(a,b,c,b,d,c);}
+      const native=new T.BufferGeometry();native.setAttribute('position',new T.Float32BufferAttribute(pos,3));native.setAttribute('color',new T.Float32BufferAttribute(col,3));native.setAttribute('uv',new T.Float32BufferAttribute(uv,2));native.setIndex(idx);native.computeVertexNormals();
+      const o={lat:0,lon:0,baseAlt:100},j={lat:-54/111132,lon:280/111320,hdg:0,seed:37,depth:.16,key:'physical-test'};
+      const data=P171.remesh(T,native,o,[j]);if(!data)throw Error('No physical hole in coarse polar face');
+      const m=new T.Mesh(data.geometry,new T.MeshBasicMaterial({side:T.DoubleSide}));
+      const ray=(x,z)=>new T.Raycaster(new T.Vector3(x,20,z),new T.Vector3(0,-1,0)).intersectObject(m)[0]?.point.y;
+      m.updateMatrixWorld(true);const x=280.44,z=54,h=ray(x,z),roundTrip=P171.sampleLocal(data,x,z),base=x*.003+z*.004,away=ray(x+3,z);
+      const maxErr=Math.max(...Array.from({length:49},(_,i)=>{const X=x+(i%7-3)*.13,Z=z+(Math.floor(i/7)-3)*.13;return Math.abs(ray(X,Z)-P171.sampleLocal(data,X,Z));}));
+      const resultData={depth:base-h,match:Math.abs(h-roundTrip),maxErr,outside:Math.abs(away-((x+3)*.003+z*.004)),vertices:data.geometry.attributes.position.count-native.attributes.position.count,overlay:data.overlay.length};
+      data.geometry.dispose();m.material.dispose();native.dispose();return resultData;
+    });
+    assert(physicalWear.depth>.14&&physicalWear.depth<.165&&physicalWear.match<.0002&&physicalWear.maxErr<.0002&&physicalWear.outside<.001&&physicalWear.vertices<7000&&physicalWear.overlay>60,JSON.stringify(physicalWear));
+    console.log('PASS actual native polar pothole raycast, exact sampled driving surface, unchanged surrounding terrain');
     await page.waitForFunction(()=>window.P167&&P162.publicWorksSidewalkFrame,{},{timeout:120000});
     const render=await page.evaluate(()=>{
       const result=__SE.p6eval('window.__SETestThree=THREE; "ready"');
