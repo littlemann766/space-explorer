@@ -799,6 +799,16 @@ const server=http.createServer((req,res)=>{
       return {independent,restored,neutral,distinct,acquired,marine,flooded,hullFixed,disabled,airFixed,sandboxClean,separate,persisted:saved.version===1&&saved.records.some(r=>r.id==='parked:plum_shaker:browser-car-a')};
     });
     assert(Object.values(condition).every(Boolean),JSON.stringify(condition));console.log('PASS actual browser vehicle ownership, switching, independent conditions, flooding and repair, aircraft and mode isolation');
+    await page.waitForFunction(()=>window.P178&&window.P153&&typeof P153.trafficRule==='function',{},{timeout:120000});
+    const railControl=await page.evaluate(()=>{
+      const road={id:'fixture-road'},c={x:0,z:0,rdx:0,rdz:-1,tx:1,tz:0,line:0,s:100,roadW:8,road,gate:1,active:false};
+      c.frame=P178.frame(c,'RHT');P178.stepGate(c,true,true,.1);
+      const g=c.frame.gates.find(g=>g.end<0),v={x:2,z:20,hdg:0,rd:road,spd:12,length:4.8,width:2};
+      const rule=P178.trafficRule(c,v),inside=P178.trafficRule(c,{...v,z:0}),other=P178.trafficRule(c,{...v,rd:{id:'another-road'}});
+      const parts=P178.gateParts({...g,y:0},c.gate,200,200,1.8);
+      return {rightHand:g.x>4&&g.ax<0,stop:!!rule&&rule.maxTravel>0,inside:inside===null,other:other===null,solid:parts.some(p=>p.source==='rail_gate_arm'),registered:typeof P153.collisionCandidates==='function'&&typeof P153.pedestrianBlocked==='function'};
+    });
+    assert(Object.values(railControl).every(Boolean),JSON.stringify(railControl));console.log('PASS browser railroad gate and native traffic/pedestrian/solid object interfaces');
     assert.deepEqual(errors,[]);
     console.log('PASS browser startup, chunk initialization, finite ship position');
   }finally{if(browser)await browser.close();server.close();}

@@ -743,5 +743,6 @@ test('highway projects, fitted crews, staged resurfacing and completed closure r
 test('player highway contracts, gated equipment access, actual work bands and persistent completion',()=>{require('./highway-contracts-regression.cjs');});
 test('persistent directional highway deterioration, observed traffic, weather and repeat resurfacing',()=>{require('./highway-condition-regression.cjs');});
 test('vehicle condition and individual ownership across garage, parking, repairs, vessels, aircraft and modes',()=>{require('./vehicle-condition-regression.cjs');});
+test('railroad crossings share directional gate geometry, train occupancy, traffic and pedestrian rules',()=>{require('./rail-crossing-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;
