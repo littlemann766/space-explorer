@@ -832,6 +832,22 @@ const server=http.createServer((req,res)=>{
       return {path:true,heading:start.n>.99&&end.e>.99,continuous:!progressed.done&&physical.turn&&Math.abs(physical.lat-progressed.pose.lat)<1e-8,open,blocked,slow:path.speed<c.spd,indicator:path.signal===1};
     });
     assert(Object.values(junction).every(Boolean),JSON.stringify(junction));console.log('PASS browser continuous junction trajectory, physical pose and turn clearance');
+    await page.waitForFunction(()=>window.P181&&window.BethTrafficFleet,{},{timeout:120000});
+    const controls=await page.evaluate(()=>{
+      const code=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(code!=='ready')throw Error(code);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const ring={tier:2,oneway:1,junction:'roundabout',pts:[[0,0],[0,10/111320],[10/111132,10/111320],[10/111132,0],[0,0]]};
+      const lane=P107.getRoadLaneInfo(ring,0,0,1),c={rd:ring,seg:3,t:.2,dir:1,spd:6,vehLen:4.8,mass:1650,curLaneOffsetM:0,laneOffsetM:0,id:51};
+      const wrap=P181.nextOnRing(c,4),other={...c,rd:{tier:2,pts:[[-20/111132,0],[0,0]]},seg:0,t:.7,id:52};
+      const denied=!P181.entryClear({rd:ring,seg:0,t:0,dir:1},other,P179.frame([c,other]));
+      const mesh=BethTrafficFleet.createTrafficVehicle(T,'sedan',{seed:271}),lights=P181.attachSignals(T,mesh),driver={turnSignal:-1};
+      P181.syncSignals(T,mesh,driver,100);
+      const left=lights.left.length>0&&lights.left.every(x=>x.visible)&&lights.right.length>0&&lights.right.every(x=>!x.visible);
+      P181.syncSignals(T,mesh,driver,510);const off=lights.left.every(x=>!x.visible);
+      driver.crashed=true;P181.syncSignals(T,mesh,driver,600);const hazards=lights.left.every(x=>x.visible)&&lights.right.every(x=>x.visible);
+      return {ring:lane.lanes===1&&P181.isRound(ring)&&wrap.seg===0,denied,left,off,hazards};
+    });
+    assert(Object.values(controls).every(Boolean),JSON.stringify(controls));console.log('PASS browser mapped ring default, arriving traffic yield and actual fleet indicator lamps');
     assert.deepEqual(errors,[]);
     console.log('PASS browser startup, chunk initialization, finite ship position');
   }finally{if(browser)await browser.close();server.close();}

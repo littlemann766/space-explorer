@@ -746,5 +746,6 @@ test('vehicle condition and individual ownership across garage, parking, repairs
 test('railroad crossings share directional gate geometry, train occupancy, traffic and pedestrian rules',()=>{require('./rail-crossing-regression.cjs');});
 test('native connected-road traffic spacing, legal merges, cross-traffic yielding and spawn clearance',()=>{require('./traffic-flow-regression.cjs');});
 test('native tangent-matched junction paths, footprint clearance, reservations and continuous progress',()=>{require('./junction-path-regression.cjs');});
+test('mapped roundabout circulation, exit selection, entry yielding, stop dwell and individual vehicle indicators',()=>{require('./roundabout-control-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;
