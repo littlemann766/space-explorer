@@ -848,6 +848,23 @@ const server=http.createServer((req,res)=>{
       return {ring:lane.lanes===1&&P181.isRound(ring)&&wrap.seg===0,denied,left,off,hazards};
     });
     assert(Object.values(controls).every(Boolean),JSON.stringify(controls));console.log('PASS browser mapped ring default, arriving traffic yield and actual fleet indicator lamps');
+    await page.waitForFunction(()=>window.P182&&window.P141&&P141.pedAdvance,{},{timeout:120000});
+    const walkingLife=await page.evaluate(()=>{
+      const M=111132,L=111320,nav={lat:0,lon:0,ml:L,walkable:()=>true,crossingEdges:{},nodes:[[0,0,[1,3]],[4,0,[0,2]],[8,0,[1,4]],[0,4,[0,4]],[8,4,[3,2]]].map(([x,z,links],id)=>({id,x,z,links,kind:'sidewalk'}))};
+      const p={seed:21,from:0,to:1,t:0,lat:0,lon:0,spd:1,pause:0,turn:0};
+      P182.init(nav,p,18);p.spd=1;p._pedTarget=2;p._pedRoute=[2];
+      let detoured=false,arrived=false,noClip=true;
+      for(let i=0;i<370;i++){
+        P141.pedAdvance(nav,p,.1,(person,lat,lon)=>{const x=lon*L,z=-lat*M;if(z<.02&&x>1.9&&x<3.9){person._pedBlockReason='work';return false;}return true;},()=>true,14000+i*100);
+        if(-p.lat*M>2)detoured=true;
+        if(-p.lat*M<.01&&p.lon*L>2&&p.lon*L<3.9)noClip=false;
+        if(Math.hypot(p.lon*L-8,p.lat*M)<.12){arrived=true;break;}
+      }
+      const c={id:'fixture-stripe',a:0,b:1,length:4},q={from:0,seed:1,waitingCrossing:c,_pedCrossArrived:100},r={from:1,seed:2,waitingCrossing:c,_pedCrossArrived:200};
+      const queue=P182.crossQueue(c,q,[q,r],300)&&!P182.crossQueue(c,r,[q,r],300);
+      return {detoured,arrived,noClip,queue,profiles:new Set(Array.from({length:100},(_,i)=>P182.profile(i,18).kind)).size>=4,crew:typeof P164.crewWalkers==='function'&&typeof P174.crewWalkers==='function'};
+    });
+    assert(Object.values(walkingLife).every(Boolean),JSON.stringify(walkingLife));console.log('PASS browser pedestrian destination, obstacle detour, crossing queue and crew integration');
     assert.deepEqual(errors,[]);
     console.log('PASS browser startup, chunk initialization, finite ship position');
   }finally{if(browser)await browser.close();server.close();}
