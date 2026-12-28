@@ -820,6 +820,18 @@ const server=http.createServer((req,res)=>{
       return {connected:rule.lead.car===b&&rule.maxTravel>0,merge:!P179.canMerge(p,0,info,f),blocked,clear,spawn:!P179.spawnClear(p,P179.frame([{...a}]))};
     });
     assert(Object.values(trafficFlow).every(Boolean),JSON.stringify(trafficFlow));console.log('PASS browser physical connected-road following, safe merge and junction entry');
+    await page.waitForFunction(()=>window.P180&&P107.plannedTrafficTurn,{},{timeout:120000});
+    const junction=await page.evaluate(()=>{
+      const a={tier:2,pts:[[-55/111132,0],[0,0]]},b={tier:2,pts:[[0,0],[0,55/111320]]};
+      const c={rd:a,seg:0,t:.4,dir:1,laneIdx:0,laneOffsetM:1.65,curLaneOffsetM:1.65,vehLen:4.8,mass:1650,spd:12,baseSpd:14,id:71};
+      const route={rd:b,seg:0,t:0,dir:1,laneIdx:0,off:1.65},info={totalW:8,dirLanes:1,offsets:[1.65],laneW:3.3},path=P180.make(c,route,info,info);
+      if(!path)return {path:false};
+      const start=P180.sample(path,0),end=P180.sample(path,path.length),occupied={...c,rd:b,t:path.toT,id:72,spd:0};
+      const open=P180.clear(path,c,P179.frame([c])),blocked=!P180.clear(path,c,P179.frame([c,occupied]));
+      c._trafficTurn={path,s:0};const progressed=P180.advance(c._trafficTurn,path.length*.5),physical=P179.pose(c);
+      return {path:true,heading:start.n>.99&&end.e>.99,continuous:!progressed.done&&physical.turn&&Math.abs(physical.lat-progressed.pose.lat)<1e-8,open,blocked,slow:path.speed<c.spd,indicator:path.signal===1};
+    });
+    assert(Object.values(junction).every(Boolean),JSON.stringify(junction));console.log('PASS browser continuous junction trajectory, physical pose and turn clearance');
     assert.deepEqual(errors,[]);
     console.log('PASS browser startup, chunk initialization, finite ship position');
   }finally{if(browser)await browser.close();server.close();}
