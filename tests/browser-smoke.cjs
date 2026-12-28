@@ -523,6 +523,28 @@ const server=http.createServer((req,res)=>{
     });
     assert(physicalWear.depth>.14&&physicalWear.depth<.165&&physicalWear.match<.0002&&physicalWear.maxErr<.0002&&physicalWear.outside<.001&&physicalWear.vertices<7000&&physicalWear.overlay>60,JSON.stringify(physicalWear));
     console.log('PASS actual native polar pothole raycast, exact sampled driving surface, unchanged surrounding terrain');
+    await page.waitForFunction(()=>window.P172&&window.P173,{},{timeout:120000});
+    const constructionControls=await page.evaluate(()=>{
+      const result=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(result!=='ready')throw Error(result);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const concrete=P173.make(T,{kind:'concrete',length:3,width:.58}),cone=P173.make(T,{kind:'cone',length:.30,width:.30}),bar=P173.make(T,{kind:'barricade',length:1.35,width:.30});
+      const truck=P165.buildEquipment(T,'asphalt_truck'),j={fill:1,load:3,bed:1,phase:'fill',seed:37};
+      P172.animateTruck(T,truck,j,250,.035);
+      const b=truck.userData.asphaltBed,discharge=truck.userData.patchDischarge;
+      const independentBed=!!b&&b.bed.rotation.x>.6&&b.gate.rotation.x<-.6&&b.load.visible&&discharge.visible&&discharge.children.length===24&&!P166.controls.bed;
+      P172.animateTruck(T,truck,{...j,fill:4,load:0,bed:0,phase:'truckdepart'},500,.035);
+      const empty=!b.load.visible&&!discharge.visible&&b.bed.rotation.x===0;
+      concrete.updateMatrixWorld(true);cone.updateMatrixWorld(true);bar.updateMatrixWorld(true);
+      const size=new T.Box3().setFromObject(concrete).getSize(new T.Vector3()),coneBounds=new T.Box3().setFromObject(cone),barBounds=new T.Box3().setFromObject(bar);
+      const wallHit=new T.Raycaster(new T.Vector3(-2,.4,0),new T.Vector3(1,0,0)).intersectObject(concrete,true)[0];
+      const scene=new T.Scene(),cam=new T.PerspectiveCamera(48,1,.1,20),renderer=new T.WebGLRenderer({antialias:false});
+      cone.position.x=1;bar.position.x=-1;scene.add(concrete,cone,bar,new T.HemisphereLight(0xffffff,0x666666,2));cam.position.set(3,2.2,4);cam.lookAt(0,.45,0);renderer.setSize(64,64);
+      let shaderError='';renderer.debug.onShaderError=(g,p,v,f)=>{shaderError=g.getProgramInfoLog(p)||g.getShaderInfoLog(f)||'shader failed';};renderer.render(scene,cam);const tris=renderer.info.render.triangles;
+      for(const m of [concrete,cone,bar,truck])m.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});renderer.dispose();renderer.forceContextLoss();
+      return {width:size.x,length:size.z,height:size.y,coneGround:coneBounds.min.y,coneHeight:coneBounds.max.y,barHeight:barBounds.max.y,hit:wallHit&&wallHit.point.x,independentBed,empty,tris,shaderError};
+    });
+    assert(Math.abs(constructionControls.width-.58)<.001&&Math.abs(constructionControls.length-3)<.001&&constructionControls.height>.85&&Math.abs(constructionControls.coneGround)<.001&&constructionControls.coneHeight>.64&&constructionControls.barHeight>.99&&constructionControls.hit<-.11&&constructionControls.independentBed&&constructionControls.empty&&constructionControls.tris>100&&!constructionControls.shaderError,JSON.stringify(constructionControls));
+    console.log('PASS actual concrete Jersey wall, reflective cones and barricades, wall raycast and independent staged asphalt truck');
     await page.waitForFunction(()=>window.P167&&P162.publicWorksSidewalkFrame,{},{timeout:120000});
     const render=await page.evaluate(()=>{
       const result=__SE.p6eval('window.__SETestThree=THREE; "ready"');

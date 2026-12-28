@@ -64,4 +64,15 @@ test('native edit restored after AI patch; persistence prevents immediate respaw
  assert.equal(load().P171.condition({...j},true),0);
  const opt={dt:.25,speed:9,mass:9000};for(let i=0;i<20;i++)P.observe(pt(0,1),pt(0,-1),opt);assert(P.condition(j,true)>=.18&&!P.isRepaired(j,[j]));
 });
+test('staged fill uses the same native terrain triangles, loose crown is physical, cancel restores original hole',()=>{
+ vm.runInContext(source('p172_pothole_work.js'),c);
+ const fresh={...j,key:'progressive-fixture',depth:.16,patchEligible:true,seed:37},active=A.begin(fresh),base=fixture(),mesh={geometry:base},world={_gMesh:mesh,_gOrigin:o};
+ A.active=active;P.syncTerrain(world,T,[fresh],fresh,false);let surf=c.P172.surface(active);assert(P.stageReady(fresh.key,surf));const x=center.lon*ML,z=-center.lat*M,physical=()=>P.sampleGround(center.lat,center.lon,mesh)-100-(x*.02+z*.03);
+ assert(Math.abs(physical()+.16)<.0002);
+ active.fill=2;active.load=2;surf=c.P172.surface(active);assert(!P.stageReady(fresh.key,surf));P.syncTerrain(world,T,[fresh],fresh,false);assert(P.stageReady(fresh.key,surf)&&Math.abs(physical()+.08)<.0002);
+ active.fill=4;active.load=0;P.syncTerrain(world,T,[fresh],fresh,false);assert(Math.abs(physical()-.025)<.0002);assert.equal(P.sampleDepth(center),0);
+ active.mask=31;P.syncTerrain(world,T,[fresh],fresh,false);assert(Math.abs(physical())<.0002&&P.hasPhysical(fresh.key));
+ A.active=null;P.syncTerrain(world,T,[fresh],fresh,false);assert(Math.abs(physical()+.16)<.0002);
+ P.syncTerrain(world,T,[],null,true);assert(mesh.geometry===base);
+});
 console.log(count+' road condition checks passed');
