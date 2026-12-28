@@ -742,5 +742,6 @@ test('solid work-zone controls, divided highway barriers, safe merge and staged 
 test('highway projects, fitted crews, staged resurfacing and completed closure removal',()=>{require('./highway-projects-regression.cjs');});
 test('player highway contracts, gated equipment access, actual work bands and persistent completion',()=>{require('./highway-contracts-regression.cjs');});
 test('persistent directional highway deterioration, observed traffic, weather and repeat resurfacing',()=>{require('./highway-condition-regression.cjs');});
+test('vehicle condition and individual ownership across garage, parking, repairs, vessels, aircraft and modes',()=>{require('./vehicle-condition-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

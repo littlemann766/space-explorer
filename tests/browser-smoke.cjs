@@ -777,6 +777,28 @@ const server=http.createServer((req,res)=>{
     const chunkRelease=fs.readFileSync(require('node:path').join(root,'chunks/index.js'),'utf8').match(/var v='([^']+)'/)[1];
     assert.equal(chunkRelease,expectedRelease,'launcher and chunk versions must agree');
     assert.equal(render.release,expectedRelease,'browser must load current release');
+    await page.waitForFunction(()=>window.P177&&typeof Object.getOwnPropertyDescriptor(P102,'veh').set==='function',{},{timeout:120000});
+    const condition=await page.evaluate(()=>{
+      const P=P177,original=P102.veh,originalId=P.activeId(),previousMode=P123.mode;
+      P102.veh='plum_shaker';P.repair('all');P107.damage=.63;P142.parts.engine={health:42,temp:20};P.capture();
+      P102.veh='pickup';P.repair('all');const independent=P107.damage===0&&(!P142.parts.engine||P142.parts.engine.health===100);
+      P102.veh='plum_shaker';const restored=Math.abs(P107.damage-.63)<.002&&P142.parts.engine.health===42;
+      P102.veh='foot';const neutral=P.activeId()===null&&P107.damage===0;
+      const a={id:'browser-car-a',vehKey:'plum_shaker'},b={id:'browser-car-b',vehKey:'plum_shaker'};
+      P.prepareParked(a);P102.veh=a.vehKey;P107.damage=.34;P.prepareParked(b);P102.veh=b.vehKey;const distinct=P107.damage===0;
+      P.prepareParked(a);P102.veh=a.vehKey;const acquired=Math.abs(P107.damage-.34)<.002;
+      P102.veh='jetski';P.repair('all');P111.hullDamage=.9;P111.boatSinkDepth=1.85;P.syncHull(P111,1.5);
+      const marine=P142.vehicleClassOf('jetski',P102.VEHICLES.jetski)==='marine'&&P142.sunk&&P142.parts.hull_bow.health<11;
+      P102.veh='prop_plane';P.repair('all');P115.flight.impactDamage=1;P115.flight.crashed=true;P.airImpact(P115.flight,0);
+      P102.veh='jetski';const flooded=P111.hullDamage>.89&&P142.sunk;P.repair('hull');const hullFixed=P111.hullDamage===0&&P111.boatSinkDepth===0&&!P142.sunk;
+      P102.veh='prop_plane';const disabled=P115.flight.crashed&&P115.flight.impactDamage===1;P107.repairVehicle();const airFixed=!P115.flight.crashed&&P115.flight.impactDamage===0&&P107.damage===0;
+      P102.veh='plum_shaker';P.setMode('sandbox');const sandboxClean=P107.damage===0;P107.damage=.88;P.save();P.setMode('explore');const separate=Math.abs(P107.damage-.63)<.002;
+      if(previousMode!=='explore')P.setMode(previousMode);
+      P.prepareResume(original,originalId);P102.veh=original;
+      const saved=JSON.parse(localStorage.getItem('se_vehicle_condition_v1'));
+      return {independent,restored,neutral,distinct,acquired,marine,flooded,hullFixed,disabled,airFixed,sandboxClean,separate,persisted:saved.version===1&&saved.records.some(r=>r.id==='parked:plum_shaker:browser-car-a')};
+    });
+    assert(Object.values(condition).every(Boolean),JSON.stringify(condition));console.log('PASS actual browser vehicle ownership, switching, independent conditions, flooding and repair, aircraft and mode isolation');
     assert.deepEqual(errors,[]);
     console.log('PASS browser startup, chunk initialization, finite ship position');
   }finally{if(browser)await browser.close();server.close();}
