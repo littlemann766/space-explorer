@@ -49,7 +49,7 @@ test('regional source holes remain holes, multiple overlapping imports do not cr
   assert.equal(g.length,1);assert.equal(g[0].r.length,2);
 });
 const signal=src('p116_bridges_signs.js'),rs=vm.createContext({console,Map,Set,P116:{},mLonAt:()=>111320,M_LAT:111132});
-vm.runInContext(signal.slice(signal.indexOf('function metricWidth('),signal.indexOf('function mappedSpeed('))+signal.slice(signal.indexOf('function surveyPath('),signal.indexOf('function enrichRoads(')),rs);
+vm.runInContext(signal.slice(signal.indexOf('function metricWidth('),signal.indexOf('function bearingDelta('))+signal.slice(signal.indexOf('function surveyPath('),signal.indexOf('function enrichRoads(')),rs);
 const M=111132,ML=111320,pt=(x,y)=>[y/M,x/ML];
 function way(id,a,b,tags,extra={}){return {id,pts:[pt(...a),pt(...b)],tags,...extra};}
 const data=(ways)=>({lat:0,lon:0,key:'test',time:1,ways});
@@ -69,9 +69,10 @@ test('pavement mask cache stays stable across frames, invalidates nearby buildin
   const parent={add(m){m.parent=this;}},mk=(radius,size,paint)=>({radius,size,paint,mesh:{},texture:{}}),P={stats:{},regroundRoadsideObjects(){}};
   const env=vm.createContext({P,P102:{vec:{tileKey:'fixture',roads:[],buildings:[],parkingVer:0}},P161:{walkRevision:0,stats:{buildings:0}},P107:{localBuildingCandidates:()=>[]},near:null,far:null,close:null,contact:mk(150,768,true),M:111132,D:Math.PI/180,performance:{now:()=>now},makeMask:mk,drawMask:(ctx,size,radius)=>{draws.push(radius);return 1;},drawContactMask:()=>++contacts,syncGeometry(){},syncSidewalks(){},hideSidewalks(){},console});
   env.window=env;vm.runInContext(contact+roads,env);const p129={_gMesh:{},_gOrigin:{},_groundGrp:parent};
-  P.syncRoads(p129,0,0,false);assert.deepEqual(draws,[1050,300,75]);assert.equal(contacts,1);assert(!P.contactError);
-  now+=500;draws=[];P.syncRoads(p129,0,0,false);assert.equal(draws.length,0);
-  env.P161.walkRevision++;now+=500;P.syncRoads(p129,0,0,false);assert.deepEqual(draws,[300,75]);draws=[];
-  env.P102.vec.parkingVer++;now+=500;P.syncRoads(p129,0,0,false);assert.deepEqual(draws,[1050,300,75]);assert(!P.roadError&&!P.contactError);
+  function frame(){const n=draws.length;P.syncRoads(p129,0,0,false);assert(draws.length-n<=1,'large masks are staggered');now+=17;}
+  frame();assert.deepEqual(draws,[300]);frame();frame();assert.deepEqual(draws,[300,1050,75]);assert.equal(contacts,0);frame();assert.equal(contacts,1);assert(!P.contactError);
+  now+=500;draws=[];frame();assert.equal(draws.length,0);
+  env.P161.walkRevision++;now+=500;frame();frame();frame();assert.deepEqual(draws,[300,75]);draws=[];
+  env.P102.vec.parkingVer++;now+=500;frame();frame();frame();assert.deepEqual(draws,[300,1050,75]);assert(!P.roadError&&!P.contactError);
 });
 console.log(checks+' scenery-detail regression checks passed');

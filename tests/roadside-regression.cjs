@@ -182,7 +182,7 @@ test('AI road transitions use connected drivable vertices, not nearby sidewalks 
   const a=road([0,-20],[0,0],9,{tier:2}),remote=road([0,20],[0,40],8),walk=road([0,0],[0,15],2,{cls:'footway'}),reverse=road([0,20],[0,0],8,{oneway:true}),connected=road([0,0],[20,0],6,{tier:1});
   const P=trafficScope.P107,car={rd:a,seg:0,t:1,dir:1,laneIdx:3,curLaneOffsetM:4,baseSpd:17.8};
   trafficScope.P102.vec.roads=[a,remote,walk,reverse];assert(!P.continueTrafficRoad(car,1,M,ML));assert.equal(car.rd,a);
-  trafficScope.P102.vec.roads.push(connected);assert(P.continueTrafficRoad(car,1,M,ML));assert.equal(car.rd,connected);assert.equal(car.dir,1);assert.equal(car.laneIdx,0);assert(car.curLaneOffsetM<=1.9);assert(Math.abs(car.baseSpd-11.2)<1e-9);
+  trafficScope.P102.vec.roads.push(connected);assert(P.continueTrafficRoad(car,1,M,ML));assert.equal(car.rd,connected);assert.equal(car.dir,1);assert.equal(car.laneIdx,0);assert(car.curLaneOffsetM<=1.9);assert(Math.abs(car.baseSpd-25*.44704)<1e-9);
   assert(!P.trafficDrivable(walk));assert(!P.trafficDrivable({...a,_accessTag:'private'}));assert(!P.trafficDrivable({...a,_osmWidth:1.5}));
 });
 test('a vehicle already inside the crossing remains an obstacle to a pedestrian, but upper decks do not',()=>{

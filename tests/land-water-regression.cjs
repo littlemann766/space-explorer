@@ -58,7 +58,7 @@ set([rd],[stream(8)]);w._bridgeSpans=[span];w._bridgeGrp={visible:true,parent:{v
 assert.equal(contact(0,0,104.14).kind,'bridge');
 assert(contact(0,0,100).wet,'river below bridge is water');
 assert(w.boatWaterQuery(0,0).over,'boat remains in river below bridge');
-w._bridgeGrp.visible=false;assert(contact(0,0,104.14).wet);
+w._bridgeGrp.visible=false;assert.equal(contact(0,0,104.14).kind,'above_water');assert(contact(0,0,100).wet);
 w._bridgeGrp=null;w._bridgeSpans=[];
 // Recover along same road to a dry bank, not to the nearest wet midpoint.
 set([segment(-40,0,40,0,{ford:true})],[stream(18)]);

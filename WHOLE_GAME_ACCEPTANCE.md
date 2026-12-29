@@ -27,3 +27,9 @@ The development branch is kept separate from the public game. The goal is a cohe
 - Multiplayer/sandbox, keyboard/touch, volume/mute, low/high quality, offline/failed data and long-session performance.
 
 The current build adds condition and collision consistency but does not certify all rows. Do not claim a live route has been verified without actual observed gameplay. Maintain credit for every third-party dataset, library, model, texture, map, sound and tool; newly authored procedural geometry does not add third-party artwork.
+
+### Build 47 follow-up driving gate
+- Check real mapped directional signal approaches and stop bars; verify unmarked uncontrolled junctions have no invented traffic lights; live/as-built timing and exact pole locations are not guaranteed.
+- Observe AI at a posted speed limit and on a road transition, including an international km/h road. Confirm slowing for turn/queue/signal/work zone remains intact.
+- Drive across the screenshot-reported North Gettysburg Avenue and North James H. McGee Boulevard sections: verify flush paved lane gaps and no false flooding. Actual grass median boundaries remain dependent on mapped data and location-specific verification.
+- Check multiple camera views and car lengths at night: remove detached white/red glows, maintain emissive lenses and real pavement illumination. Profile frame pacing and scene transitions on the player's hardware.

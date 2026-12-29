@@ -755,5 +755,6 @@ test('scheduled passenger trip identity, graph routing, curb-side transfers and 
 test('multi-mode GTFS timetables, compatible surface rail, safe train spawn and schedule-aware native movement',()=>{require('./multimodal-rail-regression.cjs');});
 test('worldwide building footprints, courtyard holes, roof heights, source quality and conservative building parts',()=>{require('./building-accuracy-regression.cjs');});
 test('actual mapped access ways, street-facing facade entrances, and licensed regional overlay validation',()=>{require('./scenery-detail-regression.cjs');});
+test('stable frame pacing, approach stop lines and posted traffic speeds',()=>{require('./road-drive-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;
