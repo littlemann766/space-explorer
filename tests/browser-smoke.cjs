@@ -927,6 +927,31 @@ const server=http.createServer((req,res)=>{
       P.disposeBus(mesh);return {access,decorated,correct:correct&&doors===4,lamp,moving,label,disposed:!mesh.userData._transitVisual};
     });
     assert(Object.values(passengers).every(Boolean),JSON.stringify(passengers));console.log('PASS browser curb-side transfer geometry, agency destination labels and direction-specific bus door status');
+    await page.waitForFunction(()=>window.P185&&window.P153&&P153.makeNativeConsist,{},{timeout:120000});
+    const railSchedule=await page.evaluate(()=>{
+      const P=P183,R=P185,M=111132,now=Date.parse('2026-12-29T00:00:00Z');
+      const f=P.parseFeed({
+        'agency.txt':'agency_name,agency_timezone\nFixture Rail,Asia/Tokyo',
+        'routes.txt':'route_id,route_short_name,route_type\nR,Express,2\nF,Ferry,4',
+        'stops.txt':'stop_id,stop_name,stop_lat,stop_lon\nA,First,'+200/M+',0\nB,Final,'+800/M+',0',
+        'trips.txt':'route_id,service_id,trip_id,shape_id\nR,S,R,Q\nF,S,F,Q',
+        'stop_times.txt':'trip_id,arrival_time,departure_time,stop_id,stop_sequence\nR,09:00:00,09:00:20,A,1\nR,09:03:00,09:03:10,B,2\nF,09:00:00,09:00:30,A,1\nF,09:05:00,09:05:10,B,2',
+        'calendar_dates.txt':'service_id,date,exception_type\nS,20261229,1',
+        'shapes.txt':'shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence\nQ,0,0,1\nQ,'+1000/M+',0,2'
+      },{id:'fixture'});
+      const trip=f.trips.find(t=>t.id==='R'),base=Date.parse('2026-12-28T15:00:00Z'),item={key:'fixture',feed:f,trip,base,pose:P.timedPose(trip,9*3600)};
+      const line={osm:true,sub:'rail',length:1000,smp:Array.from({length:101},(_,i)=>({x:0,z:-i*10,s:i*10,y:0}))},match=R.matchTrack(line,item,{lat:0,lon:0});
+      if(!match)return {match:false};
+      const code=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(code!=='ready')throw Error(code);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const group=new T.Group(),tr=P153.makeNativeConsist(T,group,[line],line,['loco','coach','coach'],20);
+      R.attach(tr,{item,match});R.applyRule(tr,line,.1,now);
+      const dwell=tr._scheduled.doors&&tr.speed===0,model=tr.cars.length===3&&tr.cars[1].kind==='coach'&&group.children.length===3;
+      const ferry=P.departures(f,f.stops.get('A'),now,1,'ferry').length===1&&!P.boardingOptions('fixture',f,f.stops.get('A'),now,1).length;
+      P153.removeNativeConsist(tr);
+      return {match:true,dwell,model,ferry,removed:group.children.length===0};
+    });
+    assert(Object.values(railSchedule).every(Boolean),JSON.stringify(railSchedule));console.log('PASS browser native passenger train consist, track matching, station dwell and isolated ferry timetable');
     assert.deepEqual(errors,[]);
     console.log('PASS browser startup, chunk initialization, finite ship position');
   }finally{if(browser)await browser.close();server.close();}

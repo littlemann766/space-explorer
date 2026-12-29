@@ -16,12 +16,12 @@ const feed=P.parseFeed({
  'calendar_dates.txt':'service_id,date,exception_type\nWD,20261230,2',
  'frequencies.txt':'trip_id,start_time,end_time,headway_secs,exact_times\nfrequency,08:00:00,10:00:00,300,0'
 },{id:'test',name:'Test Transit'});
-assert.equal(feed.trips.length,2);assert.equal(feed.stops.get('S1').name,'One, Street');
+assert.equal(feed.trips.length,3);assert.equal(feed.stops.get('S1').name,'One, Street');
 const day=feed.trips.find(t=>t.id==='day'),night=feed.trips.find(t=>t.id==='night'),base=Date.parse('2026-12-29T05:00:00Z'),dep=Date.parse('2026-12-29T13:01:20Z');
 assert(day.shape&&night.shape);assert(Math.abs(day.stopTimes[1].arc-60)<.01);
-assert.equal(P.departures(feed,feed.stops.get('S2'),dep-20000,2)[0].when,dep);
-assert.equal(P.departures(feed,feed.stops.get('S2'),dep+86400000-20000,2).length,0);
-assert.equal(P.departures(feed,feed.stops.get('S2'),Date.parse('2026-12-30T05:55:00Z'),10)[0].trip,'night');
+assert.equal(P.departures(feed,feed.stops.get('S2'),dep-20000,2,'bus')[0].when,dep);
+assert.equal(P.departures(feed,feed.stops.get('S2'),dep+86400000-20000,2,'bus').length,0);
+assert.equal(P.departures(feed,feed.stops.get('S2'),Date.parse('2026-12-30T05:55:00Z'),10,'bus')[0].trip,'night');
 assert.equal(P.serviceDays(Date.parse('2026-03-08T17:00:00Z'),'America/New_York').find(d=>d.key==='20260308').start,Date.parse('2026-03-08T04:00:00Z'));
 assert.equal(P.serviceDays(Date.parse('2026-12-29T13:00:00Z'),'Asia/Tokyo').find(d=>d.key==='20261229').start,Date.parse('2026-12-28T15:00:00Z'));
 P.feeds.set('test',feed);

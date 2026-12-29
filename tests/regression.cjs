@@ -752,5 +752,6 @@ test('pedestrian trips, dynamic sidewalk detours, supported sidesteps and direct
 test('water widths, actual dry road and bridge support, corrected terrain and safe recovery',()=>{require('./land-water-regression.cjs');});
 test('worldwide agency catalog, local GTFS service dates, overnight arrivals and physical scheduled bus stops',()=>{require('./scheduled-transit-regression.cjs');});
 test('scheduled passenger trip identity, graph routing, curb-side transfers and safe alighting',()=>{require('./transit-passengers-regression.cjs');});
+test('multi-mode GTFS timetables, compatible surface rail, safe train spawn and schedule-aware native movement',()=>{require('./multimodal-rail-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;
