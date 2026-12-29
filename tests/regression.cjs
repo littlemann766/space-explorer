@@ -687,6 +687,7 @@ test('actual boat controller moves freely on a 200 metre inland lake, then stops
   const c=scope({P154:wet,P111:{boatHeave:0,boatPitch:0,boatRoll:0},P102:{veh:'jetski',keys:{},steer:0,spd:0},P107:{vx:0,vy:15,damage:0},P108:{},
     M_LAT:111132,DEG:Math.PI/180,queryWaterLL:(la,lo)=>({over:la*111132<2,kind:'poly',y:200}),rawElev:()=>200,updateWake3D(){}});
   const a=vesselSource.indexOf('P111.stepBoatPhysics = function'),b=vesselSource.indexOf('    if (P138 && P138.decorateWorld3D',a);
+  run(c,vesselSource.slice(vesselSource.indexOf('  function pavementSupport('),vesselSource.indexOf('  // Land-only contact;'))+vesselSource.slice(vesselSource.indexOf('  function boatWaterQuery('),vesselSource.indexOf('  function overAnyWater154(')));
   run(c,vesselSource.slice(a,b).trim().replace(/\}\s*$/,''));
   const pos={lat:0,lon:0,az:0},v={kind:'boat',maxSpd:30};
   c.P111.stepBoatPhysics(pos,v,.05,1,0);
@@ -749,5 +750,6 @@ test('native tangent-matched junction paths, footprint clearance, reservations a
 test('mapped roundabout circulation, exit selection, entry yielding, stop dwell and individual vehicle indicators',()=>{require('./roundabout-control-regression.cjs');});
 test('pedestrian trips, dynamic sidewalk detours, supported sidesteps and directional crossing queues',()=>{require('./pedestrian-life-regression.cjs');});
 test('water widths, actual dry road and bridge support, corrected terrain and safe recovery',()=>{require('./land-water-regression.cjs');});
+test('worldwide agency catalog, local GTFS service dates, overnight arrivals and physical scheduled bus stops',()=>{require('./scheduled-transit-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

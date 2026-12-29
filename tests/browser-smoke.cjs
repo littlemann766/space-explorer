@@ -880,6 +880,34 @@ const server=http.createServer((req,res)=>{
       return {detoured,arrived,noClip,queue,profiles:new Set(Array.from({length:100},(_,i)=>P182.profile(i,18).kind)).size>=4,crew:typeof P164.crewWalkers==='function'&&typeof P174.crewWalkers==='function'};
     });
     assert(Object.values(walkingLife).every(Boolean),JSON.stringify(walkingLife));console.log('PASS browser pedestrian destination, obstacle detour, crossing queue and crew integration');
+
+    await page.waitForFunction(()=>window.P183&&window.BethTrafficFleet,{},{timeout:120000});
+    const transit=await page.evaluate(async()=>{
+      const P=P183,now=Date.parse('2026-12-29T00:00:00Z');
+      const japan=P.serviceDays(now,'Asia/Tokyo').find(d=>d.key==='20261229');
+      const files={
+        'agency.txt':'agency_name,agency_timezone\nExample Transit,Asia/Tokyo',
+        'routes.txt':'route_id,route_short_name,route_type\nR,8,3',
+        'stops.txt':'stop_id,stop_name,stop_lat,stop_lon\nA,First,35,139\nB,Second,35.001,139',
+        'trips.txt':'route_id,service_id,trip_id,shape_id\nR,S,T,Q',
+        'stop_times.txt':'trip_id,arrival_time,departure_time,stop_id,stop_sequence\nT,09:00:00,09:00:20,A,1\nT,09:03:00,09:03:00,B,2',
+        'calendar_dates.txt':'service_id,date,exception_type\nS,20261229,1',
+        'shapes.txt':'shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence\nQ,35,139,1\nQ,35.001,139,2'
+      };
+      const f=P.parseFeed(files,{id:'fixture'}),depart=P.departures(f,f.stops.get('A'),now,60);
+      let code=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(code!=='ready')throw Error(code);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const mesh=BethTrafficFleet.createTrafficVehicle(T,'city_bus',{seed:271});
+      // Stored ZIP with a single table, exercising the actual browser archive reader.
+      const name=new TextEncoder().encode('agency.txt'),data=new TextEncoder().encode(files['agency.txt']),local=30+name.length+data.length,central=46+name.length,buf=new ArrayBuffer(local+central+22),v=new DataView(buf),u=new Uint8Array(buf);
+      const put=(off,val,n=4)=>n===2?v.setUint16(off,val,true):v.setUint32(off,val,true);
+      put(0,0x04034b50);put(18,data.length);put(22,data.length);put(26,name.length,2);u.set(name,30);u.set(data,30+name.length);
+      put(local,0x02014b50);put(local+20,data.length);put(local+24,data.length);put(local+28,name.length,2);u.set(name,local+46);
+      const e=local+central;put(e,0x06054b50);put(e+8,1,2);put(e+10,1,2);put(e+12,central);put(e+16,local);
+      const decoded=await P.unzip(buf);
+      return {timezone:japan.start===Date.parse('2026-12-28T15:00:00Z'),departure:depart.length===1&&depart[0].when===now+20000,shape:!!f.trips[0].shape,zip:decoded['agency.txt']===files['agency.txt'],model:!!mesh&&mesh.children.length>0};
+    });
+    assert(Object.values(transit).every(Boolean),JSON.stringify(transit));console.log('PASS browser scheduled transit time zone, agency timetable, ZIP reader and city bus model');
     assert.deepEqual(errors,[]);
     console.log('PASS browser startup, chunk initialization, finite ship position');
   }finally{if(browser)await browser.close();server.close();}
