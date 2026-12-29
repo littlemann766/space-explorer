@@ -63,4 +63,15 @@ test('overlap suppresses only covered segments, actual continuation can stream i
   const v={roads:[{pts:[pt(0,0),pt(0,20)],cls:'service'}]},w={id:9,pts:[pt(0,0),pt(0,20),pt(0,45)],tags:{highway:'service'}};
   const out=rs.P116.supplementSurveyWays(v,data([w]));assert.equal(out.length,1);assert.deepEqual(Array.from(out[0].pts,p=>Array.from(p)),[pt(0,20),pt(0,45)]);
 });
+test('pavement mask cache stays stable across frames, invalidates nearby building changes and delayed parking, and contact mask has independent revision',()=>{
+  const impact=src('p162_impact_world.js'),roads=impact.slice(impact.indexOf('  P.syncRoads=function('),impact.indexOf('  P.sampleGround=function(')),contact=impact.slice(impact.indexOf('  function syncContact('),impact.indexOf('  function syncGeometry('));
+  let now=1000,draws=[],contacts=0;
+  const parent={add(m){m.parent=this;}},mk=(radius,size,paint)=>({radius,size,paint,mesh:{},texture:{}}),P={stats:{},regroundRoadsideObjects(){}};
+  const env=vm.createContext({P,P102:{vec:{tileKey:'fixture',roads:[],buildings:[],parkingVer:0}},P161:{walkRevision:0,stats:{buildings:0}},P107:{localBuildingCandidates:()=>[]},near:null,far:null,close:null,contact:mk(150,768,true),M:111132,D:Math.PI/180,performance:{now:()=>now},makeMask:mk,drawMask:(ctx,size,radius)=>{draws.push(radius);return 1;},drawContactMask:()=>++contacts,syncGeometry(){},syncSidewalks(){},hideSidewalks(){},console});
+  env.window=env;vm.runInContext(contact+roads,env);const p129={_gMesh:{},_gOrigin:{},_groundGrp:parent};
+  P.syncRoads(p129,0,0,false);assert.deepEqual(draws,[1050,300,75]);assert.equal(contacts,1);assert(!P.contactError);
+  now+=500;draws=[];P.syncRoads(p129,0,0,false);assert.equal(draws.length,0);
+  env.P161.walkRevision++;now+=500;P.syncRoads(p129,0,0,false);assert.deepEqual(draws,[300,75]);draws=[];
+  env.P102.vec.parkingVer++;now+=500;P.syncRoads(p129,0,0,false);assert.deepEqual(draws,[1050,300,75]);assert(!P.roadError&&!P.contactError);
+});
 console.log(checks+' scenery-detail regression checks passed');
