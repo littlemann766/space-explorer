@@ -106,6 +106,21 @@ const server=http.createServer((req,res)=>{
     });
     assert(bridgeSurface.covered>100&&bridgeSurface.clear>100&&bridgeSurface.failures===0,JSON.stringify(bridgeSurface));
     console.log('PASS bridge floor queries match raycast hits on the actual mitered, sloped triangles');
+    const landWater=await page.evaluate(()=>{
+      const old={vec:P102.vec,raw:P108.getRawElevAt,rawOcean:P111.isRealWaterRaw,projected:P162.projectedActive,ground:P162.sampleGround,bridge:P154._bridgeGrp,spans:P154._bridgeSpans,roads:P123._roadsGroup};
+      const ml=111320,M=111132,ll=(x,z)=>[-z/M,x/ml],stream={ribbon:true,w:6,pts:[ll(0,-30),ll(0,30)]},road={cls:'primary',tier:2,lanes:2,pts:[ll(-30,0),ll(30,0)]};
+      try{
+        P108.getRawElevAt=()=>100;P111.isRealWaterRaw=()=>false;P162.projectedActive=true;P162.sampleGround=()=>100;P123._roadsGroup=null;
+        P154._bridgeGrp=null;P154._bridgeSpans=[];P102.vec={roads:[road],waters:[stream],originLat:0,originLon:0,tileKey:'land-water-smoke'};
+        const narrow=P154.queryWater(...ll(4,0)).over,safe=P154.landWaterContact(0,0,100),deep=P154.landWaterContact(0,0,100,{over:true,y:102,kind:'poly'}),boat=P154.boatWaterQuery(0,0);
+        const ford={...road,ford:true};P102.vec={...P102.vec,roads:[ford]};const fordWet=P154.landWaterContact(0,0,100).wet;
+        const roadRecovery=P154.findNearestDryRoad(0,0);
+        return {narrow,safe:safe.kind,deep:deep.wet,boat:boat.over,fordWet,recover:roadRecovery&&roadRecovery.distM};
+      }finally{P102.vec=old.vec;P108.getRawElevAt=old.raw;P111.isRealWaterRaw=old.rawOcean;P162.projectedActive=old.projected;P162.sampleGround=old.ground;P154._bridgeGrp=old.bridge;P154._bridgeSpans=old.spans;P123._roadsGroup=old.roads;}
+    });
+    assert.equal(landWater.narrow,false);assert.equal(landWater.safe,'pavement');assert.equal(landWater.deep,true);assert.equal(landWater.boat,false);assert.equal(landWater.fordWet,true);assert(landWater.recover>=3&&landWater.recover<=8,JSON.stringify(landWater));
+    console.log('PASS real game land/water support: width, dry pavement, deep water, ford, safe recovery');
+
     await page.waitForFunction(()=>window.P127&&typeof P127.buildSeasonalRegionalTrees==='function'&&window.BethWorldPerfect,{},{timeout:120000});
     const forest=await page.evaluate(()=>{
       const result=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(result!=='ready')throw Error(result);

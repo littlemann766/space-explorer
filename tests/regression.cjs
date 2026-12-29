@@ -748,5 +748,6 @@ test('native connected-road traffic spacing, legal merges, cross-traffic yieldin
 test('native tangent-matched junction paths, footprint clearance, reservations and continuous progress',()=>{require('./junction-path-regression.cjs');});
 test('mapped roundabout circulation, exit selection, entry yielding, stop dwell and individual vehicle indicators',()=>{require('./roundabout-control-regression.cjs');});
 test('pedestrian trips, dynamic sidewalk detours, supported sidesteps and directional crossing queues',()=>{require('./pedestrian-life-regression.cjs');});
+test('water widths, actual dry road and bridge support, corrected terrain and safe recovery',()=>{require('./land-water-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;
