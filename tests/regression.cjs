@@ -751,5 +751,6 @@ test('mapped roundabout circulation, exit selection, entry yielding, stop dwell 
 test('pedestrian trips, dynamic sidewalk detours, supported sidesteps and directional crossing queues',()=>{require('./pedestrian-life-regression.cjs');});
 test('water widths, actual dry road and bridge support, corrected terrain and safe recovery',()=>{require('./land-water-regression.cjs');});
 test('worldwide agency catalog, local GTFS service dates, overnight arrivals and physical scheduled bus stops',()=>{require('./scheduled-transit-regression.cjs');});
+test('scheduled passenger trip identity, graph routing, curb-side transfers and safe alighting',()=>{require('./transit-passengers-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

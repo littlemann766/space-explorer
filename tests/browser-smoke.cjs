@@ -908,6 +908,25 @@ const server=http.createServer((req,res)=>{
       return {timezone:japan.start===Date.parse('2026-12-28T15:00:00Z'),departure:depart.length===1&&depart[0].when===now+20000,shape:!!f.trips[0].shape,zip:decoded['agency.txt']===files['agency.txt'],model:!!mesh&&mesh.children.length>0};
     });
     assert(Object.values(transit).every(Boolean),JSON.stringify(transit));console.log('PASS browser scheduled transit time zone, agency timetable, ZIP reader and city bus model');
+    await page.waitForFunction(()=>window.P184&&window.BethTrafficFleet,{},{timeout:120000});
+    const passengers=await page.evaluate(()=>{
+      const P=P184, M=111132,L=111320;
+      const nav={lat:0,lon:0,ml:L,walkable:()=>true,crossingEdges:{},nodes:[[4,-60,[1]],[4,-55,[0]],[-4,-60,[3]],[-4,-55,[2]]].map(([x,z,links],id)=>({id,x,z,links,kind:'sidewalk'}))};
+      const road={tier:2,pts:[[0,0],[100/M,0]]},right=!(window.P128&&P128.getRegionTrafficProfile&&P128.getRegionTrafficProfile(0,0).driveSide==='LHT'),sign=right?1:-1;
+      const c={lat:0,lon:0,rd:road,seg:0,t:.6,dir:1,spd:0,mass:12600,vehLen:11.8,curLaneOffsetM:sign*1.65,_transit:{trip:{route:{label:'12',color:'#336699'},headsign:'Central Station'},feed:{agency:'Fixture Transit'},doors:true}};
+      const stop={lat:60/M,lon:sign*4/L},valid=right?nav.nodes[0]:nav.nodes[2],wrong=right?nav.nodes[2]:nav.nodes[0];
+      const access=P.doorAccess(nav,valid,c,stop)&&!P.doorAccess(nav,wrong,c,stop);
+      let code=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(code!=='ready')throw Error(code);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const mesh=BethTrafficFleet.createTrafficVehicle(T,'city_bus',{seed:271});
+      const decorated=P.decorateBus(T,mesh,c),v=mesh.userData._transitVisual;
+      let doors=0,correct=true;mesh.traverse(o=>{if(o.name==='transit_curb_door'){doors++;correct=correct&&Math.sign(o.position.x)===sign;}});
+      P.syncBusVisual(mesh,c);const lamp=v&&v.lamp.visible;
+      c.spd=3;P.syncBusVisual(mesh,c);const moving=v&&!v.lamp.visible&&!P.doorAccess(nav,valid,c,stop);
+      const label=v&&v.route==='12'&&v.head==='Central Station'&&v.agency==='Fixture Transit';
+      P.disposeBus(mesh);return {access,decorated,correct:correct&&doors===4,lamp,moving,label,disposed:!mesh.userData._transitVisual};
+    });
+    assert(Object.values(passengers).every(Boolean),JSON.stringify(passengers));console.log('PASS browser curb-side transfer geometry, agency destination labels and direction-specific bus door status');
     assert.deepEqual(errors,[]);
     console.log('PASS browser startup, chunk initialization, finite ship position');
   }finally{if(browser)await browser.close();server.close();}

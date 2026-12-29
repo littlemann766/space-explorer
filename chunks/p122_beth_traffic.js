@@ -1408,22 +1408,22 @@ function buildCityBus(THREE, lib, colorHex) {
 
   // Panoramic curved front windshield + glowing amber LED destination header ("42 · DOWNTOWN")
   addBox(THREE, lib, root, 2.28, 1.38, 0.07, 0, 1.84, -5.91, lib.glass, false);
-  addBox(THREE, lib, root, 1.72, 0.30, 0.08, 0, 2.68, -5.90, lib.busDest, false);
+  addBox(THREE, lib, root, 1.72, 0.30, 0.08, 0, 2.68, -5.90, lib.busDest, false).name='transit_route_light';
   // Windshield wipers
   addBox(THREE, lib, root, 0.56, 0.03, 0.04, -0.45, 1.24, -5.95, lib.satinBlack, false);
   addBox(THREE, lib, root, 0.56, 0.03, 0.04,  0.45, 1.24, -5.95, lib.satinBlack, false);
 
   // Side panoramic passenger window bands + Metro Transit livery + recessed bi-fold doors
   for (var s = -1; s <= 1; s += 2) {
-    addBox(THREE, lib, root, 0.03, 1.96, 10.95, s * 1.265, 1.74, 0.08, lib.busSide, false);
+    addBox(THREE, lib, root, 0.03, 1.96, 10.95, s * 1.265, 1.74, 0.08, lib.busSide, false).name='transit_side_panel';
     // Dark lower rub-rail
     addBox(THREE, lib, root, 0.05, 0.14, 11.10, s * 1.26, 0.52, 0.02, lib.satinBlack, false);
   }
   // Right-side front & center bi-fold passenger doors (recessed dark frame + glass)
-  addBox(THREE, lib, root, 0.06, 2.08, 1.04, 1.27, 1.50, -4.35, lib.satinBlack, false);
-  addBox(THREE, lib, root, 0.05, 1.84, 0.90, 1.28, 1.54, -4.35, lib.glass, false);
-  addBox(THREE, lib, root, 0.06, 2.08, 1.04, 1.27, 1.50,  0.65, lib.satinBlack, false);
-  addBox(THREE, lib, root, 0.05, 1.84, 0.90, 1.28, 1.54,  0.65, lib.glass, false);
+  addBox(THREE, lib, root, 0.06, 2.08, 1.04, 1.27, 1.50, -4.35, lib.satinBlack, false).name='transit_curb_door';
+  addBox(THREE, lib, root, 0.05, 1.84, 0.90, 1.28, 1.54, -4.35, lib.glass, false).name='transit_curb_door';
+  addBox(THREE, lib, root, 0.06, 2.08, 1.04, 1.27, 1.50,  0.65, lib.satinBlack, false).name='transit_curb_door';
+  addBox(THREE, lib, root, 0.05, 1.84, 0.90, 1.28, 1.54,  0.65, lib.glass, false).name='transit_curb_door';
 
   // Sculpted roof HVAC pods
   addBox(THREE, lib, root, 1.78, 0.24, 3.60, 0, 3.09, -1.35, bodyMat, true);
