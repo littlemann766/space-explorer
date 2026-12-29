@@ -753,5 +753,6 @@ test('water widths, actual dry road and bridge support, corrected terrain and sa
 test('worldwide agency catalog, local GTFS service dates, overnight arrivals and physical scheduled bus stops',()=>{require('./scheduled-transit-regression.cjs');});
 test('scheduled passenger trip identity, graph routing, curb-side transfers and safe alighting',()=>{require('./transit-passengers-regression.cjs');});
 test('multi-mode GTFS timetables, compatible surface rail, safe train spawn and schedule-aware native movement',()=>{require('./multimodal-rail-regression.cjs');});
+test('worldwide building footprints, courtyard holes, roof heights, source quality and conservative building parts',()=>{require('./building-accuracy-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;
