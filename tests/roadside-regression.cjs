@@ -134,7 +134,7 @@ test('no marked crossing link through another road, a median, a missing sidewalk
   assert.equal(markedGraph([main()],{id:73,kind:'crossing',marked:false,lat:0,lon:0,axisDeg:0}).graph.crossings.length,0);
   assert.equal(markedGraph([main()],undefined,{blocked:(x,z)=>Math.abs(x)<.5&&Math.abs(z)<1.5}).graph.crossings.length,0);
 });
-const signalSrc=source('p116_bridges_signs.js'),crossScope=scope({P116:{}});run(crossScope,signalSrc.slice(signalSrc.indexOf('function bearingDelta('),signalSrc.indexOf('\n',signalSrc.indexOf('function bearingDelta(')))+
+const signalSrc=source('p116_bridges_signs.js'),crossScope=scope({P116:{}});run(crossScope,signalSrc.slice(signalSrc.indexOf('function metricWidth('),signalSrc.indexOf('function mappedSpeed('))+signalSrc.slice(signalSrc.indexOf('function bearingDelta('),signalSrc.indexOf('\n',signalSrc.indexOf('function bearingDelta(')))+
   signalSrc.slice(signalSrc.indexOf('function crossingMarked('),signalSrc.indexOf('function fetchOverpassSignals('))+
   signalSrc.slice(signalSrc.indexOf('function signalPhaseWindow('),signalSrc.indexOf('/* Wave 14J:',signalSrc.indexOf('function signalPhaseWindow('))));
 test('explicit unmarked crossing is not painted, and perpendicular controller phase windows never overlap',()=>{

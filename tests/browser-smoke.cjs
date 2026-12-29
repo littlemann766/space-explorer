@@ -35,6 +35,17 @@ const server=http.createServer((req,res)=>{
     assert(state.api.shipPos.every(Number.isFinite));
     // Download completion precedes the chunks’ deferred evaluation timers.
     await page.waitForFunction(()=>window.P129&&typeof P129.terrainBiomeKey==="function"&&window.P161&&typeof P161.roofQuality==="function"&&window.P153&&typeof P153.lowerGradeCrossing==="function"&&window.P162&&typeof P162.drawContactMask==="function"&&window.RachelWorldPerfect,{},{timeout:120000});
+    // Real worker message, validation, rejection without losing a valid dataset, and clear.
+    const regional=await page.evaluate(async()=>{
+      const p={provider:'Synthetic test',attribution:'Original fixture',license:'CC0-1.0',source:'https://example.org/data',version:'fixture'};
+      const f={type:'Feature',id:'browser-fixture',properties:{height:8.5},geometry:{type:'Polygon',coordinates:[[[4.001,52.001],[4.0012,52.001],[4.0012,52.0011],[4.001,52.0011],[4.001,52.001]]]}};
+      const text=JSON.stringify({type:'FeatureCollection',metadata:p,features:[f]});
+      const d=await P161.importRegionalBuildings(text);let rejected=false;try{await P161.importRegionalBuildings('{}');}catch(e){rejected=true;}
+      const retained=P161.regionalDataset.meta.provider===p.provider;
+      const cleared=await P161.clearRegionalBuildings();
+      return {accepted:d.accepted,rejected,retained,clear:cleared.meta===null};
+    });
+    assert.deepEqual(regional,{accepted:1,rejected:true,retained:true,clear:true});
     // Actual selected aircraft mesh profiles, gear normalization, and solid
     // triangle contacts (including a roof hit and unobstructed overflight).
     const aircraft=await page.evaluate(()=>{
