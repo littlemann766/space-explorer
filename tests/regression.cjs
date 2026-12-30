@@ -757,5 +757,6 @@ test('worldwide building footprints, courtyard holes, roof heights, source quali
 test('actual mapped access ways, street-facing facade entrances, and licensed regional overlay validation',()=>{require('./scenery-detail-regression.cjs');});
 test('stable frame pacing, approach stop lines and posted traffic speeds',()=>{require('./road-drive-regression.cjs');});
 test('bug-report diagnostics and allocation-light building footprint checks',()=>{require('./bug-report-regression.cjs');});
+test('worker footprint indexing and budgeted building preparation preserve exact heights and active geometry',()=>{require('./building-stream-budget-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

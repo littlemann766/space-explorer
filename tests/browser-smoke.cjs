@@ -968,7 +968,7 @@ const server=http.createServer((req,res)=>{
     await page.locator('#seBugReport[open]').waitFor({timeout:10000});
     await page.locator('#seBugDesc').fill('Frame pacing test');
     const report=await page.evaluate(()=>P186.report());
-    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('48-bug-reports'));assert(report.diagnostics);
+    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('49-building-stream-budget'));assert(report.diagnostics);
     // Actual rendered canvas or explicit unavailable status; never pretend a blank screenshot was saved.
     const capture=await page.evaluate(()=>({image:document.querySelector('#seBugReport [data-shot]').getAttribute('src'),status:document.querySelector('#seBugReport [data-status]').textContent}));
     if(capture.image)assert(capture.image.startsWith('data:image/jpeg;base64,')&&capture.image.length>1000);else assert(/unavailable|No visible/.test(capture.status));
