@@ -964,11 +964,23 @@ const server=http.createServer((req,res)=>{
     });
     assert(Object.values(railSchedule).every(Boolean),JSON.stringify(railSchedule));console.log('PASS browser native passenger train consist, track matching, station dwell and isolated ferry timetable');
     await page.waitForFunction(()=>window.P186&&typeof P186.open==='function',{},{timeout:30000});
+    const resume=await page.evaluate(()=>{
+      const p=P109,h=p.viewHealth,prior={...h},oldGL=p._gl,oldOn=P102.on;
+      try{
+        P102.on=true;p._gl={canvas:{style:{display:'block'}},renderer:{getContext:()=>({isContextLost:()=>false})}};
+        h.lastTick=performance.now()-600001;h.waiting=false;h.lost=false;
+        const old=h.resumes;p.beginWorldFrame(performance.now());const blocked=p.worldMotionBlocked();
+        return {blocked,resumed:h.resumes===old+1,waiting:h.waiting,reason:h.reason};
+      }finally{Object.keys(h).forEach(k=>delete h[k]);Object.assign(h,prior);p._gl=oldGL;P102.on=oldOn;}
+    });
+    assert.deepEqual(resume,{blocked:true,resumed:true,waiting:true,reason:'resume'});
+    console.log('PASS browser world lifecycle loaded and simulated ten-minute resume blocks movement until a fresh frame');
+
     await page.keyboard.press('Backquote');
     await page.locator('#seBugReport[open]').waitFor({timeout:10000});
     await page.locator('#seBugDesc').fill('Frame pacing test');
     const report=await page.evaluate(()=>P186.report());
-    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('49-building-stream-budget'));assert(report.diagnostics);
+    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('50-idle-recovery'));assert(report.diagnostics);
     // Actual rendered canvas or explicit unavailable status; never pretend a blank screenshot was saved.
     const capture=await page.evaluate(()=>({image:document.querySelector('#seBugReport [data-shot]').getAttribute('src'),status:document.querySelector('#seBugReport [data-status]').textContent}));
     if(capture.image)assert(capture.image.startsWith('data:image/jpeg;base64,')&&capture.image.length>1000);else assert(/unavailable|No visible/.test(capture.status));
