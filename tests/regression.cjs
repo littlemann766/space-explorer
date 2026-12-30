@@ -760,5 +760,6 @@ test('bug-report diagnostics and allocation-light building footprint checks',()=
 test('worker footprint indexing and budgeted building preparation preserve exact heights and active geometry',()=>{require('./building-stream-budget-regression.cjs');});
 test('vehicle and map remain synchronized through idle resume and WebGL recovery',()=>{require('./idle-recovery-regression.cjs');});
 test('roof imagery budget, bitmap leases, and stale worker cache operations',()=>{require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'roof-memory-regression.cjs')],{stdio:'inherit'});});
+test('budgeted building scenery sharing and exact local invalidation',()=>{require('./building-scene-budget-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

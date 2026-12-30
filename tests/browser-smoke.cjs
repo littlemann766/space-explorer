@@ -35,6 +35,9 @@ const server=http.createServer((req,res)=>{
     assert(state.api.shipPos.every(Number.isFinite));
     // Download completion precedes the chunks’ deferred evaluation timers.
     await page.waitForFunction(()=>window.P129&&typeof P129.terrainBiomeKey==="function"&&window.P161&&typeof P161.roofQuality==="function"&&window.P153&&typeof P153.lowerGradeCrossing==="function"&&window.P162&&typeof P162.drawContactMask==="function"&&window.RachelWorldPerfect,{},{timeout:120000});
+    const sceneBudget=await page.evaluate(()=>({share:P161.sharedRevision({_p161SharedRev:7}),local:typeof P161.localCollisionRevision,change:typeof P161.noteBuildingChange}));
+    assert.deepEqual(sceneBudget,{share:7,local:'function',change:'function'});
+    console.log('PASS browser scoped building scenery revision hooks loaded');
     // Real worker message, validation, rejection without losing a valid dataset, and clear.
     const regional=await page.evaluate(async()=>{
       const p={provider:'Synthetic test',attribution:'Original fixture',license:'CC0-1.0',source:'https://example.org/data',version:'fixture'};
@@ -980,7 +983,7 @@ const server=http.createServer((req,res)=>{
     await page.locator('#seBugReport[open]').waitFor({timeout:10000});
     await page.locator('#seBugDesc').fill('Frame pacing test');
     const report=await page.evaluate(()=>P186.report());
-    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('50-idle-recovery'));assert(report.diagnostics);
+    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('51-local-scenery-budget'));assert(report.diagnostics);
     // Actual rendered canvas or explicit unavailable status; never pretend a blank screenshot was saved.
     const capture=await page.evaluate(()=>({image:document.querySelector('#seBugReport [data-shot]').getAttribute('src'),status:document.querySelector('#seBugReport [data-status]').textContent}));
     if(capture.image)assert(capture.image.startsWith('data:image/jpeg;base64,')&&capture.image.length>1000);else assert(/unavailable|No visible/.test(capture.status));

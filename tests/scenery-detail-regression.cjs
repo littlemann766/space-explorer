@@ -74,5 +74,22 @@ test('pavement mask cache stays stable across frames, invalidates nearby buildin
   now+=500;draws=[];frame();assert.equal(draws.length,0);
   env.P161.walkRevision++;now+=500;frame();frame();frame();assert.deepEqual(draws,[300,75]);draws=[];
   env.P102.vec.parkingVer++;now+=500;frame();frame();frame();assert.deepEqual(draws,[300,1050,75]);assert(!P.roadError&&!P.contactError);
+  // A shipped spatial signature eliminates global tile churn; only the
+  // building list actually read by drawMask affects near/close repaints.
+  let shared=20,local='tile-a:1';
+  env.P161.sharedRevision=()=>shared;env.P161.localCollisionRevision=()=>local;
+  now+=1600;frame();frame();frame();frame();draws=[];const contactsBefore=contacts;
+  env.P161.walkRevision+=30;env.P161.stats.buildings+=500;now+=500;frame();frame();frame();assert.deepEqual(draws,[]);
+  shared++;now+=500;frame();frame();frame();assert.deepEqual(draws,[300,75]);draws=[];
+  // Local footprint replacement with unchanged count updates contact shadows,
+  // but does not repaint road textures until the building list is published.
+  local='tile-a:2';now+=1600;frame();assert.equal(draws.length,0);assert(contacts>contactsBefore);
+  assert(!P.roadError&&!P.contactError);
+  let allow=false;env.__SE_REBUILD_BUDGET={tryClaim:()=>allow};
+  env.P102.vec.parkingVer++;now+=500;frame();frame();assert.deepEqual(draws,[]);
+  assert(env.near.mesh.visible&&env.close.mesh.visible,'retain previous valid asphalt while deferred');
+  allow=true;frame();frame();frame();assert.deepEqual(draws.slice().sort((a,b)=>a-b),[75,300,1050]);
+
+
 });
 console.log(checks+' scenery-detail regression checks passed');
