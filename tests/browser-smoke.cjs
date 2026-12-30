@@ -963,6 +963,23 @@ const server=http.createServer((req,res)=>{
       return {match:true,dwell,model,ferry,removed:group.children.length===0};
     });
     assert(Object.values(railSchedule).every(Boolean),JSON.stringify(railSchedule));console.log('PASS browser native passenger train consist, track matching, station dwell and isolated ferry timetable');
+    await page.waitForFunction(()=>window.P186&&typeof P186.open==='function',{},{timeout:30000});
+    await page.keyboard.press('Backquote');
+    await page.locator('#seBugReport[open]').waitFor({timeout:10000});
+    await page.locator('#seBugDesc').fill('Frame pacing test');
+    const report=await page.evaluate(()=>P186.report());
+    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('48-bug-reports'));assert(report.diagnostics);
+    // Actual rendered canvas or explicit unavailable status; never pretend a blank screenshot was saved.
+    const capture=await page.evaluate(()=>({image:document.querySelector('#seBugReport [data-shot]').getAttribute('src'),status:document.querySelector('#seBugReport [data-status]').textContent}));
+    if(capture.image)assert(capture.image.startsWith('data:image/jpeg;base64,')&&capture.image.length>1000);else assert(/unavailable|No visible/.test(capture.status));
+    await page.locator('#seBugReport [data-include-diagnostics]').uncheck();
+    assert.equal(await page.evaluate(()=>P186.report().diagnostics),null);
+    const downloaded=page.waitForEvent('download');
+    await page.locator('#seBugReport [data-save]').click();
+    const file=await downloaded;assert(file.suggestedFilename().endsWith('.json'));
+    const saved=JSON.parse(fs.readFileSync(await file.path(),'utf8'));assert.equal(saved.description,'Frame pacing test');assert.equal(saved.diagnostics,null);
+    await page.locator('#seBugReport [data-close]').click();assert.equal(await page.locator('#seBugReport[open]').count(),0);
+    console.log('PASS bug-report shortcut, canvas capture status, opt-out, JSON download and close');
     assert.deepEqual(errors,[]);
     console.log('PASS browser startup, chunk initialization, finite ship position');
   }finally{if(browser)await browser.close();server.close();}
