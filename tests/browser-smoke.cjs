@@ -1009,6 +1009,23 @@ const server=http.createServer((req,res)=>{
     assert(Object.values(npc).every(Boolean),JSON.stringify(npc));
     console.log('PASS browser visible NPC mesh right-click selection, opaque wall occlusion, profile meters and Space jump without BRAKE');
 
+    await page.waitForFunction(()=>window.P188&&typeof P188.project==='function'&&document.getElementById('seConstructionBtn'),{},{timeout:30000});
+    const reconstruction=await page.evaluate(()=>{
+      const P=P188,D=P162,now=Date.now(),key='chunk:__rebuild_fixture:house';
+      const code=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(code!=='ready')throw Error(code);const T=window.__SETestThree;delete window.__SETestThree;
+      const rec={key,geoKey:'geo:__rebuild_fixture',stage:3,damage:1,profile:{kind:'house'},sites:[{seed:11}],repairStartedAt:now-900001,repairBounds:{lat:0,lon:0,radius:5,height:7}};
+      const geometry=new T.BufferGeometry(),pos=new T.BufferAttribute(new Float32Array([9,9,9,9,9,9,8,8,8]),3);
+      geometry.setAttribute('position',pos);const mesh=new T.Mesh(geometry,new T.MeshBasicMaterial()),group=new T.Group();group.add(mesh);
+      const c={k:'__rebuild_fixture',lat:0,lon:0,base:0,mesh,foot:{ids:['house'],o:new Uint32Array([0,4]),p:new Float32Array([0,0,8,0,8,8,0,8]),m:new Float32Array([7,0,0,2,0])},_impactOriginal:{0:new Float32Array([1,2,3,4,5,6])},_impactCollapsed:{0:true}};
+      try{
+        P161.chunks[c.k]=c;D.records.set(key,rec);
+        const j=P.project(rec,now,{minutes:15}),b={damageKey:key,rings:[[[0,0],[8,0],[8,8],[0,8]]],stream:{c,i:0}};
+        const blocked=P.runDue([j],[{lat:0,lon:0,radius:7}],()=>D.repairBuilding(key,rec),0,16).completed===null&&D.records.has(key)&&!D.canEnter(b);
+        const done=P.runDue([j],[],x=>D.repairBuilding(x.key,x.record),0,16).completed===j;
+        return {defaultTime:P.settings.minutes===15,ready:j.progress===1,blocked,done,vertices:Array.from(pos.array).join(',')==='1,2,3,4,5,6,8,8,8',open:D.canEnter(b),removed:!D.records.has(key)};
+      }finally{D.records.delete(key);delete P161.chunks[c.k];group.remove(mesh);geometry.dispose();mesh.material.dispose();}
+    });
+    assert(Object.values(reconstruction).every(Boolean),JSON.stringify(reconstruction));console.log('PASS browser native geometry rebuilding, due timer, safe occupied site and restored entry');
     const vectorWorker=await page.evaluate(async()=>{
       const pb=n=>{const a=[];while(n>=128){a.push((n%128)|128);n=Math.floor(n/128);}a.push(n);return a;},field=(n,a)=>[...pb(n*8+2),...pb(a.length),...a],num=(n,a)=>[...pb(n*8),...pb(a)];
       const g=[9,20,20,26,40,0,0,40,39,0,15],f=[...num(3,3),...field(4,g)],layer=[...field(1,new TextEncoder().encode('building')),...field(2,f),...num(5,4096),...num(15,2)];
@@ -1031,7 +1048,7 @@ const server=http.createServer((req,res)=>{
     await page.locator('#seBugReport[open]').waitFor({timeout:10000});
     await page.locator('#seBugDesc').fill('Frame pacing test');
     const report=await page.evaluate(()=>P186.report());
-    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('55-building-work-budget'));assert(report.diagnostics);
+    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('56-reconstruction'));assert(report.diagnostics);
     // Actual rendered canvas or explicit unavailable status; never pretend a blank screenshot was saved.
     await page.waitForFunction(()=>!document.querySelector('#seBugReport [data-status]').textContent.startsWith('Capturing'),{},{timeout:10000});
     const capture=await page.evaluate(()=>({image:document.querySelector('#seBugReport [data-shot]').getAttribute('src'),status:document.querySelector('#seBugReport [data-status]').textContent}));

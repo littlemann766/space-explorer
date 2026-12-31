@@ -765,5 +765,6 @@ test('localized traffic queries, parking geometry parity and bounded traffic mod
 test('background vector decoder, staged atomic scene streaming and bounded horizon cache',()=>{require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'vector-stream-regression.cjs')],{stdio:'inherit'});});
 test('individual NPC profiles, shifts, needs, visible picking and foot-only brake protection',()=>{require('./npc-profile-regression.cjs');});
 test('frame-budgeted nearby building lists, no idle contact repaint and undamaged chunk fast path',()=>{require('./building-work-budget-regression.cjs');});
+test('persistent building reconstruction lifecycle, clearance and exact native geometry restoration',()=>{require('./reconstruction-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;
