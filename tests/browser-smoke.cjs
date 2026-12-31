@@ -981,12 +981,31 @@ const server=http.createServer((req,res)=>{
     assert.deepEqual(resume,{blocked:true,resumed:true,waiting:true,reason:'resume'});
     console.log('PASS browser world lifecycle loaded and simulated ten-minute resume blocks movement until a fresh frame');
 
+    const vectorWorker=await page.evaluate(async()=>{
+      const pb=n=>{const a=[];while(n>=128){a.push((n%128)|128);n=Math.floor(n/128);}a.push(n);return a;},field=(n,a)=>[...pb(n*8+2),...pb(a.length),...a],num=(n,a)=>[...pb(n*8),...pb(a)];
+      const g=[9,20,20,26,40,0,0,40,39,0,15],f=[...num(3,3),...field(4,g)],layer=[...field(1,new TextEncoder().encode('building')),...field(2,f),...num(5,4096),...num(15,2)];
+      const old=P102.vectorStats.decodedWorker,tile=await P102.decodeVectorTile(Uint8Array.from(field(3,layer)).buffer,8192,8192,14);
+      return {realWorker:P102.vectorStats.decodedWorker===old+1,building:tile&&tile.buildings.length===1};
+    });
+    assert.deepEqual(vectorWorker,{realWorker:true,building:true});console.log('PASS browser background vector tile worker and native decoder');
+    // Opening must not depend on another render, even when a text field had focus.
+    const instant=await page.evaluate(()=>{document.activeElement?.blur();window.dispatchEvent(new KeyboardEvent('keydown',{key:'~',code:'Backquote',shiftKey:true,bubbles:true,cancelable:true}));return !!document.querySelector('#seBugReport[open]');});
+    assert.equal(instant,true);
+    await page.locator('#seBugReport [data-close]').click();
+    await page.keyboard.press('F8');
+    await page.locator('#seBugReport[open]').waitFor({timeout:10000});
+    await page.keyboard.press('F8');
+    await page.locator('#seBugReport[open]').waitFor({state:'hidden'});
+    await page.locator('#seBugButton').click({timeout:10000});
+    await page.locator('#seBugReport[open]').waitFor({timeout:10000});
+    await page.locator('#seBugReport [data-close]').click();
     await page.keyboard.press('Backquote');
     await page.locator('#seBugReport[open]').waitFor({timeout:10000});
     await page.locator('#seBugDesc').fill('Frame pacing test');
     const report=await page.evaluate(()=>P186.report());
-    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('52-traffic-stream-budget'));assert(report.diagnostics);
+    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('53-vector-stream-budget'));assert(report.diagnostics);
     // Actual rendered canvas or explicit unavailable status; never pretend a blank screenshot was saved.
+    await page.waitForFunction(()=>!document.querySelector('#seBugReport [data-status]').textContent.startsWith('Capturing'),{},{timeout:10000});
     const capture=await page.evaluate(()=>({image:document.querySelector('#seBugReport [data-shot]').getAttribute('src'),status:document.querySelector('#seBugReport [data-status]').textContent}));
     if(capture.image)assert(capture.image.startsWith('data:image/jpeg;base64,')&&capture.image.length>1000);else assert(/unavailable|No visible/.test(capture.status));
     await page.locator('#seBugReport [data-include-diagnostics]').uncheck();
@@ -996,7 +1015,7 @@ const server=http.createServer((req,res)=>{
     const file=await downloaded;assert(file.suggestedFilename().endsWith('.json'));
     const saved=JSON.parse(fs.readFileSync(await file.path(),'utf8'));assert.equal(saved.description,'Frame pacing test');assert.equal(saved.diagnostics,null);
     await page.locator('#seBugReport [data-close]').click();assert.equal(await page.locator('#seBugReport[open]').count(),0);
-    console.log('PASS bug-report shortcut, canvas capture status, opt-out, JSON download and close');
+    console.log('PASS immediate bug report, shifted tilde, F8, visible button, canvas status, opt-out and JSON download');
     assert.deepEqual(errors,[]);
     console.log('PASS browser startup, chunk initialization, finite ship position');
   }finally{if(browser)await browser.close();server.close();}
