@@ -766,5 +766,6 @@ test('background vector decoder, staged atomic scene streaming and bounded horiz
 test('individual NPC profiles, shifts, needs, visible picking and foot-only brake protection',()=>{require('./npc-profile-regression.cjs');});
 test('frame-budgeted nearby building lists, no idle contact repaint and undamaged chunk fast path',()=>{require('./building-work-budget-regression.cjs');});
 test('persistent building reconstruction lifecycle, clearance and exact native geometry restoration',()=>{require('./reconstruction-regression.cjs');});
+test('player construction worksite, shared wallet, persistent milestones, interruption and accelerated native repair',()=>{require('./construction-contracts-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

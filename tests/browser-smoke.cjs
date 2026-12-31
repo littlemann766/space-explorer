@@ -1026,6 +1026,21 @@ const server=http.createServer((req,res)=>{
       }finally{D.records.delete(key);delete P161.chunks[c.k];group.remove(mesh);geometry.dispose();mesh.material.dispose();}
     });
     assert(Object.values(reconstruction).every(Boolean),JSON.stringify(reconstruction));console.log('PASS browser native geometry rebuilding, due timer, safe occupied site and restored entry');
+    await page.waitForFunction(()=>window.P189&&P164.state.construction,{},{timeout:30000});
+    const buildingJobs=await page.evaluate(()=>{
+      const P=P189,W=P164,R=P188,original=W.state.construction,credits=W.state.credits,count=W.state.count;
+      const rec={key:'__contract_fixture',repairStartedAt:Date.now(),stage:3,profile:{kind:'house'},repairBounds:{lat:0,lon:0,radius:6,height:8}};
+      const id=P.eventId(rec),el=document.createElement('div'),oldSave=localStorage.getItem('space-explorer-public-works-v1');
+      try{
+        W.state.construction={active:null,ledger:[{id,mask:7}]};
+        P.render(el);
+        const accelerated=Math.abs(R.project(rec,rec.repairStartedAt,{minutes:15}).remaining-576000)<.001;
+        const steps=P.tasks.length===4&&P.tasks.reduce((a,t)=>a+t.pay,0)===380;
+        const noIdle=P.step({id,stage:3,last:0,elapsed:0},2000,'')===null;
+        return {accelerated,steps,noIdle,ui:el.textContent.includes('Player construction')&&el.textContent.includes('credits')};
+      }finally{W.state.construction=original;W.state.credits=credits;W.state.count=count;}
+    });
+    assert(Object.values(buildingJobs).every(Boolean),JSON.stringify(buildingJobs));console.log('PASS browser construction contract module, shared wallet display, paid milestones and repair acceleration');
     const vectorWorker=await page.evaluate(async()=>{
       const pb=n=>{const a=[];while(n>=128){a.push((n%128)|128);n=Math.floor(n/128);}a.push(n);return a;},field=(n,a)=>[...pb(n*8+2),...pb(a.length),...a],num=(n,a)=>[...pb(n*8),...pb(a)];
       const g=[9,20,20,26,40,0,0,40,39,0,15],f=[...num(3,3),...field(4,g)],layer=[...field(1,new TextEncoder().encode('building')),...field(2,f),...num(5,4096),...num(15,2)];
@@ -1048,7 +1063,7 @@ const server=http.createServer((req,res)=>{
     await page.locator('#seBugReport[open]').waitFor({timeout:10000});
     await page.locator('#seBugDesc').fill('Frame pacing test');
     const report=await page.evaluate(()=>P186.report());
-    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('56-reconstruction'));assert(report.diagnostics);
+    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('57-construction-contracts'));assert(report.diagnostics);
     // Actual rendered canvas or explicit unavailable status; never pretend a blank screenshot was saved.
     await page.waitForFunction(()=>!document.querySelector('#seBugReport [data-status]').textContent.startsWith('Capturing'),{},{timeout:10000});
     const capture=await page.evaluate(()=>({image:document.querySelector('#seBugReport [data-shot]').getAttribute('src'),status:document.querySelector('#seBugReport [data-status]').textContent}));
