@@ -1041,6 +1041,22 @@ const server=http.createServer((req,res)=>{
       }finally{W.state.construction=original;W.state.credits=credits;W.state.count=count;}
     });
     assert(Object.values(buildingJobs).every(Boolean),JSON.stringify(buildingJobs));console.log('PASS browser construction contract module, shared wallet display, paid milestones and repair acceleration');
+    await page.waitForFunction(()=>window.P190&&P164.state.logistics,{},{timeout:30000});
+    const materials=await page.evaluate(()=>{
+      const P=P190,W=P164,R=P188,old=W.state.logistics,oldC=W.state.construction;
+      const rec={key:'__delivery_fixture',repairStartedAt:Date.now(),stage:3,profile:{kind:'house'},repairBounds:{lat:0,lon:0,radius:6,height:8}},id=P.eventId(rec),panel=document.createElement('div');
+      const lot=P.lotGeometry({pts:[[-.00015,-.00015],[-.00015,.00015],[.00015,.00015],[.00015,-.00015],[-.00015,-.00015]]});
+      try{
+        W.state.logistics={active:null,receipts:[id],suppliers:[]};W.state.construction={active:null,ledger:[{id,mask:15}]};
+        P.render(panel);
+        const geometry=P.contains(lot,{lat:0,lon:0},4.5)&&!P.contains(lot,{lat:.00014,lon:0},4.5),
+          combined=Math.abs(R.project(rec,rec.repairStartedAt,{minutes:15}).remaining-360000)<.001,
+          replenished=P.stockAt({stock:1,stamp:0},600000).stock===3,
+          trace=P.traceStep({last:{lat:0,lon:0},driven:0,time:0},{lat:0,lon:.002},250,5);
+        return {geometry,combined,replenished,noJump:!!trace&&!trace.valid&&trace.driven===0,ui:panel.textContent.includes('Material deliveries')};
+      }finally{W.state.logistics=old;W.state.construction=oldC;}
+    });
+    assert(Object.values(materials).every(Boolean),JSON.stringify(materials));console.log('PASS browser mapped delivery berths, depot stock, merged repair effort and no teleport travel credit');
     const vectorWorker=await page.evaluate(async()=>{
       const pb=n=>{const a=[];while(n>=128){a.push((n%128)|128);n=Math.floor(n/128);}a.push(n);return a;},field=(n,a)=>[...pb(n*8+2),...pb(a.length),...a],num=(n,a)=>[...pb(n*8),...pb(a)];
       const g=[9,20,20,26,40,0,0,40,39,0,15],f=[...num(3,3),...field(4,g)],layer=[...field(1,new TextEncoder().encode('building')),...field(2,f),...num(5,4096),...num(15,2)];
@@ -1063,7 +1079,7 @@ const server=http.createServer((req,res)=>{
     await page.locator('#seBugReport[open]').waitFor({timeout:10000});
     await page.locator('#seBugDesc').fill('Frame pacing test');
     const report=await page.evaluate(()=>P186.report());
-    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('57-construction-contracts'));assert(report.diagnostics);
+    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('58-material-delivery'));assert(report.diagnostics);
     // Actual rendered canvas or explicit unavailable status; never pretend a blank screenshot was saved.
     await page.waitForFunction(()=>!document.querySelector('#seBugReport [data-status]').textContent.startsWith('Capturing'),{},{timeout:10000});
     const capture=await page.evaluate(()=>({image:document.querySelector('#seBugReport [data-shot]').getAttribute('src'),status:document.querySelector('#seBugReport [data-status]').textContent}));
