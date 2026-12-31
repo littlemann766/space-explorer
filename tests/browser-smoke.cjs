@@ -35,8 +35,8 @@ const server=http.createServer((req,res)=>{
     assert(state.api.shipPos.every(Number.isFinite));
     // Download completion precedes the chunks’ deferred evaluation timers.
     await page.waitForFunction(()=>window.P129&&typeof P129.terrainBiomeKey==="function"&&window.P161&&typeof P161.roofQuality==="function"&&window.P153&&typeof P153.lowerGradeCrossing==="function"&&window.P162&&typeof P162.drawContactMask==="function"&&window.RachelWorldPerfect,{},{timeout:120000});
-    const sceneBudget=await page.evaluate(()=>({share:P161.sharedRevision({_p161SharedRev:7}),local:typeof P161.localCollisionRevision,change:typeof P161.noteBuildingChange}));
-    assert.deepEqual(sceneBudget,{share:7,local:'function',change:'function'});
+    const sceneBudget=await page.evaluate(()=>({share:P161.sharedRevision({_p161SharedRev:7}),local:typeof P161.localCollisionRevision,change:typeof P161.noteBuildingChange,scan:Number.isFinite(P161.stats.sharedScanRemaining)&&Number.isFinite(P161.stats.sharedScanSliceMsMax),contact:Number.isFinite(P162.stats.contactPaints)}));
+    assert.deepEqual(sceneBudget,{share:7,local:'function',change:'function',scan:true,contact:true});
     console.log('PASS browser scoped building scenery revision hooks loaded');
     // Real worker message, validation, rejection without losing a valid dataset, and clear.
     const regional=await page.evaluate(async()=>{
@@ -1031,7 +1031,7 @@ const server=http.createServer((req,res)=>{
     await page.locator('#seBugReport[open]').waitFor({timeout:10000});
     await page.locator('#seBugDesc').fill('Frame pacing test');
     const report=await page.evaluate(()=>P186.report());
-    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('54-npc-inspection'));assert(report.diagnostics);
+    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('55-building-work-budget'));assert(report.diagnostics);
     // Actual rendered canvas or explicit unavailable status; never pretend a blank screenshot was saved.
     await page.waitForFunction(()=>!document.querySelector('#seBugReport [data-status]').textContent.startsWith('Capturing'),{},{timeout:10000});
     const capture=await page.evaluate(()=>({image:document.querySelector('#seBugReport [data-shot]').getAttribute('src'),status:document.querySelector('#seBugReport [data-status]').textContent}));

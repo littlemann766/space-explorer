@@ -64,7 +64,7 @@ test('overlap suppresses only covered segments, actual continuation can stream i
   const out=rs.P116.supplementSurveyWays(v,data([w]));assert.equal(out.length,1);assert.deepEqual(Array.from(out[0].pts,p=>Array.from(p)),[pt(0,20),pt(0,45)]);
 });
 test('pavement mask cache stays stable across frames, invalidates nearby building changes and delayed parking, and contact mask has independent revision',()=>{
-  const impact=src('p162_impact_world.js'),roads=impact.slice(impact.indexOf('  P.syncRoads=function('),impact.indexOf('  P.sampleGround=function(')),contact=impact.slice(impact.indexOf('  function syncContact('),impact.indexOf('  function syncGeometry('));
+  const impact=src('p162_impact_world.js'),roads=impact.slice(impact.indexOf('  P.syncRoads=function('),impact.indexOf('  P.sampleGround=function(')),contact=impact.slice(impact.indexOf('  function contactRootSig('),impact.indexOf('  function syncGeometry('));
   let now=1000,draws=[],contacts=0;
   const parent={add(m){m.parent=this;}},mk=(radius,size,paint)=>({radius,size,paint,mesh:{},texture:{}}),P={stats:{},regroundRoadsideObjects(){}};
   const env=vm.createContext({P,P102:{vec:{tileKey:'fixture',roads:[],buildings:[],parkingVer:0}},P161:{walkRevision:0,stats:{buildings:0}},P107:{localBuildingCandidates:()=>[]},near:null,far:null,close:null,contact:mk(150,768,true),M:111132,D:Math.PI/180,performance:{now:()=>now},makeMask:mk,drawMask:(ctx,size,radius)=>{draws.push(radius);return 1;},drawContactMask:()=>++contacts,syncGeometry(){},syncSidewalks(){},hideSidewalks(){},console});
