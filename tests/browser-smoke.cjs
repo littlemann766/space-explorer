@@ -838,7 +838,7 @@ const server=http.createServer((req,res)=>{
       return {rightHand:g.x>4&&g.ax<0,stop:!!rule&&rule.maxTravel>0,inside:inside===null,other:other===null,solid:parts.some(p=>p.source==='rail_gate_arm'),registered:typeof P153.collisionCandidates==='function'&&typeof P153.pedestrianBlocked==='function'};
     });
     assert(Object.values(railControl).every(Boolean),JSON.stringify(railControl));console.log('PASS browser railroad gate and native traffic/pedestrian/solid object interfaces');
-    await page.waitForFunction(()=>window.P179&&window.P107&&P107.continueTrafficRoad,{},{timeout:120000});
+    await page.waitForFunction(()=>window.P179&&window.P132&&window.P107&&P107.continueTrafficRoad&&P132.parkingRoadIndex,{},{timeout:120000});
     const trafficFlow=await page.evaluate(()=>{
       const rd={tier:3,oneway:true,pts:[[0,0],[200/111132,0]]},next={tier:3,oneway:true,pts:[[200/111132,0],[400/111132,0]]};
       const a={rd,seg:0,t:.92,dir:1,vehLen:4.8,spd:16,baseSpd:22,laneOffsetM:3.6,curLaneOffsetM:3.6,mass:1650,id:1};
@@ -846,7 +846,9 @@ const server=http.createServer((req,res)=>{
       const f=P179.frame([a,b,c]),p=P179.pose(a),info={offsets:[3.6,0],laneW:3.6};
       const rule=P179.follow(p,f),route={rd:next,seg:0,t:0,dir:1};
       const blocked=!P179.entryClear(route,a,3.6,f),clear=P179.entryClear(route,a,3.6,P179.frame([a,c]));
-      return {connected:rule.lead.car===b&&rule.maxTravel>0,merge:!P179.canMerge(p,0,info,f),blocked,clear,spawn:!P179.spawnClear(p,P179.frame([{...a}]))};
+      const distant=Array.from({length:25},(_,i)=>({...a,id:10+i,rd:{pts:[[1+i/100,1],[1.001+i/100,1]]}})),wide=P179.frame([a,b,c,...distant]);
+      const local=P179.nearbyPoses(wide,p,150),index=P132.parkingRoadIndex([rd,next],0,0,111320,()=>4,()=>false);
+      return {localized:local.length===3&&P179.follow(p,wide).lead.car===b&&index.segments(0,180).length>0&&typeof P179.positionIndex==='function',connected:rule.lead.car===b&&rule.maxTravel>0,merge:!P179.canMerge(p,0,info,f),blocked,clear,spawn:!P179.spawnClear(p,P179.frame([{...a}]))};
     });
     assert(Object.values(trafficFlow).every(Boolean),JSON.stringify(trafficFlow));console.log('PASS browser physical connected-road following, safe merge and junction entry');
     await page.waitForFunction(()=>window.P180&&P107.plannedTrafficTurn,{},{timeout:120000});
@@ -983,7 +985,7 @@ const server=http.createServer((req,res)=>{
     await page.locator('#seBugReport[open]').waitFor({timeout:10000});
     await page.locator('#seBugDesc').fill('Frame pacing test');
     const report=await page.evaluate(()=>P186.report());
-    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('51-local-scenery-budget'));assert(report.diagnostics);
+    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('52-traffic-stream-budget'));assert(report.diagnostics);
     // Actual rendered canvas or explicit unavailable status; never pretend a blank screenshot was saved.
     const capture=await page.evaluate(()=>({image:document.querySelector('#seBugReport [data-shot]').getAttribute('src'),status:document.querySelector('#seBugReport [data-status]').textContent}));
     if(capture.image)assert(capture.image.startsWith('data:image/jpeg;base64,')&&capture.image.length>1000);else assert(/unavailable|No visible/.test(capture.status));
