@@ -763,5 +763,6 @@ test('roof imagery budget, bitmap leases, and stale worker cache operations',()=
 test('budgeted building scenery sharing and exact local invalidation',()=>{require('./building-scene-budget-regression.cjs');});
 test('localized traffic queries, parking geometry parity and bounded traffic model reuse',()=>{require('./traffic-performance-regression.cjs');});
 test('background vector decoder, staged atomic scene streaming and bounded horizon cache',()=>{require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'vector-stream-regression.cjs')],{stdio:'inherit'});});
+test('individual NPC profiles, shifts, needs, visible picking and foot-only brake protection',()=>{require('./npc-profile-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

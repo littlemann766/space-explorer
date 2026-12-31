@@ -981,6 +981,34 @@ const server=http.createServer((req,res)=>{
     assert.deepEqual(resume,{blocked:true,resumed:true,waiting:true,reason:'resume'});
     console.log('PASS browser world lifecycle loaded and simulated ten-minute resume blocks movement until a fresh frame');
 
+    const npc=await page.evaluate(()=>{
+      const code=__SE.p6eval('window.__SETestThree=THREE; window.__SETestSky=SKY; "ready"');if(code!=='ready')throw Error(code);
+      const T=window.__SETestThree,sky=window.__SETestSky,A=window.P152_Avatars,P=P187;
+      delete window.__SETestThree;delete window.__SETestSky;
+      const old={gl:P109._gl,ped:P141.pedestrians,work:P164.npcWorkers,highway:P174.npcWorkers,drivers:P123.npcDrivers,on:sky.on,veh:P102.veh,y:A._jumpY,vy:A._jumpVy,picker:A.pickerOpen,space:P102.keys.Space};
+      const canvas=document.createElement('canvas');canvas.style.cssText='position:fixed;left:0;top:0;width:200px;height:200px;z-index:2147483646';document.body.appendChild(canvas);
+      const scene=new T.Scene(),camera=new T.PerspectiveCamera(55,1,.1,100);camera.position.set(0,1,7);camera.lookAt(0,1,0);
+      const geo=new T.BoxGeometry(.55,1.8,.4),mat=new T.MeshStandardMaterial(),wg=new T.BoxGeometry(2,2,.2);
+      function person(seed,z,visible=true){const mesh=new T.Group(),m=new T.Mesh(geo,mat);m.position.y=.9;mesh.add(m);mesh.position.z=z;mesh.visible=visible;scene.add(mesh);return {seed,mesh,lat:0,lon:0,_npcWalking:true,_npcActualMps:1.2};}
+      const near=person(411,0),far=person(412,-3),hidden=person(413,3,false),wall=new T.Mesh(wg,mat);wall.position.set(0,1,2);scene.add(wall);scene.updateMatrixWorld(true);
+      const gl={canvas,camera,scene};
+      try{
+        sky.on=true;P109._gl=gl;P141.pedestrians=[far,near,hidden];P164.npcWorkers=()=>[];P174.npcWorkers=()=>[];P123.npcDrivers=()=>[];
+        const occluded=P.pick(T,gl,100,100)===null;wall.visible=false;
+        const picked=P.pick(T,gl,100,100)?.person===near;
+        const event=new PointerEvent('pointerdown',{button:2,pointerId:99,clientX:100,clientY:100,bubbles:true,cancelable:true});canvas.dispatchEvent(event);
+        const panel=document.querySelector('#seNpcPanel'),opened=event.defaultPrevented&&panel&&!panel.hidden&&panel.textContent.includes('Walking')&&panel.querySelectorAll('[role=meter]').length===5;
+        canvas.dispatchEvent(new PointerEvent('pointerup',{button:2,pointerId:99,clientX:100,clientY:100,bubbles:true,cancelable:true}));
+        P.close();P102.veh='foot';A._jumpY=0;A._jumpVy=0;A.pickerOpen=false;P.installBrakeGuard();document.activeElement?.blur();
+        document.body.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',key:' ',bubbles:true,cancelable:true}));
+        const brake=document.getElementById('p20brk'),jump=A._jumpVy>0,noBrake=!brake.classList.contains('on')&&getComputedStyle(brake).display==='none',guard=__SE.p6eval('String(!!p20brake._seFootGuard)')==='true';
+        document.body.dispatchEvent(new KeyboardEvent('keyup',{code:'Space',key:' ',bubbles:true,cancelable:true}));
+        return {occluded,picked,opened:!!opened,jump,noBrake,guard};
+      }finally{P.close();P109._gl=old.gl;P141.pedestrians=old.ped;P164.npcWorkers=old.work;P174.npcWorkers=old.highway;P123.npcDrivers=old.drivers;sky.on=old.on;P102.veh=old.veh;A._jumpY=old.y;A._jumpVy=old.vy;A.pickerOpen=old.picker;if(old.space===undefined)delete P102.keys.Space;else P102.keys.Space=old.space;P.installBrakeGuard();canvas.remove();geo.dispose();wg.dispose();mat.dispose();}
+    });
+    assert(Object.values(npc).every(Boolean),JSON.stringify(npc));
+    console.log('PASS browser visible NPC mesh right-click selection, opaque wall occlusion, profile meters and Space jump without BRAKE');
+
     const vectorWorker=await page.evaluate(async()=>{
       const pb=n=>{const a=[];while(n>=128){a.push((n%128)|128);n=Math.floor(n/128);}a.push(n);return a;},field=(n,a)=>[...pb(n*8+2),...pb(a.length),...a],num=(n,a)=>[...pb(n*8),...pb(a)];
       const g=[9,20,20,26,40,0,0,40,39,0,15],f=[...num(3,3),...field(4,g)],layer=[...field(1,new TextEncoder().encode('building')),...field(2,f),...num(5,4096),...num(15,2)];
@@ -1003,7 +1031,7 @@ const server=http.createServer((req,res)=>{
     await page.locator('#seBugReport[open]').waitFor({timeout:10000});
     await page.locator('#seBugDesc').fill('Frame pacing test');
     const report=await page.evaluate(()=>P186.report());
-    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('53-vector-stream-budget'));assert(report.diagnostics);
+    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('54-npc-inspection'));assert(report.diagnostics);
     // Actual rendered canvas or explicit unavailable status; never pretend a blank screenshot was saved.
     await page.waitForFunction(()=>!document.querySelector('#seBugReport [data-status]').textContent.startsWith('Capturing'),{},{timeout:10000});
     const capture=await page.evaluate(()=>({image:document.querySelector('#seBugReport [data-shot]').getAttribute('src'),status:document.querySelector('#seBugReport [data-status]').textContent}));
