@@ -1,0 +1,87 @@
+{
+ "note": "Magnetic-field module. All numbers are published measurements/model coefficients (facts, not copyrightable) transcribed from the papers; no NC/ND material, no images, no third-party code. Coefficient tables were located via the planetMagFields compilation (Barik et al. 2024, JOSS 9(97) 6677, GPL-3): only the numbers were used, none of its code. Everything is computed on the device; no network.",
+ "code": {
+  "file": "magnetic.js / magnetic.global.js",
+  "author": "Beth (for Robert's space explorer)",
+  "licence": "same as the game (MIT / own work)"
+ },
+ "data": [
+  {
+   "what": "Earth Gauss coefficients 2025.0 and secular variation 2025-30, degree 3 of 13",
+   "by": "IGRF-14, IAGA V-MOD Working Group (2024)",
+   "licence": "freely usable, cite",
+   "url": "https://doi.org/10.5281/zenodo.14012303"
+  },
+  {
+   "what": "Jupiter Gauss coefficients, degree 4 of JRM33",
+   "by": "Connerney et al. 2022, JGR Planets 127, e2021JE007055 (Juno)",
+   "licence": "facts cited (NASA mission data)",
+   "url": "https://doi.org/10.1029/2021JE007055"
+  },
+  {
+   "what": "Saturn zonal coefficients g10, g20, g30 (Cassini 11)",
+   "by": "Dougherty et al. 2018, Science 362, eaat5434 (Cassini Grand Finale)",
+   "licence": "facts cited",
+   "url": "https://doi.org/10.1126/science.aat5434"
+  },
+  {
+   "what": "Uranus Q3 degree-3 coefficients",
+   "by": "Connerney, Acuna & Ness 1987, JGR 92, 15329 (Voyager 2)",
+   "licence": "facts cited",
+   "url": "https://doi.org/10.1029/JA092iA13p15329"
+  },
+  {
+   "what": "Neptune O8 degree-3 coefficients",
+   "by": "Connerney, Acuna & Ness 1991, JGR 96, 19023 (Voyager 2)",
+   "licence": "facts cited"
+  },
+  {
+   "what": "Mercury zonal coefficients g10..g40",
+   "by": "Anderson et al. 2012, JGR 117, E00L12 (MESSENGER)",
+   "licence": "facts cited",
+   "url": "https://doi.org/10.1029/2012JE004159"
+  },
+  {
+   "what": "Ganymede coefficients, degree 2",
+   "by": "Kivelson et al. 2002, Icarus 157, 507 (Galileo)",
+   "licence": "facts cited"
+  },
+  {
+   "what": "Pole directions and rotation rates",
+   "by": "IAU WGCCRE 2015 (Archinal et al. 2018, Celest. Mech. Dyn. Astron. 130:22)",
+   "licence": "facts cited"
+  },
+  {
+   "what": "Magnetopause and bow-shock standoff distances",
+   "by": "Shue et al. 1998 JGR 103 17691 (shape); Joy et al. 2002 JGR 107 1345 (Jupiter); Arridge et al. 2006 (Saturn); Ness et al. 1986/1989 (Uranus, Neptune); Winslow et al. 2013 JGR 118 2213 (Mercury); Kivelson 1996/2002 (Ganymede)",
+   "licence": "facts cited"
+  },
+  {
+   "what": "Heliopause and termination shock distances",
+   "by": "Stone et al. 2013 Science 341 150 (Voyager 1, 121.6 AU); Stone et al. 2019 Nat. Astron. 3 1013 (Voyager 2, 119 AU)",
+   "licence": "facts cited"
+  },
+  {
+   "what": "Solar cycle dates",
+   "by": "SIDC/SILSO, Royal Observatory of Belgium (cycle 24 min Dec 2008, max Apr 2014; cycle 25 min Dec 2019, max about Oct 2024)",
+   "licence": "only the dates are used as facts; no data file shipped",
+   "url": "https://www.sidc.be/SILSO/"
+  },
+  {
+   "what": "Parker spiral; bimodal solar wind; current-sheet tilt behaviour",
+   "by": "Parker 1958 ApJ 128 664; McComas et al. 2008 GRL 35 L18103 (Ulysses); Hoeksema 1995 Space Sci. Rev. 72 137 (Wilcox Solar Observatory)",
+   "licence": "concepts and published values cited"
+  },
+  {
+   "what": "Crustal-field patches (Mars, Moon)",
+   "by": "Acuna et al. 1999; Connerney et al. 2005; Lin et al. 1998; Mitchell et al. 2008",
+   "licence": "facts cited; strengths are est."
+  },
+  {
+   "what": "Stars with a published field",
+   "by": "Babcock 1960; Donati et al. 2006; Reiners & Basri 2008; Suarez Mascareno 2016; Kemp et al. 1970; Kouveliotou et al. 1998; ATNF Pulsar Catalogue (Manchester et al. 2005)",
+   "licence": "facts cited"
+  }
+ ],
+ "noNCND": true
+}

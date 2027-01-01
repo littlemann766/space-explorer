@@ -1,0 +1,64 @@
+{
+ "catalog": "assets-beth/stars/catalog (Beth, Dec 13 2026)",
+ "sources": [
+  {
+   "name": "Gaia DR3 (astrophysical_parameters, gaia_source, hipparcos2_best_neighbour)",
+   "via": "ESA Gaia Archive TAP gea.esac.esa.int",
+   "credit": "This work has made use of data from the European Space Agency (ESA) mission Gaia (https://www.cosmos.esa.int/gaia), processed by the Gaia Data Processing and Analysis Consortium (DPAC). Credit: ESA/Gaia/DPAC",
+   "licence": "CC BY-SA 3.0 IGO"
+  },
+  {
+   "name": "NASA Exoplanet Archive, Planetary Systems Composite Parameters (pscomppars)",
+   "credit": "This research has made use of the NASA Exoplanet Archive, which is operated by the California Institute of Technology, under contract with NASA under the Exoplanet Exploration Program.",
+   "licence": "Public, acknowledgement requested",
+   "queried": "2026-12-13"
+  },
+  {
+   "name": "HYG database v3 (astronexus, D. Nash) - local copy work/p11/hyg.csv",
+   "licence": "CC BY-SA 4.0",
+   "url": "https://github.com/astronexus/HYG-Database"
+  },
+  {
+   "name": "Mamajek, 'A Modern Mean Dwarf Stellar Color and Effective Temperature Sequence' v2022.04.16 (Pecaut & Mamajek 2013, ApJS 208, 9)",
+   "url": "https://www.pas.rochester.edu/~emamajek/EEM_dwarf_UBVIJHK_colors_Teff.txt",
+   "licence": "Freely available; cite Pecaut & Mamajek 2013"
+  },
+  {
+   "name": "JSDC v2, Chelli et al. 2016 / Bourges et al. 2017 (VizieR II/346)",
+   "credit": "This research has made use of the Jean-Marie Mariotti Center JSDC catalogue and of the VizieR catalogue access tool, CDS, Strasbourg (mirror: CfA)",
+   "licence": "CDS/VizieR conditions: free for scientific/educational use with acknowledgement"
+  },
+  {
+   "name": "McQuillan, Mazeh & Aigrain 2014, ApJS 211, 24 (VizieR J/ApJS/211/24)",
+   "credit": "VizieR, CDS",
+   "licence": "acknowledge VizieR + paper"
+  },
+  {
+   "name": "Santos et al. 2021, ApJS 255, 17 (VizieR J/ApJS/255/17)",
+   "credit": "VizieR, CDS",
+   "licence": "acknowledge VizieR + paper"
+  },
+  {
+   "name": "Newton et al. 2016, ApJ 821, 93 (VizieR J/ApJ/821/93)",
+   "credit": "VizieR, CDS",
+   "licence": "acknowledge VizieR + paper"
+  },
+  {
+   "name": "Wikipedia star infoboxes (152 articles; revision ids in famous_stars.json)",
+   "licence": "Text CC BY-SA 4.0; numeric values are facts from the cited papers listed per field"
+  },
+  {
+   "name": "IAU 2015 Resolution B3 (nominal solar values)",
+   "licence": "public"
+  },
+  {
+   "name": "Flare literature: Davenport et al. 2016 ApJ 829 L31 (Proxima Cen); Vida et al. 2017 ApJ 841 124 (TRAPPIST-1)",
+   "licence": "citation"
+  },
+  {
+   "name": "Methods: Ballesteros 2012 (B-V to Teff), Barnes 2007 (gyrochronology), Wright et al. 2011 (convective turnover time)",
+   "licence": "citation"
+  }
+ ],
+ "share_alike_note": "Gaia (CC BY-SA 3.0 IGO), HYG and Wikipedia-derived tables are share-alike: the catalog files should be credited and redistributed under a compatible share-alike licence (CC BY-SA 4.0)."
+}

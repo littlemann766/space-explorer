@@ -1,0 +1,59 @@
+{
+ "note": "Moons module. Orbital and physical data are facts from public catalogues (facts are not copyrightable). Textures are the already-credited files in ../textures (see ../credits_bodies.json). No NC/ND material used.",
+ "code": {
+  "file": "moons.js",
+  "author": "Beth (for Robert's space explorer)",
+  "licence": "same as the game"
+ },
+ "data": [
+  {
+   "what": "Satellite mean orbital elements (56 moons)",
+   "by": "NASA/JPL Solar System Dynamics",
+   "licence": "US Government work, public domain",
+   "url": "https://ssd.jpl.nasa.gov/sats/elem/"
+  },
+  {
+   "what": "Satellite physical parameters (radii)",
+   "by": "NASA/JPL Solar System Dynamics",
+   "licence": "US Government work, public domain",
+   "url": "https://ssd.jpl.nasa.gov/sats/phys_par/"
+  },
+  {
+   "what": "Planet radii and pole directions",
+   "by": "IAU WGCCRE 2015 (Archinal et al. 2018, Celest. Mech. Dyn. Astron.)",
+   "licence": "facts cited"
+  },
+  {
+   "what": "Radii of small moons not in the JPL table; Dysnomia, Hi'iaka, Namaka",
+   "by": "Wikipedia moon articles (citing the discovery papers)",
+   "licence": "facts cited; check the values"
+  },
+  {
+   "what": "Exomoon candidates Kepler-1625 b-i and Kepler-1708 b-i",
+   "by": "Teachey & Kipping 2018 Sci. Adv. 4; Kipping et al. 2022 Nat. Astron. 6",
+   "licence": "facts cited"
+  }
+ ],
+ "textures": {
+  "source": "../credits_bodies.json",
+  "files": [
+   "moon_2k.jpg",
+   "phobos_2k.jpg",
+   "deimos_2k.jpg",
+   "io_2k.jpg",
+   "europa_2k.jpg",
+   "ganymede_2k.jpg",
+   "callisto_2k.jpg",
+   "mimas_2k.jpg",
+   "enceladus_2k.jpg",
+   "tethys_2k.jpg",
+   "dione_2k.jpg",
+   "rhea_2k.jpg",
+   "titan_2k.jpg",
+   "iapetus_2k.jpg",
+   "triton_2k.jpg",
+   "charon_2k.jpg"
+  ],
+  "licence": "public domain (NASA/USGS and partners)"
+ }
+}

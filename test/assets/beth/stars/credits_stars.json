@@ -1,0 +1,378 @@
+{
+ "project": "Stars & compact objects (procedural) for the offline Three.js space explorer",
+ "version": "1.2",
+ "author": "Beth (Grok Bot, Robert's studio)",
+ "created": "2026-12-13",
+ "licence_of_code": "MIT / own work. stars.js, stars.global.js, test.html, shot.mjs, make_global.mjs and STYLE.md are original and fully procedural (no images, textures, fonts, audio or network access). vendor/three.min.js and vendor/three.module.js are three.js r160 (MIT, copied unchanged from work/node_modules/three/build, used by test.html only).",
+ "note": "All objects are illustrative (userData.illustrative = true). Physical constants and sequences are cited; the images are rendered, not photographs. Citations were written from knowledge of the literature and the Mamajek table was fetched live; page numbers/identifiers should be double-checked before any publication.",
+ "files": {
+  "stars.js / stars.global.js": [
+   "mamajek_eem",
+   "pecaut_mamajek_2013",
+   "harre_heller_2021",
+   "wyman_2013",
+   "iec_srgb",
+   "planck_1901",
+   "claret_2000",
+   "claret_bloemen_2011",
+   "mihalas_1978",
+   "iau_2015_b3",
+   "nordlund_2009",
+   "berdyugina_2005",
+   "freytag_2002",
+   "haubois_2009",
+   "kervella_2018",
+   "montarges_2021",
+   "burrows_2001",
+   "kirkpatrick_2005",
+   "cushing_2011",
+   "nauenberg_1972",
+   "beloborodov_2002",
+   "lattimer_prakash_2001",
+   "riley_2019",
+   "miller_2019",
+   "manchester_2005",
+   "hessels_2006",
+   "bardeen_1973",
+   "bpt_1972",
+   "shakura_sunyaev_1973",
+   "luminet_1979",
+   "james_2015",
+   "eht_2019_m87",
+   "eht_2022_sgra",
+   "snodgrass_ulrich_1990",
+   "rieutord_rincon_2010",
+   "rast_2003",
+   "stein_nordlund_1998",
+   "barnes_2005",
+   "reiners_2006",
+   "benz_2017",
+   "davenport_2014",
+   "hawley_2014",
+   "howard_2018",
+   "yashiro_2004",
+   "webb_howard_2012",
+   "parenti_2014",
+   "tandberg_hanssen_1995",
+   "pesnell_2012",
+   "brueckner_1995",
+   "apai_2017",
+   "radigan_2014",
+   "crossfield_2014",
+   "illing_hundhausen_1985",
+   "vourlidas_2013",
+   "howard_2008_secchi",
+   "billings_1966"
+  ],
+  "STYLE.md": [
+   "all of the above"
+  ],
+  "test.html": [
+   "three.js r160 (MIT)"
+  ],
+  "screens/*.png": [
+   "rendered by test.html in headless Chrome; the lensed-sky shots use a synthetic random-star texture generated in test.html (not astronomical data)"
+  ]
+ },
+ "rules": {
+  "colour: Planck blackbody to sRGB (teffToRGB)": [
+   "planck_1901",
+   "wyman_2013",
+   "iec_srgb",
+   "harre_heller_2021",
+   "mamajek_eem"
+  ],
+  "Teff / radius / luminosity / mass of main-sequence classes O..M, L/T/Y (STAR_TABLE)": [
+   "mamajek_eem",
+   "pecaut_mamajek_2013"
+  ],
+  "limb darkening (derived grey-Eddington + Planck; trends checked against Claret)": [
+   "mihalas_1978",
+   "claret_2000",
+   "claret_bloemen_2011"
+  ],
+  "granulation scale and contrast": [
+   "nordlund_2009",
+   "freytag_2002"
+  ],
+  "starspots (temperature drop, Wien colour ratio)": [
+   "berdyugina_2005"
+  ],
+  "giants and supergiants (Betelgeuse look, extended molecular layer)": [
+   "freytag_2002",
+   "haubois_2009",
+   "kervella_2018",
+   "montarges_2021"
+  ],
+  "brown dwarfs (classes, sizes, colour idea)": [
+   "kirkpatrick_2005",
+   "cushing_2011",
+   "burrows_2001",
+   "mamajek_eem"
+  ],
+  "white dwarfs (mass-radius, Teff range)": [
+   "nauenberg_1972"
+  ],
+  "neutron stars (radius, light bending, spin data)": [
+   "beloborodov_2002",
+   "lattimer_prakash_2001",
+   "riley_2019",
+   "miller_2019",
+   "manchester_2005",
+   "hessels_2006"
+  ],
+  "black hole shadow, photon ring, Doppler asymmetry, ISCO": [
+   "bardeen_1973",
+   "bpt_1972",
+   "luminet_1979",
+   "james_2015",
+   "eht_2019_m87",
+   "eht_2022_sgra"
+  ],
+  "accretion disk temperature profile": [
+   "shakura_sunyaev_1973"
+  ],
+  "solar reference values": [
+   "iau_2015_b3"
+  ],
+  "motion: granule size/lifetime, supergranulation, differential rotation": [
+   "stein_nordlund_1998",
+   "nordlund_2009",
+   "rast_2003",
+   "rieutord_rincon_2010",
+   "snodgrass_ulrich_1990",
+   "barnes_2005",
+   "reiners_2006",
+   "freytag_2002",
+   "montarges_2021"
+  ],
+  "solar eruptions: flares, prominences, CMEs (illustrative shapes, real statistics)": [
+   "benz_2017",
+   "davenport_2014",
+   "hawley_2014",
+   "howard_2018",
+   "yashiro_2004",
+   "webb_howard_2012",
+   "parenti_2014",
+   "tandberg_hanssen_1995",
+   "pesnell_2012",
+   "brueckner_1995"
+  ],
+  "brown dwarf cloud bands, storms, rotation": [
+   "apai_2017",
+   "radigan_2014",
+   "crossfield_2014",
+   "burrows_2001"
+  ],
+  "black hole disk Keplerian shear": [
+   "bpt_1972",
+   "shakura_sunyaev_1973"
+  ],
+  "CME appearance: attached light-bulb flux rope, three-part structure, Thomson-scattered white light (LASCO C2/C3, STEREO COR)": [
+   "illing_hundhausen_1985",
+   "vourlidas_2013",
+   "brueckner_1995",
+   "howard_2008_secchi",
+   "billings_1966",
+   "yashiro_2004",
+   "webb_howard_2012"
+  ]
+ },
+ "sources": {
+  "mamajek_eem": {
+   "citation": "Mamajek, E. E., 'A Modern Mean Dwarf Stellar Color and Effective Temperature Sequence', EEM_dwarf_UBVIJHK_colors_Teff.txt, version 2022.04.16",
+   "url": "http://www.pas.rochester.edu/~emamajek/EEM_dwarf_UBVIJHK_colors_Teff.txt",
+   "licence": "public web table, cited; 48 rows (Teff, R, logL, M) reproduced as numbers",
+   "fetched": "2026-12-13"
+  },
+  "pecaut_mamajek_2013": {
+   "citation": "Pecaut, M. J. & Mamajek, E. E. 2013, ApJS 208, 9",
+   "bibcode": "2013ApJS..208....9P"
+  },
+  "harre_heller_2021": {
+   "citation": "Harre, J.-V. & Heller, R. 2021, 'Digital color codes of stars', Astronomische Nachrichten 342, 578",
+   "arxiv": "2101.06254",
+   "note": "method reference (blackbody to digital colour); their table was not fetched, our colours were sanity-checked against the Charity list instead"
+  },
+  "wyman_2013": {
+   "citation": "Wyman, C., Sloan, P.-P. & Shirley, P. 2013, 'Simple Analytic Approximations to the CIE XYZ Color Matching Functions', J. Computer Graphics Techniques 2(2), 1-11",
+   "url": "http://jcgt.org/published/0002/02/01/"
+  },
+  "iec_srgb": {
+   "citation": "IEC 61966-2-1:1999, sRGB colour space (matrix and transfer function)"
+  },
+  "planck_1901": {
+   "citation": "Planck, M. 1901, Annalen der Physik 309, 553 (blackbody radiation law)"
+  },
+  "claret_2000": {
+   "citation": "Claret, A. 2000, A&A 363, 1081, 'A new non-linear limb-darkening law for LTE stellar atmosphere models'",
+   "bibcode": "2000A&A...363.1081C"
+  },
+  "claret_bloemen_2011": {
+   "citation": "Claret, A. & Bloemen, S. 2011, A&A 529, A75",
+   "bibcode": "2011A&A...529A..75C"
+  },
+  "mihalas_1978": {
+   "citation": "Mihalas, D. 1978, Stellar Atmospheres (2nd ed.), W. H. Freeman - Eddington approximation T^4 = 3/4 Teff^4 (tau + 2/3)"
+  },
+  "iau_2015_b3": {
+   "citation": "IAU 2015 Resolution B3 on nominal solar and planetary conversion constants (Prsa et al. 2016, AJ 152, 41): R_sun 695,700 km, Teff 5772 K"
+  },
+  "nordlund_2009": {
+   "citation": "Nordlund, A., Stein, R. F. & Asplund, M. 2009, Living Reviews in Solar Physics 6, 2 (solar surface convection, granulation contrast)",
+   "doi": "10.12942/lrsp-2009-2"
+  },
+  "berdyugina_2005": {
+   "citation": "Berdyugina, S. V. 2005, Living Reviews in Solar Physics 2, 8 (starspots)",
+   "doi": "10.12942/lrsp-2005-8"
+  },
+  "freytag_2002": {
+   "citation": "Freytag, B., Steffen, M. & Dorch, B. 2002, 'Spots on the surface of Betelgeuse - results from new 3D stellar convection models', Astronomische Nachrichten 323, 213"
+  },
+  "haubois_2009": {
+   "citation": "Haubois, X. et al. 2009, A&A 508, 923, 'Imaging the spotty surface of Betelgeuse in the H band'"
+  },
+  "kervella_2018": {
+   "citation": "Kervella, P. et al. 2018, A&A 609, A67, 'The close circumstellar environment of Betelgeuse V' (ALMA / VLT/SPHERE; molecular layer)"
+  },
+  "montarges_2021": {
+   "citation": "Montarges, M. et al. 2021, Nature 594, 365, 'A star-sized dimming of Betelgeuse'",
+   "doi": "10.1038/s41586-021-03546-8"
+  },
+  "burrows_2001": {
+   "citation": "Burrows, A. et al. 2001, Reviews of Modern Physics 73, 719, 'The theory of brown dwarfs and extrasolar giant planets'",
+   "doi": "10.1103/RevModPhys.73.719"
+  },
+  "kirkpatrick_2005": {
+   "citation": "Kirkpatrick, J. D. 2005, ARA&A 43, 195, 'New spectral types L and T'"
+  },
+  "cushing_2011": {
+   "citation": "Cushing, M. C. et al. 2011, ApJ 743, 50 (first Y dwarfs)"
+  },
+  "nauenberg_1972": {
+   "citation": "Nauenberg, M. 1972, ApJ 175, 417 (white-dwarf mass-radius relation)",
+   "bibcode": "1972ApJ...175..417N"
+  },
+  "beloborodov_2002": {
+   "citation": "Beloborodov, A. M. 2002, ApJ 566, L85, 'Gravitational bending of light near compact objects'",
+   "arxiv": "astro-ph/0201117"
+  },
+  "lattimer_prakash_2001": {
+   "citation": "Lattimer, J. M. & Prakash, M. 2001, ApJ 550, 426 (neutron-star structure and the equation of state)"
+  },
+  "riley_2019": {
+   "citation": "Riley, T. E. et al. 2019, ApJ 887, L21 (NICER PSR J0030+0451 mass and radius)",
+   "doi": "10.3847/2041-8213/ab481c"
+  },
+  "miller_2019": {
+   "citation": "Miller, M. C. et al. 2019, ApJ 887, L24 (NICER PSR J0030+0451 mass and radius)",
+   "doi": "10.3847/2041-8213/ab50c5"
+  },
+  "manchester_2005": {
+   "citation": "Manchester, R. N. et al. 2005, AJ 129, 1993, ATNF Pulsar Catalogue",
+   "arxiv": "astro-ph/0412641"
+  },
+  "hessels_2006": {
+   "citation": "Hessels, J. W. T. et al. 2006, Science 311, 1901 (716 Hz pulsar PSR J1748-2446ad)"
+  },
+  "bardeen_1973": {
+   "citation": "Bardeen, J. M. 1973, 'Timelike and null geodesics in the Kerr metric', in Black Holes (Les Houches 1972) - shadow radius 3 sqrt(3) GM/c^2 for a = 0"
+  },
+  "bpt_1972": {
+   "citation": "Bardeen, J. M., Press, W. H. & Teukolsky, S. A. 1972, ApJ 178, 347 (ISCO of Kerr black holes)",
+   "bibcode": "1972ApJ...178..347B"
+  },
+  "shakura_sunyaev_1973": {
+   "citation": "Shakura, N. I. & Sunyaev, R. A. 1973, A&A 24, 337 (thin accretion disks)",
+   "bibcode": "1973A&A....24..337S"
+  },
+  "luminet_1979": {
+   "citation": "Luminet, J.-P. 1979, A&A 75, 228, 'Image of a spherical black hole with thin accretion disk'",
+   "bibcode": "1979A&A....75..228L"
+  },
+  "james_2015": {
+   "citation": "James, O., von Tunzelmann, E., Franklin, P. & Thorne, K. S. 2015, Class. Quantum Grav. 32, 065001, 'Gravitational lensing by spinning black holes in astrophysics, and in the movie Interstellar'",
+   "arxiv": "1502.03808"
+  },
+  "eht_2019_m87": {
+   "citation": "Event Horizon Telescope Collaboration 2019, ApJ 875, L1, 'First M87 Event Horizon Telescope Results. I.' (ring diameter 42 +/- 3 micro-arcsec)",
+   "doi": "10.3847/2041-8213/ab0ec7"
+  },
+  "eht_2022_sgra": {
+   "citation": "Event Horizon Telescope Collaboration 2022, ApJ 930, L12, 'First Sagittarius A* Event Horizon Telescope Results. I.' (ring diameter 51.8 +/- 2.3 micro-arcsec)",
+   "doi": "10.3847/2041-8213/ac6674"
+  },
+  "snodgrass_ulrich_1990": {
+   "citation": "Snodgrass, H. B. & Ulrich, R. K. 1990, ApJ 351, 309 (solar differential rotation law)",
+   "bibcode": "1990ApJ...351..309S"
+  },
+  "rieutord_rincon_2010": {
+   "citation": "Rieutord, M. & Rincon, F. 2010, Living Rev. Solar Phys. 7, 2 (the Sun's supergranulation)",
+   "doi": "10.12942/lrsp-2010-2"
+  },
+  "rast_2003": {
+   "citation": "Rast, M. P. 2003, ApJ 597, 1200 (scales of granulation, mesogranulation and supergranulation)"
+  },
+  "stein_nordlund_1998": {
+   "citation": "Stein, R. F. & Nordlund, A. 1998, ApJ 499, 914 (simulations of solar granulation)"
+  },
+  "barnes_2005": {
+   "citation": "Barnes, J. R. et al. 2005, MNRAS 357, L1 (dependence of differential rotation on temperature and rotation)"
+  },
+  "reiners_2006": {
+   "citation": "Reiners, A. 2006, A&A 446, 267 (rotation and differential rotation in field F and G type stars)"
+  },
+  "benz_2017": {
+   "citation": "Benz, A. O. 2017, Living Rev. Solar Phys. 14, 2 (flare observations)",
+   "doi": "10.1007/s41116-016-0004-3"
+  },
+  "davenport_2014": {
+   "citation": "Davenport, J. R. A. et al. 2014, ApJ 797, 122 (Kepler flare template)"
+  },
+  "hawley_2014": {
+   "citation": "Hawley, S. L. et al. 2014, ApJ 797, 121 (white-light flares on GJ 1243)"
+  },
+  "howard_2018": {
+   "citation": "Howard, W. S. et al. 2018, ApJ 860, L30 (naked-eye superflare on Proxima Centauri)"
+  },
+  "yashiro_2004": {
+   "citation": "Yashiro, S. et al. 2004, JGR 109, A07105 (catalog of white-light CMEs observed by SOHO)"
+  },
+  "webb_howard_2012": {
+   "citation": "Webb, D. F. & Howard, T. A. 2012, Living Rev. Solar Phys. 9, 3 (coronal mass ejections: observations)"
+  },
+  "parenti_2014": {
+   "citation": "Parenti, S. 2014, Living Rev. Solar Phys. 11, 1 (solar prominences: observations)"
+  },
+  "tandberg_hanssen_1995": {
+   "citation": "Tandberg-Hanssen, E. 1995, The Nature of Solar Prominences, Kluwer"
+  },
+  "pesnell_2012": {
+   "citation": "Pesnell, W. D., Thompson, B. J. & Chamberlin, P. C. 2012, Solar Phys. 275, 3 (the Solar Dynamics Observatory)"
+  },
+  "brueckner_1995": {
+   "citation": "Brueckner, G. E. et al. 1995, Solar Phys. 162, 357 (SOHO LASCO)"
+  },
+  "apai_2017": {
+   "citation": "Apai, D. et al. 2017, Science 357, 683 (zones, spots and planetary-scale waves in brown dwarf atmospheres)"
+  },
+  "radigan_2014": {
+   "citation": "Radigan, J. et al. 2014, ApJ 793, 75 (brightness variations signify cloudy L-dwarf atmospheres)"
+  },
+  "crossfield_2014": {
+   "citation": "Crossfield, I. J. M. et al. 2014, Nature 505, 654 (global cloud map of Luhman 16B)"
+  },
+  "illing_hundhausen_1985": {
+   "citation": "Illing, R. M. E. & Hundhausen, A. J. 1985, JGR 90, 275 (observation of a coronal transient from 1.2 to 6 solar radii: three-part structure)"
+  },
+  "vourlidas_2013": {
+   "citation": "Vourlidas, A. et al. 2013, Solar Phys. 284, 179 (how many CMEs have flux ropes? Deciphering the signatures of shocks, flux ropes, and prominences in coronagraph observations of CMEs)"
+  },
+  "howard_2008_secchi": {
+   "citation": "Howard, R. A. et al. 2008, Space Sci. Rev. 136, 67 (Sun Earth Connection Coronal and Heliospheric Investigation, SECCHI: STEREO COR1/COR2)"
+  },
+  "billings_1966": {
+   "citation": "Billings, D. E. 1966, A Guide to the Solar Corona, Academic Press (Thomson-scattered K corona brightness falloff)"
+  }
+ }
+}
