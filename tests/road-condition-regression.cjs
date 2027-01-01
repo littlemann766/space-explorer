@@ -23,7 +23,7 @@ test('newly loaded streets dispatch AI to existing eligible damage without waiti
  c.P162={sampleWalkableGround:()=>100,sampleGround:()=>100,walkBuildingBlocked:()=>false,roadsideCrossingBlocked:()=>false,barrierCandidates:()=>[]};
  let env=c.P164.ambientEnv(player);env.assets=()=>[];
  A.sync(1000,player,env);assert(A.wear.some(j=>j.depth>0));A.sync(4000,player,env);
- const job=A.active;assert(job&&job.kind==='road'&&job.machineEligible);job.mask=31;assert(env.complete(job));assert(P.isRepaired(job,c.P164.state.patches));assert.equal(c.P164.state.credits,0);A.cancel(5000);P.setCatalog([j]);
+ const job=A.active;assert(job&&job.kind==='road'&&job.machineEligible);assert(A.dist(job,player)>=90);job.mask=31;assert(env.complete(job));assert(P.isRepaired(job,c.P164.state.patches));assert.equal(c.P164.state.credits,0);A.cancel(5000);P.setCatalog([j]);
 });
 test('actual traffic crossings grow damage; adjacent lanes, teleport and bridge traffic do not',()=>{
  const a=pt(0,1),b=pt(0,-1),opt={dt:.25,speed:9,mass:1500};

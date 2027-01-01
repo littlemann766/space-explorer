@@ -37,7 +37,8 @@ test('material accounting, staged delivery, actual screed and rear drum crossing
  assert(H.complete(j));assert(H.isComplete(z));assert(!H.complete(j));assert(!H.isComplete(zz));assert(context().P174.isComplete(z));
 });
 test('partial/cancelled project never saves; no skipping work bands or counting backwards passage',()=>{
- const j=H.begin(zz,t);assert(!H.complete(j));assert.equal(H.step(j,.25,{...env,busy:false,controlsReady:false}),'wait');assert(!j.machine);assert.equal(j.paved,0);
+ const j=H.begin(zz,t);assert(!H.complete(j));
+ for(let i=0;i<20;i++)H.step(j,.25,{...env,busy:false,controlsReady:true,spawnClear:()=>false});assert(!j.machine&&j.elapsed===0,'no sudden highway truck spawn');assert.equal(H.step(j,.25,{...env,busy:false,controlsReady:false}),'wait');assert(!j.machine);assert.equal(j.paved,0);
  assert.equal(H.bandStep(0,-14,-2,-2.04),0);assert.equal(H.bandStep(0,-10,-11,0),0);assert.equal(H.bandStep(0,-11.2,-10.9,0),1);
  assert(!H.isComplete(zz));assert(!P.highwayCandidates([north,south],pt(8,-190),env).some(q=>q.key===z.key));
 });

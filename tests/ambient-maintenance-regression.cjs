@@ -27,10 +27,10 @@ test('repair covers the exact worn lane only, including longer resurfacing, not 
   assert(!P.wearSites([road],pt(5,0),{...env,completed:(key,j)=>P.covered(j,[candidate])}).some(j=>j.key===candidate.key));
 });
 test('traffic clearance gates setup, roller physically crosses every band, departure clears lane',()=>{
-  const j=P.begin(candidate);let busy=true,complete=0;
-  const e={...env,valid:()=>true,busy:()=>busy,complete:x=>{assert.equal(x.mask,31);assert(x.f>=9.4);complete++;return true;}};
+  const j=P.begin(candidate);let busy=true,spawnClear=false,complete=0;
+  const e={...env,valid:()=>true,busy:()=>busy,spawnClear:()=>spawnClear,complete:x=>{assert.equal(x.mask,31);assert(x.f>=9.4);complete++;return true;}};
   for(let i=0;i<100;i++)P.step(j,.25,e);assert(!j.machine);assert.equal(j.mask,0);
-  busy=false;for(let i=0;i<12;i++)P.step(j,.25,e);assert(j.machine&&j.phase==='rolling');
+  busy=false;for(let i=0;i<20;i++)P.step(j,.25,e);assert(!j.machine&&j.elapsed===0,'do not spawn a roller near player');spawnClear=true;for(let i=0;i<12;i++)P.step(j,.25,e);assert(j.machine&&j.phase==='rolling');
   const f=j.f;busy=true;P.step(j,.25,e);assert.equal(j.f,f);busy=false;
   assert.equal(P.step(j,.25,{...e,clear:()=>false}),'wait');assert.equal(j.f,f);
   let result;for(let i=0;i<180;i++){result=P.step(j,.25,e);if(result==='done')break;}
@@ -60,5 +60,13 @@ test('autonomous completion uses actual P164 saved repair without awarding playe
   c.P129={roadHalfWidth:env.halfWidth,pavementClearance:(lat,lon,skip)=>skip?100:env.pavement({lat,lon}),poleCandidateClear:()=>true};
   c.P162={sampleWalkableGround:()=>100,sampleGround:()=>100,walkBuildingBlocked:()=>false,roadsideCrossingBlocked:()=>false,barrierCandidates:()=>[]};
   const e=J.ambientEnv(player),j=P.begin(candidate);assert(e.ready);assert(e.valid(j));assert(!e.complete(j));j.mask=31;assert(e.complete(j));assert.equal(J.state.credits,0);assert.equal(J.state.count,0);assert.equal(J.state.patches.length,1);assert(P.covered(j,J.state.patches));assert(!e.complete(j));assert(JSON.parse(saved['space-explorer-public-works-v1']).patches[0].ambient);
+});
+test('construction dispatch room increases with driving speed and active site has a wider retention radius',()=>{
+ assert(!P.spawnSafe(pt(0,0),{...pt(0,30),speed:0},16,32,4));
+ assert(P.spawnSafe(pt(0,0),{...pt(0,105),speed:5},16,32,4));
+ assert(!P.spawnSafe(pt(0,0),{...pt(0,105),speed:25},16,32,4));
+ assert(P.spawnSafe(pt(0,0),{...pt(0,150),speed:25},16,32,4));
+ assert(P.zone(P.begin(candidate),P.offset(candidate,candidate.hdg,125,0)));
+ assert(!P.zone(P.begin(candidate),P.offset(candidate,candidate.hdg,210,0)));
 });
 console.log(checks+' ambient maintenance checks passed');

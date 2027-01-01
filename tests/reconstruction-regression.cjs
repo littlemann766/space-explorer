@@ -17,6 +17,10 @@ assert.equal(R.project(a,start+12e4,config).label,'Debris clearance');assert.equ
 assert.equal(R.project(a,start+900000,config).remaining,0);assert.equal(R.project({...a,repairBounds:null},start,config),null);
 const p=R.project(a,start+900000,config);
 assert(R.blocked(p,[{lat:0,lon:0,radius:7}]));assert(R.blocked(p,[{lat:0,lon:13/111320,radius:4}]));assert(!R.blocked(p,[{lat:0,lon:40/111320,radius:7}]));
+assert(!R.completionClear(p,{lat:0,lon:30/111320},0,true));
+assert(R.completionClear(p,{lat:0,lon:80/111320},0,true));
+assert(!R.completionClear(p,{lat:0,lon:80/111320},20,true));
+assert(R.completionClear(p,{lat:0,lon:0},20,false),'unloaded building repairs do not wait on view');
 const dateLine={lat:0,lon:179.99997,radius:8};assert(R.blocked(dateLine,[{lat:0,lon:-179.99998,radius:1}]));
 let repaired=[];const other=R.project(rec('b',3,'house',.01,0),start+900000,config);
 const result=R.runDue([p,other],[{lat:0,lon:0,radius:5}],j=>{repaired.push(j.key);return true;},0,16);

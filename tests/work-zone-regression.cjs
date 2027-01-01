@@ -45,17 +45,23 @@ test('local narrow road controls leave the central equipment lane open and porta
 test('highway construction reserves lane first, waits for existing traffic, then installs and removes real collision records',()=>{
  class G{constructor(){this.children=[];this.visible=true;this.position={set(){}};this.rotation={};}add(q){q.parent=this;this.children.push(q);}remove(q){this.children=this.children.filter(x=>x!==q);q.parent=null;}traverse(fn){fn(this);this.children.forEach(x=>x.traverse(fn));}}
  let busy=true;const old=P.make;P.make=()=>new G();const group=new G();group.parent=new G();const world={_worldGroup:group,_originLat:0,_originLon:0,_baseAlt:100};
- const e={...env,ready:true,zoneBusy:()=>busy};P.clear();let p=pt(8,-190);P.sync(1000,p,e,{Group:G},world,null,null,true);assert(P.highways.length===2&&P.highways.every(z=>!z.active));assert(!P.items.length);
- busy=false;P.sync(3000,p,e,{Group:G},world,null,null,true);P.sync(4800,p,e,{Group:G},world,null,null,true);assert(P.highways.every(z=>z.active)&&P.items.length>40);
+ const e={...env,ready:true,zoneBusy:()=>busy};P.clear();let p=pt(8,-20);P.sync(1000,p,e,{Group:G},world,null,null,true);assert(P.highways.length===2&&P.highways.every(z=>!z.active));assert(!P.items.length);
+ busy=false;
+ const near={...P.highways[0],speed:20};P.sync(3000,near,e,{Group:G},world,null,null,true);
+ P.sync(4800,near,e,{Group:G},world,null,null,true);assert(!P.highways.find(z=>z.key===near.key).active,'no new controls beside approaching driver');
+ P.sync(5000,p,e,{Group:G},world,null,null,true);P.sync(6800,p,e,{Group:G},world,null,null,true);assert(P.highways.every(z=>z.active)&&P.items.length>40);
+ P.sync(7050,near,e,{Group:G},world,null,null,true);assert(P.highways.find(z=>z.key===near.key).active,'established controls remain as driver approaches');
  const obj=P.items.find(q=>q.kind==='concrete');assert(P.collisionCandidates(obj.lat,obj.lon,2,obj.y,1.8).some(q=>q.source==='work_concrete'));
- P.sync(5000,p,{...e,ready:false},{Group:G},world,null,null,true);assert(!P.items.length&&!P.highways.length&&!group.children.length);P.make=old;
+ P.sync(7300,p,{...e,ready:false},{Group:G},world,null,null,true);assert(!P.items.length&&!P.highways.length&&!group.children.length);P.make=old;
 });
 const j={...pt(3.6,0),kind:'road',key:'patchwork',depth:.16,severity:3,seed:37,width:2.1,length:2.5,hdg:0,worksite:pt(7.5,0),patchEligible:true};
 test('full staged asphalt delivery requires actual pose, four loads, independent bed and all roller coverage, then inspection',()=>{
  const a=A.begin(j);assert(a.patchWork&&!W.canComplete(a));let busy=false,finished=0,seen=new Set(),depths=[];
  const e={...env,valid:()=>true,busy:()=>busy,surfaceReady:()=>true,complete:k=>{assert(W.canComplete(k));finished++;return true;}};
  let status;
+ for(let i=0;i<20;i++)A.step(a,.25,{...e,spawnClear:()=>false});assert(!a.machine&&a.elapsed===0,'no sudden asphalt truck spawn');
  for(let i=0;i<350;i++){
+   if(a.phase==='rollerstage'&&!seen.has('roller-wait')){for(let n=0;n<12;n++)A.step(a,.25,{...e,spawnClear:()=>false});assert(!a.machine&&a.elapsed===0);seen.add('roller-wait');}
    if(a.phase==='fill'&&a.fill===1&&!seen.has('pause')){busy=true;let amt=a.fill;for(let n=0;n<12;n++)A.step(a,.25,e);assert(a.fill===amt&&a.paused);busy=false;seen.add('pause');}
    if(a.phase==='fill'&&a.fill===2&&!seen.has('unsynced')){let amt=a.fill;for(let n=0;n<12;n++)A.step(a,.25,{...e,surfaceReady:()=>false});assert(a.fill===amt);seen.add('unsynced');}
    status=A.step(a,.25,e);seen.add(a.phase);depths.push(W.surface(a).depth);assert.equal(a.fill+a.load,4);
