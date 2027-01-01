@@ -783,5 +783,6 @@ test('forward freight departure, whole-tail mainline handoff and persistent outb
 test('connected destination freight, observed arrival, timed receiving and persistent terminal stock',()=>{require('./freight-destination-regression.cjs');});
 test('received rail terminal stock, mapped road access, exclusive pickup reservation and construction/retail delivery',()=>{require('./terminal-road-regression.cjs');});
 test('native rail-sourced NPC shop courier and shared terminal reservations',()=>{require('./npc-rail-freight-regression.cjs');});
+test('rail bulk material NPC courier to exact construction event and shared delivery bonus',()=>{require('./npc-construction-freight-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

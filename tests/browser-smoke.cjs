@@ -1141,6 +1141,25 @@ const server=http.createServer((req,res)=>{
       }finally{Object.keys(W.state).forEach(k=>delete W.state[k]);Object.assign(W.state,saved);if(prior===null)localStorage.removeItem(key);else localStorage.setItem(key,prior);}
     });
     assert(Object.values(railCourier).every(Boolean),JSON.stringify(railCourier));console.log('PASS browser rail courier reservation, exclusive stock, loading and store-paid receipt');
+    const buildingCourier=await page.evaluate(()=>{
+      const W=P164,key='space-explorer-public-works-v1',prior=localStorage.getItem(key),saved=structuredClone(W.state),id='0|0|765432102',building='fixture-rail-construction-courier',at=Date.now()-240000,origin={lat:0,lon:0},site={lat:0,lon:0.005},stamp=7*3600000,game=stamp+300000;
+      const oldRec=P162.records.get(building),oldLoaded=P162.reconstructionLoaded,oldActive=P188.isActive,oldSettings=P188.settings;
+      const rec={key:building,stage:3,repairStartedAt:at,repairBounds:{lat:0,lon:.006,radius:8,height:9},profile:{kind:'house'}};
+      try{
+        W.state.rail={records:[],active:null};W.state.active=null;W.state.construction.active=null;W.state.logistics.active=null;W.state.market.active=null;
+        P162.records.set(building,rec);P162.reconstructionLoaded=r=>r===rec;P188.isActive=()=>true;P188.settings={enabled:true,minutes:15};
+        const received=W.commitRail({type:'register',id,site:origin,arrived:stamp})&&[0,1,2,3].every(stage=>W.commitRail({type:'step',id,stage,actor:'npc',shift:6}))&&W.commitRail({type:'depart',id,game,exit:site})&&W.commitRail({type:'clear',id,game})&&W.commitRail({type:'destination',id,site,game,eta:game+60000})&&W.commitRail({type:'destinationArrive',id,site,game:game+60000})&&W.commitRail({type:'unload',id,actor:'npc',shift:6,game:game+60000});
+        const stock=P201.stockAt(site).units[2],before=W.state.credits,beforeProgress=P188.project(rec,at+240000,P188.settings).progress,event=P190.eventId(rec),payload={building,at,from:{lat:.0003,lon:site.lon},railSource:{id,type:2,units:1}};
+        const reserved=W.commitRailCourier({type:'reserve',...payload})&&P201.stockAt(site).units[2]===stock-1&&P201.stockAt(site).reserved[2]===1;
+        const player={kind:'building',id:event,key:building,at,from:{...payload.from,lot:'lot:fixture-source'},to:{lat:.001,lon:.006,lot:'lot:fixture-site'},stage:0,vehicle:null,last:null,driven:0,railSource:payload.railSource};
+        const exclusive=!W.commitLogistics({...W.state.logistics,active:player},0,false)&&!W.commitRailCourier({type:'reserve',...payload});
+        const loaded=W.commitRailCourier({type:'load',building,at})&&P201.stockAt(site).reserved[2]===0&&W.state.rail.records[0].roadUsed[2]===1&&!W.commitRailCourier({type:'load',building,at});
+        const delivered=W.commitRailCourier({type:'deliver',building,at}),bonus=P190.bonusFor(rec)===.15&&Math.abs(P188.project(rec,at+240000,P188.settings).progress-beforeProgress-.15)<1e-8;
+        const once=!W.commitRailCourier({type:'deliver',building,at})&&!W.commitLogistics({...W.state.logistics,active:player},0,false)&&W.railBuildingReceipt(event)&&W.railBuildingPayroll()===45&&W.state.credits===before&&P201.stockAt(site).units[2]===stock-1&&!W.railCourierClaim();
+        return {received,reserved,exclusive,loaded,delivered,bonus,once};
+      }finally{if(oldRec)P162.records.set(building,oldRec);else P162.records.delete(building);P162.reconstructionLoaded=oldLoaded;P188.isActive=oldActive;P188.settings=oldSettings;Object.keys(W.state).forEach(k=>delete W.state[k]);Object.assign(W.state,saved);if(prior===null)localStorage.removeItem(key);else localStorage.setItem(key,prior);}
+    });
+    assert(Object.values(buildingCourier).every(Boolean),JSON.stringify(buildingCourier));console.log('PASS browser NPC construction rail stock, one repair bonus and project payroll');
     await page.waitForFunction(()=>window.P186&&typeof P186.open==='function',{},{timeout:30000});
     const resume=await page.evaluate(()=>{
       const p=P109,h=p.viewHealth,prior={...h},oldGL=p._gl,oldOn=P102.on;
