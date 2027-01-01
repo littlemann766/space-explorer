@@ -420,6 +420,8 @@ export function createRelayServer(options = {}) {
     if (webhookSecret) {
       const sig = createHmac('sha256', webhookSecret).update(`${ts}.${rawBody}`).digest('hex');
       headers['X-Relay-Signature'] = `sha256=${sig}`;
+      // Stripe-style signature header (same secret, same "<t>.<rawBody>" payload)
+      headers['X-Relay-Stripe-Signature'] = `t=${ts},v1=${sig}`;
     }
 
     const attempts = 1 + webhookBackoffMs.length;
@@ -431,11 +433,13 @@ export function createRelayServer(options = {}) {
           body: rawBody,
           signal: AbortSignal.timeout(5000)
         });
+        console.log(`webhook delivery target=${target} attempt=${attempt + 1} status=${res.status}`);
         if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 429)) {
           return;
         }
       } catch {
         // retry on network/timeout error
+        console.log(`webhook delivery target=${target} attempt=${attempt + 1} status=network_error`);
       }
       if (attempt < webhookBackoffMs.length) {
         await new Promise((r) => setTimeout(r, webhookBackoffMs[attempt]));

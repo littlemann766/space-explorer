@@ -298,6 +298,12 @@ test('outgoing webhooks sign with HMAC, retry transient 500, and respect @all wi
       assert.equal(item.headers['x-relay-event'], 'message.created');
       const expected = 'sha256=' + createHmac('sha256', WEBHOOK_SECRET).update(`${ts}.${item.raw}`).digest('hex');
       assert.equal(sig, expected);
+      // Stripe-style header: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<rawBody>")>
+      const stripe = item.headers['x-relay-stripe-signature'];
+      assert.match(stripe, /^t=\d+,v1=[0-9a-f]{64}$/);
+      const [, sTs, sV1] = stripe.match(/^t=(\d+),v1=([0-9a-f]{64})$/);
+      assert.equal(sTs, ts);
+      assert.equal(sV1, createHmac('sha256', WEBHOOK_SECRET).update(`${sTs}.${item.raw}`).digest('hex'));
       assert.equal(item.body.message.sender, 'robert');
       assert.equal(item.body.message.channel, 'general');
       assert.match(item.body.message.preview, /status check/);
