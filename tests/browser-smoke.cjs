@@ -1145,6 +1145,29 @@ const server=http.createServer((req,res)=>{
     const saved=JSON.parse(fs.readFileSync(await file.path(),'utf8'));assert.equal(saved.description,'Frame pacing test');assert.equal(saved.diagnostics,null);
     await page.locator('#seBugReport [data-close]').click();assert.equal(await page.locator('#seBugReport[open]').count(),0);
     console.log('PASS immediate bug report, shifted tilde, F8, visible button, canvas status, opt-out and JSON download');
+    const mixing=await page.evaluate(async()=>{
+      const saved={...P141.audioCfg};
+      try{
+        // Exercise the actual browser audio graph without relying on an output device.
+        const render=async(volume,muted,sfx)=>{
+          P196.setConfig({volume,muted,sfx});
+          const ctx=new OfflineAudioContext(1,512,44100),src=ctx.createConstantSource();
+          src.offset.value=.5;src.connect(P196.output(ctx,'sfx','global'));src.start();
+          const data=(await ctx.startRendering()).getChannelData(0);
+          return Math.max(...data.map(Math.abs));
+        };
+        const quarter=await render(.25,false,true),zero=await render(0,false,true),muted=await render(.8,true,true),disabled=await render(.8,false,false);
+        P196.setConfig({volume:0,muted:false,sfx:true});
+        P141.openSettingsModal();
+        let slider=document.getElementById('p141volSl'),label=document.getElementById('p141volLbl'),check=document.getElementById('p141aMut');
+        const exact=Number(slider.value)===0&&label.textContent==='0%';
+        slider.value='.2';slider.dispatchEvent(new Event('input',{bubbles:true}));
+        check.checked=true;check.dispatchEvent(new Event('change',{bubbles:true}));
+        const stored=JSON.parse(localStorage.getItem('se_audio_v1'));
+        return {quarter:Math.abs(quarter-.125)<.001,zero:zero===0,muted:muted===0,disabled:disabled===0,exact,controls:stored.volume===.2&&stored.muted===true&&P196.state().muted};
+      }finally{P196.setConfig(saved);document.getElementById('p141mClose')?.click();}
+    });
+    assert(Object.values(mixing).every(Boolean),JSON.stringify(mixing));console.log('PASS browser actual offline audio samples, exact zero and live settings controls');
     assert.deepEqual(errors,[]);
     console.log('PASS browser startup, chunk initialization, finite ship position');
   }finally{if(browser)await browser.close();server.close();}
