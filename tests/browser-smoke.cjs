@@ -1123,6 +1123,24 @@ const server=http.createServer((req,res)=>{
       }finally{Object.keys(W.state).forEach(k=>delete W.state[k]);Object.assign(W.state,saved);if(prior===null)localStorage.removeItem(key);else localStorage.setItem(key,prior);}
     });
     assert(Object.values(intermodal).every(Boolean),JSON.stringify(intermodal));console.log('PASS browser rail terminal stock reservation, loading, cancellation and one delivery receipt');
+    const railCourier=await page.evaluate(()=>{
+      const W=P164,key='space-explorer-public-works-v1',prior=localStorage.getItem(key),saved=structuredClone(W.state),id='0|0|765432101',shop='lot:rail-courier-browser',origin={lat:0,lon:0},site={lat:0,lon:0.005},stamp=7*3600000,game=stamp+300000,at=Date.now()-1;
+      try{
+        W.state.rail={records:[],active:null};W.state.active=null;W.state.construction.active=null;W.state.logistics.active=null;W.state.market.active=null;
+        const received=W.commitRail({type:'register',id,site:origin,arrived:stamp})&&[0,1,2,3].every(stage=>W.commitRail({type:'step',id,stage,actor:'npc',shift:6}))&&W.commitRail({type:'depart',id,game,exit:site})&&W.commitRail({type:'clear',id,game})&&W.commitRail({type:'destination',id,site,game,eta:game+60000})&&W.commitRail({type:'destinationArrive',id,site,game:game+60000})&&W.commitRail({type:'unload',id,actor:'npc',shift:6,game:game+60000});
+        const q=P192.account(shop);q.reserve={water:8,meal:4,tools:0};q.cash=1180;q.supplierPaid=20;q.order={due:at,units:{water:4,meal:3,tools:0}};
+        const funded=W.commitRetail({...W.state.market,accounts:[q]},0,false),stock=P201.stockAt(site).units[0],before=W.state.credits;
+        const payload={shop,at,from:{lat:site.lat+.0003,lon:site.lon},railSource:{id,type:0,units:2}};
+        const reserved=W.commitRailCourier({type:'reserve',...payload})&&P201.stockAt(site).units[0]===stock-2&&P201.stockAt(site).reserved[0]===2;
+        const exclusive=!P192.freightOrder(shop)&&!W.commitRailCourier({type:'reserve',...payload});
+        const loaded=W.commitRailCourier({type:'load',shop,at})&&P201.stockAt(site).reserved[0]===0&&W.state.rail.records[0].roadUsed[0]===2&&!W.commitRailCourier({type:'load',shop,at});
+        const delivered=W.commitRailCourier({type:'deliver',shop,at}),after=P192.account(shop);
+        const receipt=after.reserve.water===12&&after.reserve.meal===7&&after.cash===1145&&after.npcFreightPaid===35&&after.railCourierTrips===1&&!after.order&&!W.railCourierClaim();
+        const once=!W.commitRailCourier({type:'deliver',shop,at})&&W.state.credits===before&&P201.stockAt(site).units[0]===stock-2;
+        return {received,funded,reserved,exclusive,loaded,delivered,receipt,once};
+      }finally{Object.keys(W.state).forEach(k=>delete W.state[k]);Object.assign(W.state,saved);if(prior===null)localStorage.removeItem(key);else localStorage.setItem(key,prior);}
+    });
+    assert(Object.values(railCourier).every(Boolean),JSON.stringify(railCourier));console.log('PASS browser rail courier reservation, exclusive stock, loading and store-paid receipt');
     await page.waitForFunction(()=>window.P186&&typeof P186.open==='function',{},{timeout:30000});
     const resume=await page.evaluate(()=>{
       const p=P109,h=p.viewHealth,prior={...h},oldGL=p._gl,oldOn=P102.on;

@@ -782,5 +782,6 @@ test('staged freight manifests, timed yard jobs, NPC shifts and atomic shared-wa
 test('forward freight departure, whole-tail mainline handoff and persistent outbound receipt',()=>{require('./yard-departure-regression.cjs');});
 test('connected destination freight, observed arrival, timed receiving and persistent terminal stock',()=>{require('./freight-destination-regression.cjs');});
 test('received rail terminal stock, mapped road access, exclusive pickup reservation and construction/retail delivery',()=>{require('./terminal-road-regression.cjs');});
+test('native rail-sourced NPC shop courier and shared terminal reservations',()=>{require('./npc-rail-freight-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;
