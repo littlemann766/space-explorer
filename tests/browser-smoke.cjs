@@ -1218,6 +1218,32 @@ const server=http.createServer((req,res)=>{
       }finally{D.records.delete(key);delete P161.chunks[c.k];group.remove(mesh);geometry.dispose();mesh.material.dispose();}
     });
     assert(Object.values(reconstruction).every(Boolean),JSON.stringify(reconstruction));console.log('PASS browser native geometry rebuilding, due timer, safe occupied site and restored entry');
+    const rebuildStages=await page.evaluate(()=>{
+      const D=P162,R=P188,now=Date.now(),key='chunk:__rebuild_stages_fixture:house';
+      const code=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(code!=='ready')throw Error(code);const T=window.__SETestThree;delete window.__SETestThree;
+      const original=[0,0,0,8,0,0,8,8,0,0,0,0,8,8,0,0,8,0],damaged=original.map((v,i)=>i%3===1?v*.1:v*1.04),adjacent=[91,92,93,94,95,96,97,98,99];
+      const rec={key,geoKey:'geo:__rebuild_stages_fixture',stage:3,damage:1,profile:{kind:'house'},sites:[{seed:17}],repairStartedAt:now-620000,repairBounds:{lat:0,lon:0,radius:8,height:8}};
+      const geometry=new T.BufferGeometry(),pos=new T.BufferAttribute(new Float32Array(damaged.concat(adjacent)),3);
+      geometry.setAttribute('position',pos);const mesh=new T.Mesh(geometry,new T.MeshBasicMaterial()),group=new T.Group();group.add(mesh);
+      const c={k:'__rebuild_stages_fixture',lat:0,lon:0,base:0,mesh,foot:{ids:['house'],o:new Uint32Array([0,4]),p:new Float32Array([0,0,8,0,8,8,0,8]),m:new Float32Array([8,0,0,6,0])},_impactOriginal:{0:new Float32Array(original)},_impactCollapsed:{0:true}};
+      const pileGeo=new T.BoxGeometry(1,1,1),pileMat=new T.MeshBasicMaterial(),pile=new T.InstancedMesh(pileGeo,pileMat,9),one=new T.Matrix4();
+      for(let i=0;i<9;i++)pile.setMatrixAt(i,one);
+      mesh._impactRender={records:new Map([[key,{rec}]]),repairRanges:new Map([[key,{start:3,count:6,hidden:0,a0:0,a1:0,e0:0,e1:0}]]),rubble:pile};
+      try{
+        P161.chunks[c.k]=c;D.records.set(key,rec);
+        const b={damageKey:key,rings:[[[0,0],[8,0],[8,8],[0,8]]],stream:{c,i:0}};
+        const step1=D.previewBuilding(rec,1)==='advanced';const m=new T.Matrix4();pile.getMatrixAt(3,m);const cleared=m.elements[0]===0;pile.getMatrixAt(0,m);const neighboring=m.elements[0]===1;
+        const step2=D.previewBuilding(rec,1)==='advanced',step3=D.previewBuilding(rec,1)==='advanced',step4=D.previewBuilding(rec,1)==='advanced';
+        const shell=step1&&step2&&step3&&step4&&!c._impactCollapsed[0]&&!D.destroyed(b)&&!D.canEnter(b)&&D.liveWallRings(b,1).length>0&&D.liveWallRings(b,2).length===0;
+        const safe=!R.previewClear({lat:0,lon:0,radius:8},[{lat:0,lon:0,radius:2}],0)&&!R.previewClear({lat:0,lon:0,radius:8},[{lat:0,lon:25/111320,radius:2}],20);
+        const untouched=Array.from(pos.array.slice(18)).join(',')===adjacent.join(',');
+        let steps=0;while(D.previewBuilding(rec,1)==='advanced'&&steps++<16){}
+        const exact=Array.from(pos.array.slice(0,18)).join(',')===original.join(',')&&!D.canEnter(b);
+        delete mesh._impactRender;const done=D.repairBuilding(key,rec)&&D.canEnter(b)&&!D.records.has(key);
+        return {cleared,neighboring,shell,safe,untouched,exact,done};
+      }finally{D.records.delete(key);delete P161.chunks[c.k];delete mesh._impactRender;group.remove(mesh);geometry.dispose();mesh.material.dispose();pileGeo.dispose();pileMat.dispose();if(pile.dispose)pile.dispose();}
+    });
+    assert(Object.values(rebuildStages).every(Boolean),JSON.stringify(rebuildStages));console.log('PASS browser progressive native building geometry, live partial wall collision, debris batch isolation and final entry');
     await page.waitForFunction(()=>window.P189&&P164.state.construction,{},{timeout:30000});
     const buildingJobs=await page.evaluate(()=>{
       const P=P189,W=P164,R=P188,original=W.state.construction,credits=W.state.credits,count=W.state.count;
