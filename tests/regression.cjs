@@ -746,6 +746,7 @@ test('persistent directional highway deterioration, observed traffic, weather an
 test('vehicle condition and individual ownership across garage, parking, repairs, vessels, aircraft and modes',()=>{require('./vehicle-condition-regression.cjs');});
 test('railroad crossings share directional gate geometry, train occupancy, traffic and pedestrian rules',()=>{require('./rail-crossing-regression.cjs');});
 test('native connected-road traffic spacing, legal merges, cross-traffic yielding and spawn clearance',()=>{require('./traffic-flow-regression.cjs');});
+test('stuck traffic continues across split roads and bridges, changes lanes, and passes stopped vehicles',()=>{require('./traffic-stuck-regression.cjs');});
 test('native tangent-matched junction paths, footprint clearance, reservations and continuous progress',()=>{require('./junction-path-regression.cjs');});
 test('mapped roundabout circulation, exit selection, entry yielding, stop dwell and individual vehicle indicators',()=>{require('./roundabout-control-regression.cjs');});
 test('pedestrian trips, dynamic sidewalk detours, supported sidesteps and directional crossing queues',()=>{require('./pedestrian-life-regression.cjs');});
