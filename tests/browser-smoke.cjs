@@ -708,7 +708,12 @@ const server=http.createServer((req,res)=>{
       const walk=P162.makeSidewalkMesh();
       walk.geometry.setAttribute('position',new T.Float32BufferAttribute(sw.positions,3));
       walk.geometry.setAttribute('color',new T.Float32BufferAttribute(sw.colors,3));
-      walk.geometry.setAttribute('uv',new T.Float32BufferAttribute(sw.uv,2));walk.geometry.computeVertexNormals();walk.visible=true;walk.position.x=-5;scene.add(walk);
+      walk.geometry.setAttribute('uv',new T.Float32BufferAttribute(sw.uv,2));walk.geometry.computeVertexNormals();
+      const prep=P162.prepareSidewalkMeshJob(intervals,{radius:40,crossings:[{x:0,z:0,kerb:'lowered'}],ground:()=>0,clearance:(x,z,skip)=>skip===rd?1e6:Math.abs(x)-4},{dx:0,dz:0,scale:1,base:0});let ps,part=0;
+      do{ps=P162.advanceWalkingJob(prep,1,()=>performance.now(),24);part++;}while(!ps.done);
+      const emitted=ps.value,referenceNormals=walk.geometry.attributes.normal.array,referencePositions=walk.geometry.attributes.position.array;
+      if(part<2||emitted.position.length!==referencePositions.length||!emitted.position.every((v,i)=>v===referencePositions[i])||!emitted.normal.every((v,i)=>Math.abs(v-referenceNormals[i])<.00001))throw Error('Sliced sidewalk buffers differ from exact Three.js reference');
+      walk.geometry.setAttribute('position',new T.BufferAttribute(emitted.position,3));walk.geometry.setAttribute('normal',new T.BufferAttribute(emitted.normal,3));walk.visible=true;walk.position.x=-5;scene.add(walk);
       renderer.render(scene,camera);scene.updateMatrixWorld(true);
       const ray=new T.Raycaster(new T.Vector3(0,3,6),new T.Vector3(0,-1,0)),hits=ray.intersectObject(walk);
       const walkRay=hits.length?hits[0].point.y:null,walkQuery=P162.sampleSidewalkLocal(sw,5,6),ramp=P162.sampleSidewalkLocal(sw,5,0);
