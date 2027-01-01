@@ -60,5 +60,5 @@ assert.equal(Y.plan(Y.build(lines,[],true),{line:main,dir:1},{line:yard,dir:1}),
 Y.setNetwork(lines,[],false);assert.equal(Y.summary().stagingRoute,1);Y.reset();assert.equal(Y.summary(),null);
 // Native dispatcher must continue to exclude explicitly tagged service tracks from published routes.
 assert(source('p185_scheduled_rail.js').includes('!l.service&&(!l.sub'));
-assert(native.includes('P197.select(candidates)')&&native.includes('P197.setNetwork(lines,crossings,topologyOverflow)'));
+assert(native.includes('P197.select(candidates)')&&native.includes('P197.setNetwork(lines,crossings,topologyOverflow,grouped)'));
 console.log('PASS native short-track retention, exact turnout vertices, directed route and berth checks, grade/mode/crossing rejection and bounded topology');

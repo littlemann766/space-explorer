@@ -991,9 +991,29 @@ const server=http.createServer((req,res)=>{
       const main=lines.findIndex(l=>!l.service),sid=lines.findIndex(l=>l.service==='siding'),cross=lines.findIndex(l=>l.service==='crossover');
       const net=P197.build(lines,[],false),berth=net.berths[0],route=berth&&P197.plan(net,{line:main,dir:1},{line:sid,dir:1,s:berth.s});
       const raised=structuredClone(lines);raised[cross].smp.forEach(p=>p.y=6);
-      return {retained:lines.length===3&&cross>=0&&lines[cross].length<60,topology:net.switches===2&&net.shortTracks===1,route:!!route&&route.transfers===2,blocked:!P197.plan(net,{line:main,dir:1},{line:sid,dir:1},a=>a.line===cross),grade:P197.build(raised,[],false).switches===0};
+      const geometry={retained:lines.length===3&&cross>=0&&lines[cross].length<60,topology:net.switches===2&&net.shortTracks===1,route:!!route&&route.transfers===2,blocked:!P197.plan(net,{line:main,dir:1},{line:sid,dir:1},a=>a.line===cross),grade:P197.build(raised,[],false).switches===0};
+      const rail=P194.build(lines),path=P198.routes(net,rail).find(r=>r.pieces[0].dir===1);
+      if(!path)return {...geometry,routed:false};
+      const ok=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(ok!=='ready')throw Error(ok);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const group=new T.Group(),tr=P153.makeNativeConsist(T,group,lines,lines[main],['loco','box','tank','hopper'],14),savedStats={...P198.stats};
+      try{
+        tr._freight={slot:'browser-yard',finished:false};
+        if(!P198.attach(tr,path,105,rail))return {...geometry,routed:false};
+        const initiallyLocked=!P194.spawnClear(rail,[tr],sid,100,155,1,8);
+        tr.s=path.switches[0]+20;tr.speed=14;P198.applySpeed(tr,1.5,[]);
+        const e=P153.consistEnvelope(tr),spans=P198.spans(path,e.lo,e.hi);
+        const straddles=spans.some(s=>s.line===main)&&spans.some(s=>s.line===cross)&&tr.speed<=5;
+        const head=P153.sampleLine(path.line,tr.s),tail=P153.sampleLine(path.line,tr.s-tr.cars.at(-1).off);
+        const body=head.z>0&&Math.abs(tail.z)<.01&&tr.cars.length===4;
+        tr.s=path.line.length-tr.cars[0].len/2-5;tr.speed=.2;P153.advanceTrain(tr,path.line,1.5);
+        const staged=tr._freight.staged&&tr.speed===0&&P198.lock(rail,tr).zones.size===0;
+        const released=P194.spawnClear(rail,[tr],main,15,45,1,8);
+        return {...geometry,initiallyLocked,straddles,body,staged,released};
+      }finally{P153.removeNativeConsist(tr);Object.assign(P198.stats,savedStats);}
+
     });
-    assert(Object.values(yard).every(Boolean),JSON.stringify(yard));console.log('PASS browser mapped turnout graph, short connection, staged route and grade-separated rejection');
+    assert(Object.values(yard).every(Boolean),JSON.stringify(yard));console.log('PASS browser mapped turnout graph, native routed consist, tail clearance and staged berth');
     await page.waitForFunction(()=>window.P186&&typeof P186.open==='function',{},{timeout:30000});
     const resume=await page.evaluate(()=>{
       const p=P109,h=p.viewHealth,prior={...h},oldGL=p._gl,oldOn=P102.on;
