@@ -776,5 +776,6 @@ test('published rail arrivals and departures, timetable pacing and protected non
 test('geometry-derived rail interlocking, following, crossing reservations and spawn checks',()=>{require('./rail-dispatch-regression.cjs');});
 test('geographic full-consist rail continuity, compatible junctions and extended track clipping',()=>{require('./rail-continuity-regression.cjs');});
 test('global audio mixer, exact zero, immediate mute and isolated category buses',()=>{require('./audio-mixer-regression.cjs');});
+test('mapped yard tracks, turnout topology, safe staging geometry and directed path preparation',()=>{require('./rail-yards-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

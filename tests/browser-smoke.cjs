@@ -980,6 +980,20 @@ const server=http.createServer((req,res)=>{
       return {match:true,dwell,model,ferry,timetable,interlocking,continuity,removed:group.children.length===0};
     });
     assert(Object.values(railSchedule).every(Boolean),JSON.stringify(railSchedule));console.log('PASS browser native passenger train consist, track matching, station dwell and isolated ferry timetable');
+    const yard=await page.evaluate(()=>{
+      const make=(pts,service='')=>{
+        let length=0;
+        const run=pts.map(([x,z],j)=>{if(j)length+=Math.hypot(x-pts[j-1][0],z-pts[j-1][1]);return {x,z,br:0,mapped:true,s:length,y:0};});
+        return {run,length,near:Math.min(...run.map(p=>Math.hypot(p.x,p.z))),sub:'rail',service};
+      };
+      const picked=P197.select([make([[-180,0],[-20,0],[180,0]]),make([[-20,0],[20,8]],'crossover'),make([[20,8],[280,8]],'siding'),make([[0,50],[20,50]],'spur')]);
+      const lines=picked.selected.map(l=>{const smp=[l.run[0]];for(let i=1;i<l.run.length;i++){const a=l.run[i-1],b=l.run[i],n=Math.ceil((b.s-a.s)/3);for(let j=1;j<n;j++){let t=j/n;smp.push({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,s:a.s+(b.s-a.s)*t,y:0});}smp.push(b);}return {...l,osm:true,smp};});
+      const main=lines.findIndex(l=>!l.service),sid=lines.findIndex(l=>l.service==='siding'),cross=lines.findIndex(l=>l.service==='crossover');
+      const net=P197.build(lines,[],false),berth=net.berths[0],route=berth&&P197.plan(net,{line:main,dir:1},{line:sid,dir:1,s:berth.s});
+      const raised=structuredClone(lines);raised[cross].smp.forEach(p=>p.y=6);
+      return {retained:lines.length===3&&cross>=0&&lines[cross].length<60,topology:net.switches===2&&net.shortTracks===1,route:!!route&&route.transfers===2,blocked:!P197.plan(net,{line:main,dir:1},{line:sid,dir:1},a=>a.line===cross),grade:P197.build(raised,[],false).switches===0};
+    });
+    assert(Object.values(yard).every(Boolean),JSON.stringify(yard));console.log('PASS browser mapped turnout graph, short connection, staged route and grade-separated rejection');
     await page.waitForFunction(()=>window.P186&&typeof P186.open==='function',{},{timeout:30000});
     const resume=await page.evaluate(()=>{
       const p=P109,h=p.viewHealth,prior={...h},oldGL=p._gl,oldOn=P102.on;
