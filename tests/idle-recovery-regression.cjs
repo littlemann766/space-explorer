@@ -1,0 +1,34 @@
+/* Execute the shipped lifecycle code with a browser clock, fake WebGL events,
+ * and the real movement entrypoint. No real time delay or remote data. */
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const source=f=>JSON.parse(fs.readFileSync(path.join(__dirname,'../chunks',f),'utf8').match(/var c = ("(?:[^"\\]|\\.)*")/)[1]);
+const c=source('p109_vehicles3d.js'),live=source('p102_livesky.js'),listen={},docListen={},canvasListen={},nodes={};
+let now=100,frames=0,invalidations=0,moves=0,broken=false,fail=false;
+const gl={canvas:{style:{display:'block'},addEventListener:(k,fn)=>canvasListen[k]=fn},renderer:{getContext:()=>({isContextLost:()=>broken}),render(){if(fail)throw Error('simulated');frames++;}},scene:{},camera:{}};
+const document={hidden:false,addEventListener:(k,fn)=>docListen[k]=fn,getElementById:k=>nodes[k],createElement:()=>({style:{},setAttribute(){}})};
+nodes.skyOv={appendChild(el){nodes[el.id]=el;}};
+const s=vm.createContext({P109:{_gl:gl},P102:{on:true,keys:{KeyW:true},touchMove:{fwd:1,side:1},stepHook(){moves++;}},P107:{lastStep:99},P142:{_lastStepMs:99},P161:{invalidateRoofTextures(){invalidations++;}},SKY:{on:true,lat:39,lon:-84,keys:{KeyA:true}},performance:{now:()=>now},document,fetchVectorScene(){},addEventListener:(k,fn)=>listen[k]=fn,console});
+s.window=s;
+vm.runInContext(c.slice(c.indexOf('// World view lifecycle:'),c.indexOf('function ensureGL(){')),s);
+vm.runInContext(live.slice(live.indexOf('function stepMovement(){'),live.indexOf('function setVehicle(id){')),s);
+const p=s.P109,h=p.viewHealth;
+s.installWorldRecovery(gl);
+s.beginWorldFrame(now);s.renderWorldFrame(gl);s.stepMovement();assert.equal(moves,1);
+const position=[s.SKY.lat,s.SKY.lon];
+now+=600000;s.beginWorldFrame(now);
+assert.equal(h.resumes,1);assert.equal(h.waiting,true);assert.equal(s.P102.keys.KeyW,false);assert.equal(s.SKY.keys.KeyA,false);assert.equal(s.P102.touchMove.fwd,0);assert.equal(s.P107.lastStep,0);
+s.stepMovement();assert.equal(moves,1);assert.deepEqual([s.SKY.lat,s.SKY.lon],position);
+s.renderWorldFrame(gl);assert.equal(h.waiting,false);s.stepMovement();assert.equal(moves,2);
+document.hidden=true;docListen.visibilitychange();s.stepMovement();assert.equal(moves,2);
+document.hidden=false;now+=600000;docListen.visibilitychange();s.stepMovement();assert.equal(moves,2);s.renderWorldFrame(gl);s.stepMovement();assert.equal(moves,3);
+let prevented=false;broken=true;canvasListen.webglcontextlost({preventDefault(){prevented=true;}});
+assert(prevented);assert.equal(h.losses,1);assert.equal(invalidations,1);assert.equal(h.lost,true);
+now+=800;s.stepMovement();assert.equal(moves,3);assert.equal(nodes.seWorldRecovery.hidden,false);const priorFrames=frames;assert.equal(s.renderWorldFrame(gl),false);assert.equal(frames,priorFrames);
+broken=false;canvasListen.webglcontextrestored();assert.equal(h.restores,1);assert.equal(invalidations,2);assert(gl._restoreEnvironment);assert.equal(h.waiting,true);s.stepMovement();assert.equal(moves,3);
+s.renderWorldFrame(gl);assert.equal(nodes.seWorldRecovery.hidden,true);s.stepMovement();assert.equal(moves,4);
+fail=true;assert.throws(()=>s.renderWorldFrame(gl));assert(h.waiting);assert(h.drawErrors>0);s.stepMovement();assert.equal(moves,4);
+fail=false;s.renderWorldFrame(gl);s.stepMovement();assert.equal(moves,5);
+now+=1900;s.stepMovement();assert.equal(h.stalls,1);assert.equal(moves,5);s.renderWorldFrame(gl);s.stepMovement();assert.equal(moves,6);
+s.P102.keys.KeyW=true;listen.blur();assert.equal(s.P102.keys.KeyW,false);
+assert.equal(s.SKY.lat,position[0]);assert.equal(s.SKY.lon,position[1]);
+console.log('PASS 10-minute resume, hidden-tab physics hold, lost context and texture invalidation, render-error recovery, stale-view watchdog, released input and preserved position');

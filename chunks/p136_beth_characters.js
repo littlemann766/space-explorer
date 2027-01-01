@@ -4104,14 +4104,15 @@ function createAvatar(THREE, presetId, opts) {
    Convention: -Z FORWARD, +Y UP, +X = character's RIGHT, metres, soles at y = 0. */
 
 var PED_SKIN_TONES = [0xf6d7c3, 0xe8b892, 0xd19a6e, 0xb07a4f, 0x8a5a36, 0x5a3822];
-var PED_TOP_COLORS = [0x2563eb, 0xdc2626, 0x15803d, 0xd97706, 0x6d28d9, 0x0f766e, 0x475569, 0xe5e7eb];
+var PED_TOP_COLORS = [0x31537a, 0xad3d47, 0x36734c, 0xbe8b50, 0x76558e, 0x397d77, 0x475569, 0xe5e7eb,0x29303a,0xb8a99b,0x8a9aaf,0x554235,0xc0c8b0,0xe8a4a1,0x7c8795,0x384e3e];
 var PED_PANTS_COLORS = [0x1f2a44, 0x2f3b52, 0x3f3f46, 0x6b5a45, 0x1e3a5f];
 var PED_SHOE_COLORS = [0xf1f2f4, 0x1f2024, 0x6b4a2f, 0x374151];
 var PED_HAIR_COLORS = [0x1b1410, 0x3b2617, 0x6b4423, 0xb08a4a, 0x9ca3af, 0x7a2e1d];
 var PED_HAIR_STYLES = ['crop', 'swept', 'bob', 'pony'];
 
 function _rng(seed) {
-  var s = (Math.floor(Math.abs(+seed || 0)) * 2654435761 + 1013904223) >>> 0;
+  var s = (Math.imul(Math.floor(Math.abs(+seed || 0))>>>0,2654435761)+1013904223)>>>0;
+  if(!s)s=0x6d2b79f5;
   return function () {
     s ^= s << 13; s >>>= 0;
     s ^= s >>> 17;
@@ -4223,21 +4224,25 @@ function _pedHairParts(THREE, pool, style, hairCol, skin) {
   return parts;
 }
 
+/* Stable, geographically seeded people: independent facial, body and clothing variation. */
+function pedestrianLook(seed,opts){
+  opts=opts||{};var rnd=_rng(seed==null?1:seed),pick=function(a){return a[Math.floor(rnd()*a.length)];};
+  var climate=Number.isFinite(opts.tempC)?opts.tempC:18;
+  var style=pick(PED_HAIR_STYLES),female=style==='bob'||style==='pony';
+  var outfit=climate<8?'coat':climate>=25?'tee':rnd()<.33?'jacket':rnd()<.45?'sweater':'tee';
+  return {skin:pick(PED_SKIN_TONES),top:opts.topColor!=null?opts.topColor:pick(PED_TOP_COLORS),
+    pants:pick(PED_PANTS_COLORS),shoe:pick(PED_SHOE_COLORS),hair:pick(PED_HAIR_COLORS),style:style,
+    heightM:Number.isFinite(opts.heightM)?Math.max(1.35,Math.min(2.08,opts.heightM)):1.51+rnd()*.45,
+    female:female,bodyWidth:.83+rnd()*.38,bodyDepth:.86+rnd()*.34,
+    headWidth:.90+rnd()*.20,headDepth:.92+rnd()*.17,eye:pick([0x342719,0x51452e,0x577681,0x5c7857]),
+    outfit:outfit,longSleeve:outfit!=='tee',backpack:rnd()<.24,accessory:pick([0x25364a,0x58604b,0x6c5141,0x6a4f6d])};
+}
 function createPedestrian(THREE, seed, opts) {
   opts = opts || {};
   var pool = getPedestrianPool(THREE);
   var src = _pedSources(THREE, pool);
-  var rnd = _rng(seed == null ? 1 : seed);
-  var skin = PED_SKIN_TONES[Math.floor(rnd() * PED_SKIN_TONES.length)];
-  var top = opts.topColor != null ? opts.topColor : PED_TOP_COLORS[Math.floor(rnd() * PED_TOP_COLORS.length)];
-  var pants = PED_PANTS_COLORS[Math.floor(rnd() * PED_PANTS_COLORS.length)];
-  var shoe = PED_SHOE_COLORS[Math.floor(rnd() * PED_SHOE_COLORS.length)];
-  var hairCol = PED_HAIR_COLORS[Math.floor(rnd() * PED_HAIR_COLORS.length)];
-  var style = PED_HAIR_STYLES[Math.floor(rnd() * PED_HAIR_STYLES.length)];
-  var heightM = opts.heightM || (1.64 + rnd() * 0.20);
-  var longSleeve = rnd() > 0.4;
-  var female = style === 'bob' || style === 'pony';
-
+  var look=pedestrianLook(seed,opts),skin=look.skin,top=look.top,pants=look.pants,shoe=look.shoe,
+    hairCol=look.hair,style=look.style,heightM=look.heightM,longSleeve=look.longSleeve,female=look.female;
   var root = new THREE.Group();
   root.name = 'BethPedestrian';
   var pelvis = _pivot(THREE, 'pelvis', 0, ANAT.hipY, 0);
@@ -4246,14 +4251,21 @@ function createPedestrian(THREE, seed, opts) {
   pelvis.add(torso);
 
   var mat = pool.mat.pedVertex;
-  var wScale = female ? 0.95 : 1.0;
+  var wScale = female ? 0.95 : 1.0,outer=look.outfit==='coat'?1.12:look.outfit==='jacket'?1.06:1;
 
   // mesh 1: torso + hips + neck (shirt + pants + skin)
   var bodyParts = [
-    { geo: src.torso, color: top, matrix: _m(THREE, 0, 0, 0, 0, 0, 0, wScale, 1, 1) },
+    { geo: src.torso, color: top, matrix: _m(THREE, 0, 0, 0, 0, 0, 0, wScale*outer, 1, outer) },
     { geo: src.hips, color: pants, matrix: _m(THREE, 0, -0.005, 0, 0, 0, 0, wScale, 1, 1) },
     { geo: src.neck, color: skin, matrix: _m(THREE, 0, ANAT.torsoLen + 0.03, 0.004) }
   ];
+  if(look.outfit==='coat'||look.outfit==='jacket'){
+    bodyParts.push({geo:src.neck,color:look.accessory,matrix:_m(THREE,0,ANAT.torsoLen+.018,.004,0,0,0,1.32,.48,1.26)});
+  }
+  if(look.backpack){
+    bodyParts.push({geo:src.elbow,color:look.accessory,matrix:_m(THREE,0,.32,.155,0,0,0,.134,.192,.085)});
+    [-1,1].forEach(function(side){bodyParts.push({geo:src.elbow,color:look.accessory,matrix:_m(THREE,side*.103,.32,-.11,0,0,side*.07,.019,.18,.014)});});
+  }
   var body = mesh(THREE, mergeColored(THREE, bodyParts), mat);
   body.name = 'ped_body';
   torso.add(body);
@@ -4266,8 +4278,8 @@ function createPedestrian(THREE, seed, opts) {
     { geo: src.nose, color: skin, matrix: _m(THREE, 0, 0.098, -0.086, 0, 0, 0, 0.78, 1.25, 0.95) },
     { geo: src.eyew, color: 0xf6f4f0, matrix: _m(THREE, -0.0315, 0.128, -0.0805, 0, 0, 0, 1.12, 0.78, 0.62) },
     { geo: src.eyew, color: 0xf6f4f0, matrix: _m(THREE, 0.0315, 0.128, -0.0805, 0, 0, 0, 1.12, 0.78, 0.62) },
-    { geo: src.eye, color: 0x2a1c12, matrix: _m(THREE, -0.0315, 0.128, -0.0858, 0, 0, 0, 0.72, 0.72, 0.32) },
-    { geo: src.eye, color: 0x2a1c12, matrix: _m(THREE, 0.0315, 0.128, -0.0858, 0, 0, 0, 0.72, 0.72, 0.32) },
+    { geo: src.eye, color: look.eye, matrix: _m(THREE, -0.0315, 0.128, -0.0858, 0, 0, 0, 0.72, 0.72, 0.32) },
+    { geo: src.eye, color: look.eye, matrix: _m(THREE, 0.0315, 0.128, -0.0858, 0, 0, 0, 0.72, 0.72, 0.32) },
     { geo: src.catch, color: 0xffffff, matrix: _m(THREE, -0.0337, 0.1305, -0.0885) },
     { geo: src.catch, color: 0xffffff, matrix: _m(THREE, 0.0293, 0.1305, -0.0885) },
     { geo: src.brow, color: hairCol, matrix: _m(THREE, -0.0335, 0.149, -0.0845, 0, 0, Math.PI / 2 + 0.08, 1, 1, 0.6) },
@@ -4278,6 +4290,7 @@ function createPedestrian(THREE, seed, opts) {
   var headMesh = mesh(THREE, mergeColored(THREE, headParts), mat);
   headMesh.name = 'ped_head';
   head.add(headMesh);
+  head.scale.set(look.headWidth,1,look.headDepth);
 
   var rig = { root: root, pelvis: pelvis, torso: torso, head: head };
 
@@ -4289,8 +4302,8 @@ function createPedestrian(THREE, seed, opts) {
     var sleeveCol = longSleeve ? top : skin;
     var parts = [
       { geo: src.deltoid, color: top, matrix: _m(THREE, s * 0.004, -0.012, 0, 0, 0, 0, 1, 1.12, 0.95) },
-      { geo: src.ua, color: top, matrix: _m(THREE, 0, -0.01, 0) },
-      { geo: src.fa, color: sleeveCol, matrix: _m(THREE, 0, -ANAT.upperArm, 0) },
+      { geo: src.ua, color: top, matrix: _m(THREE, 0, -0.01, 0,0,0,0,outer,1,outer) },
+      { geo: src.fa, color: sleeveCol, matrix: _m(THREE, 0, -ANAT.upperArm, 0,0,0,0,outer,1,outer) },
       { geo: src.elbow, color: sleeveCol, matrix: _m(THREE, 0, -ANAT.upperArm, 0, 0, 0, 0, 0.0445, 0.042, 0.0437) },
       { geo: src.hand, color: skin, matrix: _m(THREE, 0, -ANAT.upperArm - ANAT.foreArm - 0.088, 0) }
     ];
@@ -4323,12 +4336,14 @@ function createPedestrian(THREE, seed, opts) {
   });
 
   var fit = groundAndFit(THREE, root, heightM);
+  root.scale.x*=look.bodyWidth;root.scale.z*=look.bodyDepth;
   var stats = countStats(THREE, root);
   root.userData.rig = rig;
   root.userData.isBethPedestrian = true;
   root.userData.facingAxis = '-Z';
   root.userData.seed = seed;
-  root.userData.variant = { skin: skin, top: top, pants: pants, shoe: shoe, hair: hairCol, hairStyle: style, heightM: +heightM.toFixed(3) };
+  root.userData._anim={phase:((seed>>>0)%628)*.01,lastT:0,blend:0,run:0};
+  root.userData.variant = { skin: skin, top: top, pants: pants, shoe: shoe, hair: hairCol, hairStyle: style, heightM: +heightM.toFixed(3),bodyWidth:look.bodyWidth,bodyDepth:look.bodyDepth,outfit:look.outfit,backpack:look.backpack,eye:look.eye };
   root.userData.bounds = { minY: +fit.minY.toFixed(5), heightM: +fit.heightM.toFixed(4) };
   root.userData.stats = stats;
   root.userData.baseY = root.position.y;
@@ -4481,6 +4496,7 @@ var BethCharacterAvatarPack = {
   ANATOMY: ANAT,
   createAvatar: createAvatar,
   createPedestrian: createPedestrian,
+  pedestrianLook:pedestrianLook,
   animateRig: animateRig,
   resolveMode: resolveMode,
   getPedestrianPool: getPedestrianPool,

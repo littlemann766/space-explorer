@@ -308,7 +308,8 @@ function createTextureLibrary(THREE) {
   const whiteCmu = genCinderblock('#e6e3dc', 12);
   const grayCmu = genCinderblock('#a9a8a2', 13);
   const brick = genBrick(21);
-  const blue = genLapSiding('#9db9cc', 31, 26);
+  const blue = genLapSiding('#718da5', 31, 26);
+  const blueBlock = genCinderblock('#718da5', 37);
   const whiteLap = genLapSiding('#eceae4', 32, 26);
   const beigeLap = genLapSiding('#d6c9ad', 33, 26);
   const sageLap = genLapSiding('#9aa88c', 34, 26);
@@ -324,6 +325,7 @@ function createTextureLibrary(THREE) {
   lib.sidingByColor = { white: null };
   lib.cmu = {
     cream: surf(cream, { bumpScale: 0.35, roughness: 0.88 }),
+    blue: surf(blueBlock, { bumpScale: 0.18, roughness: 0.9 }),
     white: surf(whiteCmu, { bumpScale: 0.35, roughness: 0.86 }),
     gray: surf(grayCmu, { bumpScale: 0.4, roughness: 0.9 })
   };
@@ -675,7 +677,7 @@ function createBlueBackBuilding(THREE, opts) {
   const zc = proj / 2;              // body shifted back so the north wall stays at +D/2
   const recZ = -D / 2 + proj;       // recessed south wall plane
   addBox(ctx, g, W + 0.08, found + 0.05, Dm + 0.08, L.foundation, 0, (found + 0.05) / 2, zc, 2);
-  addBox(ctx, g, W, H - found, Dm, L.siding.blue, 0, found + (H - found) / 2, zc, 2.2);
+  addBox(ctx, g, W, H - found, Dm, L.cmu.blue, 0, found + (H - found) / 2, zc, 0.8128);
 
   const rise = Number(o.roofRise) > 0 ? Number(o.roofRise) : 1.3; // v1.2.2: ridge ~4.4 m over 3.1 m eave
   const roofGrp = new THREE.Group();
@@ -840,12 +842,12 @@ function createMarketStore(THREE, opts) {
   const g = new THREE.Group();
 
   addBox(ctx, g, W + 0.06, 0.25, D + 0.06, L.foundation, 0, 0.125, 0, 2);
-  addBox(ctx, g, W, H, D, L.cmu.cream, 0, H / 2, 0, 3.25);
+  addBox(ctx, g, W, H, D, L.cmu.cream, 0, H / 2, 0, 0.8128);
   // v1.2.0: cream/beige painted cinderblock on south (+Z) and west (-X) walls
   addPlainBox(ctx, g, W + 0.03, H - 0.05, 0.03, L.cmu.cream, 0, H / 2, D / 2 + 0.015);
   addPlainBox(ctx, g, 0.03, H - 0.05, D + 0.03, L.cmu.cream, -W / 2 - 0.015, H / 2, 0);
   // thin dark-charcoal trim band near roofline
-  addPlainBox(ctx, g, W + 0.06, 0.32, D + 0.06, L.charcoalBand, 0, H - 0.62, 0);
+  addPlainBox(ctx, g, W + 0.06, 0.48, D + 0.06, L.charcoalBand, 0, H - 0.62, 0);
   // parapet cap + flat membrane roof
   addPlainBox(ctx, g, W + 0.12, 0.12, D + 0.12, L.trimWhite, 0, H + 0.06, 0);
   addPlainBox(ctx, g, W - 0.3, 0.04, D - 0.3, L.roof.membrane, 0, H + 0.02, 0);
@@ -914,6 +916,10 @@ function createMarketStore(THREE, opts) {
   }
   // service door on the south wall
   addDoor(ctx, g, 0.95, 2.1, L.doorBrown, -W * 0.3, 0, D / 2 + 0.035, 'z', L.trimWhite);
+  // Exterior utility conduits and service equipment, based on reference photographs.
+  for(let k=0;k<3;k++) addPlainBox(ctx,g,W-0.3,0.035,0.035,L.galv,0,H-0.15-k*0.09,D/2+0.07);
+  addPlainBox(ctx,g,0.45,0.65,0.18,L.acUnit,W*0.39,1.45,D/2+0.12);
+  addPlainBox(ctx,g,0.045,H-1.8,0.045,L.galv,W*0.39,(H+1.8)/2,D/2+0.11);
   g.userData.hero = 'market_store';
   g.userData.footprint = { width: W, depth: D };
   return groundAndFinish(ctx, g, 'hero_market_store');
@@ -1011,7 +1017,7 @@ function createRedBrickHouse(THREE, opts) {
   addBox(ctx, g, 0.8, wallTop + rise * 0.75, 0.8, L.brick, W * 0.28, (wallTop + rise * 0.75) / 2, bodyZ + bodyD * 0.2, 1.6);
   addPlainBox(ctx, g, 0.92, 0.1, 0.92, L.concrete, W * 0.28, wallTop + rise * 0.75 + 0.05, bodyZ + bodyD * 0.2);
 
-  const win = windowMat(ctx, true);
+  const win = windowMat(ctx, false);
   const win2 = windowMat(ctx, false);
   const frontFace = bodyZ - bodyD / 2;
   // front windows flanking / beside porch
@@ -1070,7 +1076,7 @@ function createRedBrickHouse(THREE, opts) {
     const dx = (W / 2) * 0.48; // v1.2.0: south slope (+X local -> +Z world), visible from the east / south-east street view
     const surfY = wallTop + rise * (1 - Math.abs(dx) / (W / 2));
     const dW = 1.6, dH = 1.45, dD = 1.9;
-    for (const zz of [bodyZ + bodyD * 0.12, bodyZ + bodyD * 0.40]) {
+    for (const zz of [bodyZ - bodyD * 0.30, bodyZ, bodyZ + bodyD * 0.30]) {
       const dg = new THREE.Group();
       addBox(ctx, dg, dD, dH, dW, L.siding.white, 0, dH / 2 - 0.3, 0, 1.2);
       const dr = new THREE.Group();
@@ -1120,6 +1126,23 @@ function createRedBrickHouse(THREE, opts) {
   // front (east) windows on the gable wall
   addWindow(ctx, out, 1.2, 1.5, win, W / 2 + 0.02, found + 1.5, -D * 0.22, 'x', L.trimWhite, 2, 2);
   addWindow(ctx, out, 1.2, 1.5, win2, W / 2 + 0.02, found + 1.5, D * 0.2, 'x', L.trimWhite, 2, 2);
+  // Board only visible ground-floor openings; preserve upper dormer glazing.
+  const plyCanvas = mkCanvas(256,256), pg = plyCanvas.getContext('2d');
+  pg.fillStyle='#b99565'; pg.fillRect(0,0,256,256);
+  const prng=mulberry32(1637);
+  for(let k=0;k<100;k++){pg.strokeStyle='rgba(92,57,29,0.16)';pg.beginPath();let x=prng()*256;pg.moveTo(x,0);pg.bezierCurveTo(x+20,80,x-18,170,x+4,256);pg.stroke();}
+  noiseFill(pg,256,256,9,1637);
+  const ply = new THREE.MeshStandardMaterial({map:L.T(plyCanvas,1,1,true),roughness:0.96});
+  const boards=[];
+  out.traverse(n=>{
+    if(!n.isMesh || n.material!==win && n.material!==win2) return;
+    let p=n.parent; if(!p || p===out || p.position.y>3.4) return;
+    for(let a=p;a&&a!==out;a=a.parent) if(a.visible===false || a.position.y>wallTop) return;
+    const b=new THREE.Box3().setFromObject(n); const size=b.getSize(new THREE.Vector3());
+    if(size.y<0.5) return;
+    boards.push(n);
+  });
+  for(const n of boards){n.material=ply;}
   out.userData.hero = 'red_brick_house';
   out.userData.footprint = { width: W, depth: D };
   return groundAndFinish(ctx, out, 'hero_red_brick_house');
@@ -1276,9 +1299,10 @@ function createAutoShop(THREE, opts) {
   const rise = 1.1;            // low-pitch sloped gable roof
   // weathered off-white painted cinderblock
   const weathered = L.cmu.white.clone();
-  weathered.color.set(0xdcd8cc);
+  weathered.color.set(0xe1d9bf);
+  L.materials.push(weathered);
   addBox(ctx, g, W + 0.08, 0.35, D + 0.08, L.foundation, 0, 0.175, 0, 2);
-  addBox(ctx, g, W, H - 0.35, D, weathered, 0, 0.35 + (H - 0.35) / 2, 0, 3.0);
+  addBox(ctx, g, W, H - 0.35, D, weathered, 0, 0.35 + (H - 0.35) / 2, 0, 0.8128);
   // weathering streaks near the base
   const stain = L.solid(0xbdb8aa, { roughness: 0.95 });
   addPlainBox(ctx, g, W + 0.02, 0.5, D + 0.02, stain, 0, 0.6, 0);
@@ -1294,7 +1318,7 @@ function createAutoShop(THREE, opts) {
     const z = s * (D / 2 + 0.01);
     for (let i = 0; i < n; i++) {
       const x = -W / 2 + (i + 0.5) * (W / n);
-      addWindow(ctx, g, 1.9, 1.5, (i % 3 === 1) ? steelDim : steel, x, 1.95, z, 'z', L.steelDark, 4, 3);
+      if (!(s === 1 && (i === 1 || i === 2))) addWindow(ctx, g, 1.9, 1.5, (i % 3 === 1) ? steelDim : steel, x, 1.95, z, 'z', L.steelDark, 4, 3);
       addWindow(ctx, g, 1.9, 1.5, (i % 4 === 2) ? steelDim : steel, x, 4.55, z, 'z', L.steelDark, 4, 3);
     }
   }
@@ -1326,6 +1350,25 @@ function createAutoShop(THREE, opts) {
     shed.position.set(sx, 0, sz - sd - 0.6);
     g.add(shed);
   }
+  // Weathered sectional workshop door, beneath the upper factory windows.
+  const bayX=-W/2+2*W/n, bayW=Math.min(4.2,W/n*1.6), bayH=3.5;
+  const doorMat=L.solid(0x575553,{roughness:0.96});
+  addPlainBox(ctx,g,bayW,bayH,0.12,doorMat,bayX,bayH/2,D/2+0.07);
+  for(let k=0;k<6;k++){
+    const panel=L.solid(k%2?0x686563:0x77736e,{roughness:0.96});
+    addPlainBox(ctx,g,bayW-0.12,bayH/6-0.035,0.04,panel,bayX,(k+0.5)*bayH/6,D/2+0.15);
+  }
+  // Raised masonry parapet on the street-facing end.
+  addBox(ctx,g,0.22,rise+0.2,D+0.1,weathered,ex-0.11,H+(rise+0.2)/2,0,0.8128);
+  // Open-sided covered extension at the rear; dimensions are visual estimates.
+  const aw=Math.min(8,W*0.25), az=D/2+1.6, ax=-ex+aw/2;
+  const canopy=addPlainBox(ctx,g,aw,0.15,3.5,L.roof.shingleDark,ax,3.8,az);
+  canopy.rotation.x=0.12;
+  for(let k=0;k<3;k++){
+    const x=ax-aw/2+0.15+k*(aw-0.3)/2;
+    addPlainBox(ctx,g,0.14,3.55,0.14,L.steelDark,x,1.775,az+1.55);
+  }
+  addPlainBox(ctx,g,aw,1.15,0.12,weathered,ax,0.575,az+1.55);
   g.userData.hero = 'auto_shop';
   g.userData.footprint = { width: W, depth: D };
   return groundAndFinish(ctx, g, 'hero_auto_shop');
