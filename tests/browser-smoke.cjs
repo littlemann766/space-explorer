@@ -1244,6 +1244,35 @@ const server=http.createServer((req,res)=>{
       }finally{D.records.delete(key);delete P161.chunks[c.k];delete mesh._impactRender;group.remove(mesh);geometry.dispose();mesh.material.dispose();pileGeo.dispose();pileMat.dispose();if(pile.dispose)pile.dispose();}
     });
     assert(Object.values(rebuildStages).every(Boolean),JSON.stringify(rebuildStages));console.log('PASS browser progressive native building geometry, live partial wall collision, debris batch isolation and final entry');
+    const builderTasks=await page.evaluate(()=>{
+      const code=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(code!=='ready')throw Error(code);const T=window.__SETestThree;delete window.__SETestThree;
+      const m=P169.makeCrew(T,'builder',42),rig=m.userData.builderRig,phases=[[0,.05,'survey'],[1,.20,'cleanup'],[2,.40,'measure'],[2,.65,'frame'],[3,.9,'finish']],visibleTools=()=>Object.entries(rig.tools).filter(([,g])=>g.visible).map(([k])=>k);
+      const rec={key:'fixture-builder',kind:'crew',role:'builder',shiftStart:8,pose:{lat:0,lon:0},mesh:m,job:'Building reconstruction'};
+      const geos=new Set(),mats=new Set();
+      try{
+        let correct=true,moving=true,grounded=true,profiles=true;
+        for(const [stage,progress,key] of phases){
+          const task=P188.crewTask({stage,progress},{onBreak:false},null);
+          P169.animateBuilder(m,0,42,task.key,0);
+          const before=rig.arms[1].rotation.x+rig.elbows[1].rotation.x+rig.head.rotation.y;
+          P169.animateBuilder(m,.8,42,task.key,0);
+          const after=rig.arms[1].rotation.x+rig.elbows[1].rotation.x+rig.head.rotation.y;
+          correct&&=task.key===key&&visibleTools().join(',')===key&&!task.paused;moving&&=Math.abs(after-before)>.001;
+          profiles&&=P187.snapshot({...rec,stage,action:task.action},9*3600000).action===task.action;
+          for(let i=0;i<16;i++){
+            P169.animateBuilder(m,i*.21,42,task.key,0);m.updateMatrixWorld(true);
+            const box=new T.Box3();m.traverse(o=>{if(!o.isMesh)return;for(let p=o;p;p=p.parent)if(!p.visible)return;o.geometry.computeBoundingBox();box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));});
+            grounded&&=box.min.y>=-.035&&box.max.y<2.1&&Math.max(Math.abs(box.min.x),Math.abs(box.max.x),Math.abs(box.min.z),Math.abs(box.max.z))<1.25;
+          }
+        }
+        const meal=P188.crewTask({stage:2,progress:.65},{onBreak:true},null);P169.animateBuilder(m,1,42,meal.key,0);
+        const breakOK=meal.paused&&visibleTools().join(',')==='break'&&P187.snapshot({...rec,action:meal.action,paused:true},12*3600000).routine.current.phase==='meal';
+        const wait=P188.crewTask({stage:2,progress:.65},{onBreak:false},'Waiting for clear work area');P169.animateBuilder(m,1,42,wait.key,0);
+        const paused=wait.paused&&visibleTools().length===0&&P187.snapshot({...rec,action:wait.action,paused:true},9*3600000).action===wait.action;
+        return {correct,moving,grounded,profiles,breakOK,paused};
+      }finally{m.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material)mats.add(o.material);});geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());}
+    });
+    assert(Object.values(builderTasks).every(Boolean),JSON.stringify(builderTasks));console.log('PASS browser articulated builder task tools, grounded animated poses, meal break and NPC profile assignment');
     await page.waitForFunction(()=>window.P189&&P164.state.construction,{},{timeout:30000});
     const buildingJobs=await page.evaluate(()=>{
       const P=P189,W=P164,R=P188,original=W.state.construction,credits=W.state.credits,count=W.state.count;
