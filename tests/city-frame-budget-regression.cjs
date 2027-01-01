@@ -56,6 +56,26 @@ finish();assert(old.disposed);assert(P.sampleSidewalkY(0,5/ML)>102);
 assert.equal(P.getPedestrianGraph(),null);
 for(let i=0;i<900&&!P.getPedestrianGraph();i++)frame();
 assert(P.getPedestrianGraph()?.edges>0);assert(P.stats.pedestrianGraphSlices>1);
+// Simulate crossing a broad-phase tile boundary during ordinary travel. The
+// old region has NOT changed just because a different region is now nearby.
+// Compare each pending/published snapshot to the region it actually sampled.
+let collisionRevision=1;
+c.P161={active:true,localCollisionRevision:(la,lo)=>Math.floor(lo*ML/25)+':'+collisionRevision};
+frame();finish();assert(P.raisedSidewalkMesh.visible);
+const stationary=P.raisedSidewalkMesh.geometry;
+const movingFrame=(meters,defer=false)=>{time+=17;P.syncSidewalkFrame(ground,origin,parent,0,meters/ML,layout,defer);};
+time+=400;
+movingFrame(40);assert(P.stats.sidewalkPending);assert(P.raisedSidewalkMesh.visible,'unchanged local geometry should remain visible across a query boundary');
+assert.equal(P.raisedSidewalkMesh.geometry,stationary);
+const canceled=P.stats.sidewalkCanceled;
+movingFrame(56);assert.equal(P.stats.sidewalkCanceled,canceled,'motion alone must not cancel a job whose sampled region is unchanged');
+assert(P.raisedSidewalkMesh.visible);
+collisionRevision++;
+movingFrame(56);assert(P.stats.sidewalkCanceled>canceled,'actual footprint change must cancel stale work');
+assert(!P.raisedSidewalkMesh.visible);assert(!Number.isFinite(P.sampleSidewalkY(0,5/ML)));
+for(let i=0;i<900&&P.stats.sidewalkPending;i++)movingFrame(56);
+assert.equal(P.stats.sidewalkPending,0);assert(P.raisedSidewalkMesh.visible&&stationary.disposed);
+console.log('PASS snapshot-centered collision revisions prevent movement-only sidewalk flicker and keep real geometry invalidation');
 console.log('PASS dense sidewalk exact paired clearance, sliced geometry/graph parity, typed normals, atomic safe publication, stale-ground cancellation');
 if(process.env.SE_CITY_BENCHMARK==='1'){
   const realPerformance=require('node:perf_hooks').performance,clock=()=>realPerformance.now();
