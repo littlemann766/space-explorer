@@ -78,8 +78,14 @@ export function createReportServer(config={}){
   const token=env.REPORT_ADMIN_TOKEN||'';
   if(token.length<32||token.length>512||!/^[!-~]+$/.test(token))throw new Error('Set REPORT_ADMIN_TOKEN to a strong, private token of at least 32 characters.');
   const tokenHash=sha(token);
-  const origin=env.REPORT_ALLOWED_ORIGIN||'https://littlemann766.github.io';
-  if(new URL(origin).origin!==origin||!origin.startsWith('https://'))throw new Error('REPORT_ALLOWED_ORIGIN must be one exact HTTPS origin (no path or trailing slash).');
+  // REPORT_ALLOWED_ORIGIN may list several exact HTTPS origins separated by commas
+  // (for example the live game plus a temporary preview). Wildcards are rejected.
+  const origins=(env.REPORT_ALLOWED_ORIGIN||'https://littlemann766.github.io').split(',').map(s=>s.trim()).filter(Boolean);
+  if(!origins.length)throw new Error('REPORT_ALLOWED_ORIGIN must list at least one exact HTTPS origin.');
+  for(const origin of origins){
+    if(origin.includes('*')||new URL(origin).origin!==origin||!origin.startsWith('https://'))throw new Error('REPORT_ALLOWED_ORIGIN must be exact HTTPS origins (no path, trailing slash or wildcard).');
+  }
+  const origin=origins[0];
   const dataDir=resolve(env.REPORT_DATA_DIR||'./data');
   // On Railway, fail closed if the expected persistent volume is absent,
   // instead of silently storing reports on its ephemeral filesystem.
@@ -111,16 +117,16 @@ export function createReportServer(config={}){
   };
   const cors={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Idempotency-Key','Access-Control-Max-Age':'600','Vary':'Origin'};
   const server=createServer({requestTimeout:15000,headersTimeout:10000,maxHeaderSize:8192,keepAliveTimeout:5000},async(req,res)=>{
-    const headers=req.headers.origin===origin?cors:{};
+    const headers=origins.includes(req.headers.origin)?{...cors,'Access-Control-Allow-Origin':req.headers.origin}:{};
     let counted=false;
     try{
       const u=new URL(req.url,'http://localhost'),method=req.method,path=u.pathname;
       if(path==='/healthz'&&method==='GET'){db.prepare('SELECT 1').get();return respond(res,200,{ok:true});}
       if(path==='/api/v1/reports'&&(method==='OPTIONS'||method==='POST')){
-        check(req.headers.origin===origin,403,'Game origin is not allowed.');
-        if(method==='OPTIONS')return respond(res,204,null,cors);
+        check(origins.includes(req.headers.origin),403,'Game origin is not allowed.');
+        if(method==='OPTIONS')return respond(res,204,null,headers);
         const now=Date.now();if(now-rateStart>=600000){rateStart=now;attempts=0;}
-        if(++attempts>requestLimit)return respond(res,429,{error:'Reporting is temporarily rate limited. Try again later or download the report.'},{...cors,'Retry-After':String(Math.max(1,Math.ceil((600000-(now-rateStart))/1000)))});
+        if(++attempts>requestLimit)return respond(res,429,{error:'Reporting is temporarily rate limited. Try again later or download the report.'},{...headers,'Retry-After':String(Math.max(1,Math.ceil((600000-(now-rateStart))/1000)))});
         check(active<8,503,'Report server is busy. Try again shortly.');
         active++;counted=true;
         const key=req.headers['idempotency-key'];
@@ -141,7 +147,7 @@ export function createReportServer(config={}){
           }
           db.exec('COMMIT');
         }catch(err){db.exec('ROLLBACK');throw err;}
-        return respond(res,duplicate?200:201,receipt,cors);
+        return respond(res,duplicate?200:201,receipt,headers);
       }
       if(path==='/api/v1/admin/reports'||path.startsWith('/api/v1/admin/reports/')){
         check(authenticate(req),401,'Unauthorized.');
