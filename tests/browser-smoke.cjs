@@ -1029,11 +1029,43 @@ const server=http.createServer((req,res)=>{
         const payroll=record.staff[6]===24&&W.state.credits===before+35;
         const schedule=P.shift(10*3600000,0).onBreak&&!P.shift(10.5*3600000,0).onBreak&&P.releaseAt(record)===stamp+300000;
         const panel=P.open()&&!!document.getElementById('seRailYardPanel');
-        document.getElementById('seRailYardPanel')?.querySelector('button')?.click();
+        P.close();
         return {registered,accepted,first,duplicate,paid,cancelled,npc,cargo,payroll,schedule,panel};
       }finally{Object.keys(W.state).forEach(k=>delete W.state[k]);Object.assign(W.state,saved);if(prior===null)localStorage.removeItem(key);else localStorage.setItem(key,prior);}
     });
     assert(Object.values(yardJobs).every(Boolean),JSON.stringify(yardJobs));console.log('PASS browser staged yard manifest, shared wallet, employee break and rail jobs panel');
+    await page.waitForFunction(()=>window.P200&&typeof P200.handoff==='function',{},{timeout:30000});
+    const outbound=await page.evaluate(()=>{
+      const make=(pts,service='')=>{
+        let length=0;const run=pts.map(([x,z],j)=>{if(j)length+=Math.hypot(x-pts[j-1][0],z-pts[j-1][1]);return {x,z,br:0,mapped:true,s:length,y:0,g:0};});
+        return {run,length,near:Math.min(...run.map(p=>Math.hypot(p.x,p.z))),sub:'rail',service};
+      };
+      const picked=P197.select([make([[-620,0],[-100,0],[150,0]]),make([[-100,0],[-60,9]],'crossover'),make([[-60,9],[340,9]],'siding'),make([[340,9],[380,0]],'crossover'),make([[830,0],[380,0]])]);
+      const lines=picked.selected.map(l=>{const smp=[l.run[0]];for(let i=1;i<l.run.length;i++){const a=l.run[i-1],b=l.run[i],n=Math.ceil((b.s-a.s)/3);for(let j=1;j<n;j++){let t=j/n;smp.push({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,s:a.s+(b.s-a.s)*t,y:0,g:0});}smp.push(b);}return {...l,osm:true,smp};});
+      const top=P197.build(lines,[],false),rail=P194.build(lines),inbound=P198.routes(top,rail).find(r=>r.pieces.at(-1).dir===1);
+      if(!inbound)return {inbound:false};
+      const ok=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(ok!=='ready')throw Error(ok);const T=window.__SETestThree;delete window.__SETestThree;
+      const group=new T.Group(),tr=P153.makeNativeConsist(T,group,lines,lines[inbound.pieces[0].line],['loco','box','tank','hopper'],14),W=P164,key='space-explorer-public-works-v1',prior=localStorage.getItem(key),saved=structuredClone(W.state),id='0|0|987654321',arrival=7*3600000,game=arrival+300000,stats={...P200.stats};
+      try{
+        if(!P198.attach(tr,inbound,105,rail))return {inbound:false};
+        tr.s=inbound.line.length-tr.cars[0].len/2-5;tr.speed=0;
+        const route=P200.routes(top,rail).find(r=>P200.correspond(tr,r));if(!route)return {route:false};
+        const candidate=P200.correspond(tr,route),last=route.pieces.at(-1),p=P153.sampleLine(inbound.line,tr.s),q=P153.sampleLine(route.line,candidate.s);
+        const continuous=Math.hypot(p.x-q.x,p.z-q.z)<.01&&last.dir===-1;
+        W.state.rail={records:[],active:null};W.state.active=null;W.state.construction.active=null;W.state.logistics.active=null;W.state.market.active=null;
+        const site={lat:0,lon:0},registered=W.commitRail({type:'register',id,site,arrived:arrival});
+        const tasks=[0,1,2,3].every(stage=>W.commitRail({type:'step',id,stage,actor:'npc',shift:6}));
+        const gated=!W.commitRail({type:'depart',id,game:game-1,exit:site}),departed=W.commitRail({type:'depart',id,game,exit:site});
+        tr._yard=route;tr.s=candidate.s;tr.line=candidate.line;tr._freight={slot:id,departed:true,finished:false};
+        const protectedRoute=!P194.spawnClear(rail,[tr],last.line,100,200,-1,8),early=!P200.handoff(rail,tr,game,1000);
+        tr.s=last.routeStart+125;const before=tr.cars.map(c=>P153.sampleLine(route.line,tr.s-c.off));
+        const handoff=P200.handoff(rail,tr,game+1000,2000)&&!tr._yard&&tr.dir===-1&&tr.consistDir===-1;
+        const matching=handoff&&before.every((a,i)=>{const b=P153.sampleLine(lines[tr.line],tr.s-tr.consistDir*tr.cars[i].off);return Math.hypot(a.x-b.x,a.z-b.z)<.01;});
+        const receipt=W.state.rail.records[0].clearedAt===game+1000&&!W.commitRail({type:'clear',id,game:game+2000});
+        return {continuous,registered,tasks,gated,departed,protectedRoute,early,handoff,matching,receipt};
+      }finally{P153.removeNativeConsist(tr);Object.assign(P200.stats,stats);Object.keys(W.state).forEach(k=>delete W.state[k]);Object.assign(W.state,saved);if(prior===null)localStorage.removeItem(key);else localStorage.setItem(key,prior);}
+    });
+    assert(Object.values(outbound).every(Boolean),JSON.stringify(outbound));console.log('PASS browser forward yard departure, native whole-consist mainline handoff and persistent receipt');
     await page.waitForFunction(()=>window.P186&&typeof P186.open==='function',{},{timeout:30000});
     const resume=await page.evaluate(()=>{
       const p=P109,h=p.viewHealth,prior={...h},oldGL=p._gl,oldOn=P102.on;

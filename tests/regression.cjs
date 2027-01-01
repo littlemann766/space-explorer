@@ -779,5 +779,6 @@ test('global audio mixer, exact zero, immediate mute and isolated category buses
 test('mapped yard tracks, turnout topology, safe staging geometry and directed path preparation',()=>{require('./rail-yards-regression.cjs');});
 test('routed freight movement, full-consist switch reservations, crossing protection and staged continuity',()=>{require('./yard-movement-regression.cjs');});
 test('staged freight manifests, timed yard jobs, NPC shifts and atomic shared-wallet receipts',()=>{require('./yard-service-regression.cjs');});
+test('forward freight departure, whole-tail mainline handoff and persistent outbound receipt',()=>{require('./yard-departure-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;
