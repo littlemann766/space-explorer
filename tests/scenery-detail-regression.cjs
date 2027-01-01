@@ -7,7 +7,7 @@ const worker=bld.slice(bld.indexOf('function P161_WORKER('),bld.indexOf('  var E
 const sc=vm.createContext({TextDecoder,performance,self:{},console});vm.runInContext(worker+'\nP161_WORKER(self,'+JSON.stringify(ear)+');',sc);
 const w=sc.self.fixture,r=(x,z,X,Z)=>[[x,z],[X,z],[X,Z],[x,Z]],msg={cx:0,cy:0,lat:0,lon:0,half:330,en:41,elev:new Float32Array(41*41),lod:0,roads:[],frontRoads:[],excl:[]},k=40075200/16384/4096,kz=(360/16384)*111132/4096;
 const b={r:[r(490,490,520,530)],h:6,mh:0,fl:2,rs:'flat',rh:0,fc:'',fm:'',cls:'house',sub:'',seed:123,id:'base'};
-function entryVertices(g){const a=[];for(let i=0;i<g.geo.dat.length/4;i++)if(g.geo.dat[i*4]===14||g.geo.dat[i*4]===15)a.push(Array.from(g.geo.pos.slice(i*3,i*3+3)));return a;}
+function entryVertices(g){const a=[];for(let i=0;i<g.geo.dat.length/3;i++)if(g.geo.dat[i*3]===14||g.geo.dat[i*3]===15)a.push(Array.from(g.geo.pos.slice(i*3,i*3+3)));return a;}
 test('ground mapped doorway is placed at its own wall and only once, within original building damage span',()=>{
   const z=(505-512)*kz,x=(490-512)*k,g=w.build({...msg,entrances:[[x,z,'main',true,1.1],[x,z,'main',true,1.1]]},[b],'fixture'),v=entryVertices(g);
   assert.equal(g.st.mappedDoors,1);assert.equal(g.st.estimatedDoors,0);assert.equal(v.length,4);
