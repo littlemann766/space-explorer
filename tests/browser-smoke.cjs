@@ -1066,6 +1066,41 @@ const server=http.createServer((req,res)=>{
       }finally{P153.removeNativeConsist(tr);Object.assign(P200.stats,stats);Object.keys(W.state).forEach(k=>delete W.state[k]);Object.assign(W.state,saved);if(prior===null)localStorage.removeItem(key);else localStorage.setItem(key,prior);}
     });
     assert(Object.values(outbound).every(Boolean),JSON.stringify(outbound));console.log('PASS browser forward yard departure, native whole-consist mainline handoff and persistent receipt');
+    await page.waitForFunction(()=>window.P201&&typeof P201.arrive==='function',{},{timeout:30000});
+    const destination=await page.evaluate(()=>{
+      const make=(pts,service='')=>{
+        let length=0;const run=pts.map(([x,z],j)=>{if(j)length+=Math.hypot(x-pts[j-1][0],z-pts[j-1][1]);return {x,z,br:0,mapped:true,s:length,y:0,g:0};});
+        return {run,length,near:Math.min(...run.map(p=>Math.hypot(p.x,p.z))),sub:'rail',service};
+      };
+      const picked=P197.select([make([[-600,0],[320,0],[860,0]]),make([[320,0],[360,9]],'crossover'),make([[360,9],[800,9]],'siding')]);
+      const lines=picked.selected.map(l=>{const smp=[l.run[0]];for(let i=1;i<l.run.length;i++){const a=l.run[i-1],b=l.run[i],n=Math.ceil((b.s-a.s)/3);for(let j=1;j<n;j++){let t=j/n;smp.push({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,s:a.s+(b.s-a.s)*t,y:0,g:0});}smp.push(b);}return {...l,osm:true,smp};});
+      const top=P197.build(lines,[],false),rail=P194.build(lines),route=P198.routes(top,rail).find(r=>r.pieces[0].dir===1);
+      if(!route)return {route:false};
+      const ok=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(ok!=='ready')throw Error(ok);const T=window.__SETestThree;delete window.__SETestThree;
+      const W=P164,key='space-explorer-public-works-v1',prior=localStorage.getItem(key),saved=structuredClone(W.state),id='0|0|876543210',arrival=7*3600000,release=arrival+300000,game=release+60000,stats={...P201.stats};
+      const group=new T.Group(),tr=P153.makeNativeConsist(T,group,lines,lines[route.pieces[0].line],['loco','box','tank','hopper'],14);
+      try{
+        W.state.rail={records:[],active:null};W.state.active=null;W.state.construction.active=null;W.state.logistics.active=null;W.state.market.active=null;
+        const origin={lat:0,lon:0},p=P153.sampleLine(route.line,route.line.length),site={lat:-p.z/111132,lon:p.x/111320};
+        const registered=W.commitRail({type:'register',id,site:origin,arrived:arrival}),tasks=[0,1,2,3].every(stage=>W.commitRail({type:'step',id,stage,actor:'npc',shift:6}));
+        const released=W.commitRail({type:'depart',id,game:release,exit:origin})&&W.commitRail({type:'clear',id,game:release});
+        tr.line=route.pieces[0].line;tr.s=300;tr.dir=tr.consistDir=1;tr.speed=5;tr._freight={slot:id,departed:true,finished:false};
+        const candidate=P201.correspond(tr,route);if(!candidate)return {candidate:false};
+        const old=P153.sampleLine(lines[tr.line],tr.s),now=P153.sampleLine(route.line,candidate.s),continuous=Math.hypot(old.x-now.x,old.z-now.z)<.01;
+        const planned=W.commitRail({type:'destination',id,site,game,eta:game+300000});
+        tr._yard=route;tr.s=candidate.s;tr._freight.destination=true;
+        const tooEarly=!P201.arrive(rail,tr,origin,game)&&!W.commitRail({type:'unload',id,actor:'npc',shift:6,game});
+        tr.s=route.line.length-tr.cars[0].len/2-5;tr.speed=.1;P153.advanceTrain(tr,route.line,1.5);
+        const arrived=P201.arrive(rail,tr,origin,game+1000)&&tr._freight.destinationStaged;
+        const aboard=P199.cargo(W.state.rail.records[0]).every(q=>q.aboard===q.outbound&&q.destinationReceived===0)&&P201.stockAt(site).shipments===0;
+        const before=W.state.credits,accepted=W.commitRail({type:'accept',id}),protectedClaim=!W.commitRail({type:'unload',id,actor:'npc',shift:6,game:game+2000});
+        const unloaded=W.commitRail({type:'unload',id,actor:'player',game:game+36000}),paid=W.state.credits===before+90;
+        const stock=P201.stockAt(site),cargo=P199.cargo(W.state.rail.records[0]),conserved=stock.shipments===1&&cargo.every((q,i)=>q.aboard===0&&q.destinationReceived===q.outbound&&q.outbound===stock.units[i]);
+        const duplicate=!W.commitRail({type:'unload',id,actor:'player',game:game+37000})&&P201.stockAt(site).shipments===1;
+        return {registered,tasks,released,continuous,planned,tooEarly,arrived,aboard,accepted,protectedClaim,unloaded,paid,conserved,duplicate};
+      }finally{P153.removeNativeConsist(tr);Object.assign(P201.stats,stats);Object.keys(W.state).forEach(k=>delete W.state[k]);Object.assign(W.state,saved);if(prior===null)localStorage.removeItem(key);else localStorage.setItem(key,prior);}
+    });
+    assert(Object.values(destination).every(Boolean),JSON.stringify(destination));console.log('PASS browser native freight destination, physical arrival, exclusive unloading, terminal stock and pay');
     await page.waitForFunction(()=>window.P186&&typeof P186.open==='function',{},{timeout:30000});
     const resume=await page.evaluate(()=>{
       const p=P109,h=p.viewHealth,prior={...h},oldGL=p._gl,oldOn=P102.on;
