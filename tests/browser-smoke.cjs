@@ -943,7 +943,7 @@ const server=http.createServer((req,res)=>{
       P.disposeBus(mesh);return {access,decorated,correct:correct&&doors===4,lamp,moving,label,disposed:!mesh.userData._transitVisual};
     });
     assert(Object.values(passengers).every(Boolean),JSON.stringify(passengers));console.log('PASS browser curb-side transfer geometry, agency destination labels and direction-specific bus door status');
-    await page.waitForFunction(()=>window.P185&&window.P194&&window.P153&&P153.makeNativeConsist,{},{timeout:120000});
+    await page.waitForFunction(()=>window.P185&&window.P194&&window.P195&&window.P153&&P153.makeNativeConsist,{},{timeout:120000});
     const railSchedule=await page.evaluate(()=>{
       const P=P183,R=P185,M=111132,now=Date.parse('2026-12-29T00:00:00Z');
       const f=P.parseFeed({
@@ -972,8 +972,12 @@ const server=http.createServer((req,res)=>{
       P194.tick(net,[lead,other]);P194.apply(net,other,1.5);
       const interlocking=net.zones.length===1&&zone.owner===lead&&net.rules.has(other)&&other.speed*1.5<=net.rules.get(other).maxTravel;
       
+      const saved=P195.snapshot([line],tr,{lat:0,lon:0},100,now,0),shift={lat:100/M,lon:0};
+      const shifted={...line,smp:line.smp.slice().reverse().map((p,i)=>({...p,z:p.z+100,s:i*10}))};
+      const rebound=saved&&P195.match([shifted],saved,shift,100);
+      const continuity=!!rebound&&rebound.dir===-1&&Math.abs(rebound.s-800)<.05;
       P153.removeNativeConsist(tr);
-      return {match:true,dwell,model,ferry,timetable,interlocking,removed:group.children.length===0};
+      return {match:true,dwell,model,ferry,timetable,interlocking,continuity,removed:group.children.length===0};
     });
     assert(Object.values(railSchedule).every(Boolean),JSON.stringify(railSchedule));console.log('PASS browser native passenger train consist, track matching, station dwell and isolated ferry timetable');
     await page.waitForFunction(()=>window.P186&&typeof P186.open==='function',{},{timeout:30000});
