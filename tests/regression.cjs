@@ -758,6 +758,7 @@ test('actual mapped access ways, street-facing facade entrances, and licensed re
 test('stable frame pacing, approach stop lines and posted traffic speeds',()=>{require('./road-drive-regression.cjs');});
 test('bug-report diagnostics and allocation-light building footprint checks',()=>{require('./bug-report-regression.cjs');});
 test('optional private report-server transport and receipt validation',()=>{require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'report-transport-regression.cjs')],{stdio:'inherit'});});
+test('city frame budget: exact sliced curb geometry, pedestrian routing, stale terrain safety and paired pavement query',()=>{require('./city-frame-budget-regression.cjs');});
 test('worker footprint indexing and budgeted building preparation preserve exact heights and active geometry',()=>{require('./building-stream-budget-regression.cjs');});
 test('vehicle and map remain synchronized through idle resume and WebGL recovery',()=>{require('./idle-recovery-regression.cjs');});
 test('roof imagery budget, bitmap leases, and stale worker cache operations',()=>{require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'roof-memory-regression.cjs')],{stdio:'inherit'});});
