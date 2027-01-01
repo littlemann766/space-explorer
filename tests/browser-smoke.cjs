@@ -1273,6 +1273,16 @@ const server=http.createServer((req,res)=>{
       }finally{m.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material)mats.add(o.material);});geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());}
     });
     assert(Object.values(builderTasks).every(Boolean),JSON.stringify(builderTasks));console.log('PASS browser articulated builder task tools, grounded animated poses, meal break and NPC profile assignment');
+    const staffedRebuild=await page.evaluate(()=>{
+      const config=P188.settings,now=Date.now(),rec={key:'fixture-staffed',stage:3,repairStartedAt:now-300000,profile:{kind:'house'},repairBounds:{lat:0,lon:0,radius:8,height:8}};
+      try{
+        P188.settings={enabled:true,minutes:15,staffed:true};
+        const legacy=P188.project(rec,now,P188.settings),marked=P188.markNewProject(rec),fresh=P188.project(rec,now,P188.settings);
+        return {legacy:!legacy.staffed&&legacy.worked===300000,marked:marked&&fresh.staffed&&fresh.worked===0&&fresh.remaining===900000,break:P188.shiftWorkFraction(3.75*3600000,4.25*3600000,0)===.5};
+      }finally{P188.settings=config;}
+    });
+    assert(Object.values(staffedRebuild).every(Boolean),JSON.stringify(staffedRebuild));console.log('PASS browser scheduled project marking, legacy timer and shift integration');
+
     await page.waitForFunction(()=>window.P189&&P164.state.construction,{},{timeout:30000});
     const buildingJobs=await page.evaluate(()=>{
       const P=P189,W=P164,R=P188,original=W.state.construction,credits=W.state.credits,count=W.state.count;

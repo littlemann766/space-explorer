@@ -786,5 +786,6 @@ test('native rail-sourced NPC shop courier and shared terminal reservations',()=
 test('rail bulk material NPC courier to exact construction event and shared delivery bonus',()=>{require('./npc-construction-freight-regression.cjs');});
 test('bounded native reconstruction milestones, debris and solid geometry clearance',()=>{require('./reconstruction-stages-regression.cjs');});
 test('articulated building crew tasks, shift breaks and safe single-worker lifecycle',()=>{require('./reconstruction-worker-regression.cjs');});
+test('scheduled reconstruction work, rest, real-time continuity, persistence and save recovery',()=>{require('./staffed-reconstruction-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;
