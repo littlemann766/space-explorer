@@ -769,5 +769,6 @@ test('persistent building reconstruction lifecycle, clearance and exact native g
 test('player construction worksite, shared wallet, persistent milestones, interruption and accelerated native repair',()=>{require('./construction-contracts-regression.cjs');});
 test('mapped material dispatch, stock replenishment, persistent cargo identity, continuous driving and shared economy',()=>{require('./material-delivery-regression.cjs');});
 test('local markets, stock, shared credit purchases, persistent items, optional needs and scheduled retail employees',()=>{require('./local-market-regression.cjs');});
+test('player retail shifts, store accounting, tracked wages, restocking and wholesale reserve orders',()=>{require('./retail-economy-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;
