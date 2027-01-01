@@ -38,6 +38,35 @@ const server=http.createServer((req,res)=>{
     const sceneBudget=await page.evaluate(()=>({share:P161.sharedRevision({_p161SharedRev:7}),local:typeof P161.localCollisionRevision,change:typeof P161.noteBuildingChange,scan:Number.isFinite(P161.stats.sharedScanRemaining)&&Number.isFinite(P161.stats.sharedScanSliceMsMax),contact:Number.isFinite(P162.stats.contactPaints)}));
     assert.deepEqual(sceneBudget,{share:7,local:'function',change:'function',scan:true,contact:true});
     console.log('PASS browser scoped building scenery revision hooks loaded');
+    // Render both legacy and compact vertex layouts on the actual Three/WebGL
+    // path: normalized signed normals, normalized colors and raw material flags
+    // must have equivalent shader inputs, including the 3-byte stride.
+    const compactBuildings=await page.evaluate(()=>{
+      const ready=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(ready!=='ready')throw Error(ready);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const renderer=new T.WebGLRenderer({antialias:false}),target=new T.WebGLRenderTarget(16,16),scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,20);
+      renderer.setSize(16,16,false);camera.position.z=2;
+      const material=new T.ShaderMaterial({side:T.DoubleSide,vertexShader:'attribute vec3 aCol; attribute vec3 aDat; varying vec3 value; void main(){value=vec3(.5+.5*normal.x,aCol.r,aDat.z/255.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 value; void main(){gl_FragColor=vec4(value,1.);}'});
+      const pos=new Float32Array([-1,-1,0,1,-1,0,0,1,0]),uv=new Float32Array(6),idx=new Uint16Array([0,1,2]);
+      function sample(legacy){
+        function repeat(a,C){return new C([...a,...a,...a]);}
+        const nor=repeat(legacy?[-64,0,127,0]:[-64,0,127],Int8Array);
+        const col=repeat(legacy?[128,93,2,255]:[128,93,2],Uint8Array);
+        const dat=repeat(legacy?[10,1,77,0]:[10,1,77],Uint8Array);
+        const g=P161.createRenderGeometry({geo:{pos,uv,idx,nor,col,dat},bounds:[-1,1],renderBounds:[-3,-3,-2,3,3,2]},{half:300});
+        const mesh=new T.Mesh(g,material);scene.add(mesh);renderer.setRenderTarget(target);renderer.render(scene,camera);
+        const pixels=new Uint8Array(4);renderer.readRenderTargetPixels(target,8,8,1,1,pixels);
+        const out={pixels:Array.from(pixels),stride:g.getAttribute('normal').itemSize,compactBounds:g.boundingSphere.radius<6,legacyBox:g.boundingBox.min.x===-375};
+        scene.remove(mesh);g.dispose();return out;
+      }
+      try {const old=sample(true),next=sample(false);return {old,next};}
+      finally{renderer.setRenderTarget(null);target.dispose();material.dispose();renderer.dispose();}
+    });
+    assert.deepEqual(compactBuildings.old.pixels,compactBuildings.next.pixels);
+    assert(Math.abs(compactBuildings.next.pixels[0]-63)<=1&&Math.abs(compactBuildings.next.pixels[1]-128)<=1&&Math.abs(compactBuildings.next.pixels[2]-77)<=1&&compactBuildings.next.pixels[3]===255,JSON.stringify(compactBuildings));
+    assert.equal(compactBuildings.old.stride,4);assert.equal(compactBuildings.next.stride,3);
+    assert(compactBuildings.next.compactBounds&&compactBuildings.next.legacyBox);
+    console.log('PASS browser compact building vertex attributes render identical shader inputs and conservative sphere');
     // Real worker message, validation, rejection without losing a valid dataset, and clear.
     const regional=await page.evaluate(async()=>{
       const p={provider:'Synthetic test',attribution:'Original fixture',license:'CC0-1.0',source:'https://example.org/data',version:'fixture'};
