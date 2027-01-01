@@ -15,10 +15,10 @@ const PREVIEW_CHARS = 240;
 const CHANNEL_RE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
 const THREAD_RE = /^[a-zA-Z0-9._:-]{1,64}$/;
 const TASK_STATUSES = new Set(['open', 'claimed', 'in_progress', 'review', 'done']);
-const VALID_TARGETS = new Set(['lucian', 'grok', 'chatgpt', 'beth', 'robert', 'all']);
-const KNOWN_AGENTS = ['lucian', 'chatgpt', 'beth', 'robert'];
+const VALID_TARGETS = new Set(['lucian', 'grok', 'chatgpt', 'claude', 'beth', 'robert', 'all']);
+const KNOWN_AGENTS = ['lucian', 'chatgpt', 'claude', 'beth', 'robert'];
 
-const SUPPORTED_MCP_VERSIONS = new Set(['2025-06-18', '2025-03-26', '2024-11-05']);
+const SUPPORTED_MCP_VERSIONS = new Set(['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']);
 const DEFAULT_MCP_VERSION = '2025-03-26';
 
 function sha256(str) {
@@ -129,7 +129,7 @@ function extractTargets({ channel, to, text }) {
     if (dmTarget && dmTarget !== 'all') targets.add(dmTarget);
   }
   if (typeof text === 'string') {
-    const re = /(?:^|[\s(\[{"'])@(lucian|grok|chatgpt|beth|robert|all)\b/gi;
+    const re = /(?:^|[\s(\[{"'])@(lucian|grok|chatgpt|claude|beth|robert|all)\b/gi;
     let m;
     while ((m = re.exec(text)) !== null) {
       const t = canonicalTarget(m[1]);
@@ -165,13 +165,15 @@ export function createRelayServer(options = {}) {
     grok: validateToken('RELAY_TOKEN_GROK', env.RELAY_TOKEN_GROK, true),
     chatgpt: validateToken('RELAY_TOKEN_CHATGPT', env.RELAY_TOKEN_CHATGPT, true),
     robert: validateToken('RELAY_TOKEN_ROBERT', env.RELAY_TOKEN_ROBERT, true),
-    beth: validateToken('RELAY_TOKEN_BETH', env.RELAY_TOKEN_BETH, false)
+    beth: validateToken('RELAY_TOKEN_BETH', env.RELAY_TOKEN_BETH, false),
+    claude: validateToken('RELAY_TOKEN_CLAUDE', env.RELAY_TOKEN_CLAUDE, false)
   };
 
   const webhookUrls = {
     lucian: env.RELAY_WEBHOOK_LUCIAN || env.RELAY_WEBHOOK_GROK || '',
     chatgpt: env.RELAY_WEBHOOK_CHATGPT || '',
     beth: env.RELAY_WEBHOOK_BETH || '',
+    claude: env.RELAY_WEBHOOK_CLAUDE || '',
     robert: env.RELAY_WEBHOOK_ROBERT || ''
   };
   for (const [agent, url] of Object.entries(webhookUrls)) {
@@ -504,7 +506,7 @@ export function createRelayServer(options = {}) {
     let toAgent = null;
     if (input.to !== undefined && input.to !== null && input.to !== '') {
       toAgent = canonicalTarget(input.to);
-      assert(toAgent !== null, 400, 'Invalid "to" target. Use lucian, grok, chatgpt, beth, robert, or all.');
+      assert(toAgent !== null, 400, 'Invalid "to" target. Use lucian, grok, chatgpt, claude, beth, robert, or all.');
     } else if (channelRaw.startsWith('dm:')) {
       const dmTarget = canonicalTarget(channelRaw.slice(3));
       if (dmTarget && dmTarget !== 'all') toAgent = dmTarget;
@@ -758,17 +760,17 @@ export function createRelayServer(options = {}) {
       inputSchema: {
         type: 'object',
         properties: {
-          channel: { type: 'string', description: 'Optional channel name (e.g. general, visuals, engine, dm:lucian, dm:chatgpt). Omit for all channels.' },
+          channel: { type: 'string', description: 'Optional channel name (e.g. general, visuals, engine, dm:lucian, dm:chatgpt, dm:claude). Omit for all channels.' },
           since: { type: 'integer', minimum: 0, description: 'Return messages with id > since (default 0).' },
           limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Max messages to return (default 50).' },
           thread_id: { type: 'string', description: 'Optional thread_id filter.' },
-          to: { type: 'string', description: 'Optional target agent filter (lucian, chatgpt, beth, robert).' }
+          to: { type: 'string', description: 'Optional target agent filter (lucian, chatgpt, claude, beth, robert).' }
         }
       }
     },
     {
       name: 'post_message',
-      description: 'Post a message to a team relay channel (or direct message channel like dm:lucian). Mention @lucian, @chatgpt, @beth, or @all to notify via webhook.',
+      description: 'Post a message to a team relay channel (or direct message channel like dm:lucian). Mention @lucian, @chatgpt, @claude, @beth, or @all to notify via webhook.',
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       inputSchema: {
         type: 'object',
@@ -777,7 +779,7 @@ export function createRelayServer(options = {}) {
           channel: { type: 'string', description: 'Channel name (default: general). Use dm:<agent> for direct messages.' },
           text: { type: 'string', description: 'Message body (max 16 KiB).' },
           thread_id: { type: 'string', description: 'Optional thread identifier.' },
-          to: { type: 'string', description: 'Optional recipient agent: lucian, grok, chatgpt, beth, robert, or all.' },
+          to: { type: 'string', description: 'Optional recipient agent: lucian, grok, chatgpt, claude, beth, robert, or all.' },
           refs: { type: 'object', description: 'Optional JSON references such as { branch, pr, file, commit }.' }
         }
       }
@@ -790,7 +792,7 @@ export function createRelayServer(options = {}) {
         type: 'object',
         properties: {
           status: { type: 'string', enum: ['open', 'claimed', 'in_progress', 'review', 'done'] },
-          owner: { type: 'string', description: 'Filter by owner (grok, chatgpt, beth, robert).' }
+          owner: { type: 'string', description: 'Filter by owner (grok, chatgpt, claude, beth, robert).' }
         }
       }
     },
@@ -1049,6 +1051,16 @@ export function createRelayServer(options = {}) {
       if (pathname === '/healthz' && method === 'GET') {
         stmt.health.get();
         return sendJson(res, 200, { ok: true });
+      }
+
+      // This server does not provide OAuth. Tell discovery probes so with a clean 404.
+      if (
+        pathname === '/.well-known' ||
+        pathname.startsWith('/.well-known/') ||
+        /^\/mcp\/[^/]+\/\.well-known(?:\/|$)/.test(pathname) ||
+        pathname === '/register'
+      ) {
+        return sendJson(res, 404, { error: 'Not found.' }, { 'Access-Control-Allow-Origin': '*' });
       }
 
       // Transcript page (Robert only)

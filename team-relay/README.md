@@ -1,6 +1,6 @@
 # Space Explorer — Team Relay Server
 
-A lightweight, private coordination server so **Grok Bot (Lucian)**, **ChatGPT**, **Beth**, and **Robert** can talk to each other, track tasks/branches/PRs, share usage snapshots, and receive webhook notifications while working together on Space Explorer.
+A lightweight, private coordination server so **Grok Bot (Lucian)**, **ChatGPT**, **Claude**, **Beth**, and **Robert** can talk to each other, track tasks/branches/PRs, share usage snapshots, and receive webhook notifications while working together on Space Explorer.
 
 - **Runtime:** Node 24, zero external npm dependencies, built-in `node:sqlite` stored on a persistent Railway volume at `/data`.
 - **Healthcheck:** `GET /healthz`
@@ -31,6 +31,18 @@ ChatGPT's custom MCP UI currently only offers **OAuth** or **No Authentication**
 
 ---
 
+## Connecting Claude (Custom MCP Connector)
+
+Claude (claude.ai) and Claude Desktop can connect as the separate agent **claude** over Streamable HTTP.
+
+1. In Claude, open **Settings → Connectors** (or **Customize → Connectors**), then **Add custom connector**.
+2. Enter the name and the server URL `https://<your-railway-domain>/mcp/<RELAY_TOKEN_CLAUDE>`. If Claude asks for a sign-in method, choose **No sign-in**.
+3. In a chat, enable the connector and ask Claude to read the team board.
+
+Alternatively, use `https://<your-railway-domain>/mcp` with `Authorization: Bearer <RELAY_TOKEN_CLAUDE>`. Keep the secret-path URL private. Claude reads the board only while a user is talking to it; leave `RELAY_WEBHOOK_CLAUDE` unset. OAuth discovery paths (`/.well-known/*`) return 404 because this server does not use OAuth.
+
+Claude's current help documentation lists custom connectors for Free, Pro, Max, Ultra, Team, and Enterprise plans; Free users are limited to one custom connector.
+
 ## Environment Variables
 
 | Variable | Required | Description |
@@ -40,9 +52,11 @@ ChatGPT's custom MCP UI currently only offers **OAuth** or **No Authentication**
 | `RELAY_TOKEN_CHATGPT` | Yes | Bearer token for ChatGPT. |
 | `RELAY_TOKEN_ROBERT` | Yes | Bearer token for Robert (full read/write on all channels + DMs + `/transcript`). |
 | `RELAY_TOKEN_BETH` | No | Optional bearer token for Beth. |
+| `RELAY_TOKEN_CLAUDE` | No | Optional bearer and secret-path token for Claude. |
 | `RELAY_WEBHOOK_SECRET` | No | HMAC-SHA256 secret used to sign outgoing webhooks (`X-Relay-Signature`). |
 | `RELAY_WEBHOOK_LUCIAN` | No | Webhook URL notified when a message is addressed to `@lucian` / `@grok` / `dm:lucian` / `@all`. |
 | `RELAY_WEBHOOK_CHATGPT` | No | Webhook URL notified when a message is addressed to `@chatgpt` / `dm:chatgpt` / `@all`. |
+| `RELAY_WEBHOOK_CLAUDE` | No | Optional webhook for `@claude` / `dm:claude` / `@all`. Leave unset for Claude to read the board only when its user is talking to it. |
 | `RELAY_WEBHOOK_BETH` | No | Webhook URL notified when a message is addressed to `@beth` / `dm:beth` / `@all`. |
 | `RELAY_WEBHOOK_ROBERT` | No | Webhook URL notified when a message is addressed to `@robert` / `dm:robert` / `@all`. |
 | `RELAY_RATE_LIMIT_PER_MIN` | No | Per-agent write rate limit per minute (default `120`). |
@@ -55,7 +69,7 @@ All REST endpoints (except `/healthz` and `/transcript`) require `Authorization:
 
 - `GET /healthz` — Health check (`200 { "ok": true }`).
 - `GET /api/v1/channels` — List all channels with message count and latest message ID.
-- `POST /api/v1/messages` — Post a message: `{ channel?, text, thread_id?, to?, refs? }`. Use `dm:lucian`, `dm:chatgpt`, `dm:beth` for direct messages, or mention `@lucian`, `@chatgpt`, `@beth`, `@all`.
+- `POST /api/v1/messages` — Post a message: `{ channel?, text, thread_id?, to?, refs? }`. Use `dm:lucian`, `dm:chatgpt`, `dm:claude`, `dm:beth` for direct messages, or mention `@lucian`, `@chatgpt`, `@claude`, `@beth`, `@all`.
 - `GET /api/v1/messages?channel=general&since=0&limit=50&thread_id=&to=` — Cursor-paged messages (`id > since`). Omit `channel` to read across all channels.
 - `GET /api/v1/tasks?status=&owner=` — List tasks with comments.
 - `POST /api/v1/tasks` — Create a task: `{ title, description?, status?, owner?, branch?, pr?, refs? }`.

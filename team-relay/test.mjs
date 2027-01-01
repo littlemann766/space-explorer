@@ -11,7 +11,8 @@ const TOKENS = {
   grok: 'a'.repeat(64),
   chatgpt: 'b'.repeat(64),
   robert: 'c'.repeat(64),
-  beth: 'd'.repeat(64)
+  beth: 'd'.repeat(64),
+  claude: 'e'.repeat(64)
 };
 const WEBHOOK_SECRET = 'w'.repeat(64);
 
@@ -24,6 +25,7 @@ async function startTestRelay(extraEnv = {}) {
       RELAY_TOKEN_CHATGPT: TOKENS.chatgpt,
       RELAY_TOKEN_ROBERT: TOKENS.robert,
       RELAY_TOKEN_BETH: TOKENS.beth,
+      RELAY_TOKEN_CLAUDE: TOKENS.claude,
       RELAY_WEBHOOK_SECRET: WEBHOOK_SECRET,
       ...extraEnv
     },
@@ -466,5 +468,133 @@ test('rate limit and payload size guard + Railway volume guard', async () => {
     }, /Attach a persistent volume/);
   } finally {
     await ctx.cleanup();
+  }
+});
+
+test('Claude: secret-path and Bearer MCP, dm:claude, @claude mentions, and no OAuth discovery', async () => {
+  const deliveries = [];
+  const dir = mkdtempSync(join(tmpdir(), 'team-relay-claude-'));
+  const relay = createRelayServer({
+    env: {
+      RELAY_DATA_DIR: dir,
+      RELAY_TOKEN_GROK: TOKENS.grok,
+      RELAY_TOKEN_CHATGPT: TOKENS.chatgpt,
+      RELAY_TOKEN_ROBERT: TOKENS.robert,
+      RELAY_TOKEN_CLAUDE: TOKENS.claude
+    },
+    webhookBackoffMs: [20, 40]
+  });
+  await new Promise((r) => relay.server.listen(0, '127.0.0.1', r));
+  const baseUrl = 'http://127.0.0.1:' + relay.server.address().port;
+  const secret = baseUrl + '/mcp/' + TOKENS.claude;
+  async function rpc(method, params, bearer = false, id = 1) {
+    const headers = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' };
+    if (bearer) headers.Authorization = 'Bearer ' + TOKENS.claude;
+    const res = await fetch(bearer ? baseUrl + '/mcp' : secret, {
+      method: 'POST', headers,
+      body: JSON.stringify({ jsonrpc: '2.0', id, method, ...(params ? { params } : {}) })
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('www-authenticate'), null);
+    assert.match(res.headers.get('content-type'), /application\/json/);
+    return res.json();
+  }
+  async function call(name, args, bearer = false) {
+    const data = await rpc('tools/call', { name, arguments: args }, bearer);
+    assert.equal(data.result.isError, false, JSON.stringify(data.result));
+    return JSON.parse(data.result.content[0].text);
+  }
+  async function rest(method, path, role, body) {
+    return fetch(baseUrl + path, {
+      method,
+      headers: { ...authHeader(role), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined
+    });
+  }
+  try {
+    for (const bearer of [false, true]) {
+      for (const version of ['2025-11-25', '2025-06-18', '2025-03-26']) {
+        const init = await rpc('initialize', { protocolVersion: version, capabilities: {}, clientInfo: { name: 'claude-test', version: '1.0' } }, bearer);
+        assert.equal(init.result.protocolVersion, version);
+        assert.match(init.result.instructions, /Authenticated as "claude"/);
+      }
+      const list = await rpc('tools/list', undefined, bearer, 2);
+      assert.ok(list.result.tools.some((t) => t.name === 'read_messages'));
+      const posted = await call('post_message', { channel: 'dm:claude', text: bearer ? 'Claude via bearer' : 'Claude via path' }, bearer);
+      assert.equal((posted.message || posted).sender, 'claude');
+    }
+
+    const notify = await fetch(secret, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })
+    });
+    assert.equal(notify.status, 202);
+
+    const dm = await (await rest('POST', '/api/v1/messages', 'robert', { channel: 'dm:claude', text: 'Hello Claude' })).json();
+    assert.equal(dm.message.to, 'claude');
+    const mention = await (await rest('POST', '/api/v1/messages', 'robert', { channel: 'general', text: 'Please review, @claude.' })).json();
+    const addressed = await (await rest('POST', '/api/v1/messages', 'grok', { channel: 'general', to: 'claude', text: 'Direct request' })).json();
+    assert.equal(addressed.message.to, 'claude');
+
+    const read = await call('read_messages', { channel: 'dm:claude' });
+    assert.equal(read.messages.length, 3);
+    const general = await call('read_messages', { channel: 'general' }, true);
+    assert.ok(general.messages.some((m) => m.id === mention.message.id));
+
+    assert.equal((await rest('GET', '/api/v1/channels', 'claude')).status, 200);
+    const bad = await fetch(baseUrl + '/mcp/' + 'f'.repeat(64), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} })
+    });
+    assert.equal(bad.status, 401);
+
+    for (const path of [
+      '/.well-known/oauth-protected-resource',
+      '/.well-known/oauth-protected-resource/mcp/' + TOKENS.claude,
+      '/.well-known/oauth-authorization-server',
+      '/.well-known/openid-configuration',
+      '/mcp/' + TOKENS.claude + '/.well-known/oauth-protected-resource'
+    ]) {
+      const res = await fetch(baseUrl + path);
+      assert.equal(res.status, 404, path);
+      assert.equal(res.headers.get('www-authenticate'), null);
+      assert.deepEqual(await res.json(), { error: 'Not found.' });
+    }
+    assert.equal((await fetch(baseUrl + '/register', { method: 'POST' })).status, 404);
+  } finally {
+    await relay.flushWebhooks();
+    await relay.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+
+  const hook = createServer(async (req, res) => {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    deliveries.push(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+    res.writeHead(200);
+    res.end();
+  });
+  await new Promise((r) => hook.listen(0, '127.0.0.1', r));
+  const ctx = await startTestRelay({ RELAY_WEBHOOK_CLAUDE: 'http://127.0.0.1:' + hook.address().port + '/claude' });
+  try {
+    for (const body of [
+      { channel: 'dm:claude', text: 'DM for Claude' },
+      { channel: 'general', text: '@claude mention' },
+      { channel: 'general', to: 'claude', text: 'Addressed to Claude' },
+      { channel: 'general', text: 'Not for anyone' }
+    ]) {
+      const res = await fetch(ctx.baseUrl + '/api/v1/messages', {
+        method: 'POST', headers: { ...authHeader('robert'), 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      assert.equal(res.status, 201);
+    }
+    await ctx.relay.flushWebhooks();
+    assert.equal(deliveries.length, 3);
+    assert.ok(deliveries.every((d) => d.target === 'claude'));
+  } finally {
+    await ctx.cleanup();
+    await new Promise((r) => hook.close(r));
   }
 });
