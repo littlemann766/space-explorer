@@ -964,8 +964,10 @@ const server=http.createServer((req,res)=>{
       R.attach(tr,{item,match});R.applyRule(tr,line,.1,now);
       const dwell=tr._scheduled.doors&&tr.speed===0,model=tr.cars.length===3&&tr.cars[1].kind==='coach'&&group.children.length===3;
       const ferry=P.departures(f,f.stops.get('A'),now,1,'ferry').length===1&&!P.boardingOptions('fixture',f,f.stops.get('A'),now,1).length;
+      const calls=P.stationCalls(f,f.stops.get('B'),now,24),itinerary=calls.length&&P.railItinerary(calls[0]);
+      const timetable=calls.length===1&&!calls[0].pickup&&itinerary.length===2&&itinerary[1].name==='Final'&&R.stationPace(300,120,20)<3;
       P153.removeNativeConsist(tr);
-      return {match:true,dwell,model,ferry,removed:group.children.length===0};
+      return {match:true,dwell,model,ferry,timetable,removed:group.children.length===0};
     });
     assert(Object.values(railSchedule).every(Boolean),JSON.stringify(railSchedule));console.log('PASS browser native passenger train consist, track matching, station dwell and isolated ferry timetable');
     await page.waitForFunction(()=>window.P186&&typeof P186.open==='function',{},{timeout:30000});

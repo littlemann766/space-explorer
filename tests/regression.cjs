@@ -772,5 +772,6 @@ test('local markets, stock, shared credit purchases, persistent items, optional 
 test('player retail shifts, store accounting, tracked wages, restocking and wholesale reserve orders',()=>{require('./retail-economy-regression.cjs');});
 test('physical wholesale delivery, NPC stockroom transfers, single order claim and atomic shop-funded wages',()=>{require('./wholesale-freight-regression.cjs');});
 test('native NPC wholesale delivery, mapped road approach and atomic unloading',()=>{require('./npc-freight-regression.cjs');});
+test('published rail arrivals and departures, timetable pacing and protected non-looping freight dispatch',()=>{require('./rail-timetable-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;
