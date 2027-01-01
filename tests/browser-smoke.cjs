@@ -1375,6 +1375,7 @@ const server=http.createServer((req,res)=>{
     await page.locator('#seBugReport [data-close]').click();
     await page.keyboard.press('Backquote');
     await page.locator('#seBugReport[open]').waitFor({timeout:10000});
+    if(await page.evaluate(()=>!P186.reportEndpoint)){assert.equal(await page.locator('#seBugReport [data-submit]').isVisible(),false);assert.match(await page.locator('#seBugReport [data-destination]').textContent(),/not connected/);}
     await page.locator('#seBugDesc').fill('Frame pacing test');
     const report=await page.evaluate(()=>P186.report());
     assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert.equal(report.build,fs.readFileSync(path.join(root,'play.html'),'utf8').match(/const release='([^']+)'/)[1]);assert(report.diagnostics);
