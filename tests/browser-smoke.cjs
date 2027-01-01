@@ -1091,6 +1091,13 @@ const server=http.createServer((req,res)=>{
       }finally{W.state.market=original;P191.currentShop=originalShop;}
     });
     assert(Object.values(retail).every(Boolean),JSON.stringify(retail));console.log('PASS browser retail panel, wholesale order settlement, business sale accounting and employee payroll profile');
+    await page.waitForFunction(()=>window.P193&&typeof P193.request==='function'&&typeof P193.rule==='function',{},{timeout:30000});
+    const courier=await page.evaluate(()=>{
+      const entry={key:'courier-fixture',kind:'driver',car:{fleetType:'delivery_van',spd:0,_freight:{phase:'unloading',shiftStart:6}},pose:{lat:0,lon:0}};
+      const snap=P187.snapshot(entry,7*3600000);
+      return snap.profile.occupation==='Wholesale delivery driver'&&snap.action==='Unloading shop supplies'&&snap.assignment==='Wholesale order · local general store'&&typeof P107.continueTrafficRoad==='function'&&typeof P193.finishNpcSupply==='undefined'&&typeof P192.finishNpcSupply==='function';
+    });
+    assert(courier);console.log('PASS browser NPC delivery driver profile and native traffic/economy integration');
     const vectorWorker=await page.evaluate(async()=>{
       const pb=n=>{const a=[];while(n>=128){a.push((n%128)|128);n=Math.floor(n/128);}a.push(n);return a;},field=(n,a)=>[...pb(n*8+2),...pb(a.length),...a],num=(n,a)=>[...pb(n*8),...pb(a)];
       const g=[9,20,20,26,40,0,0,40,39,0,15],f=[...num(3,3),...field(4,g)],layer=[...field(1,new TextEncoder().encode('building')),...field(2,f),...num(5,4096),...num(15,2)];
@@ -1113,7 +1120,7 @@ const server=http.createServer((req,res)=>{
     await page.locator('#seBugReport[open]').waitFor({timeout:10000});
     await page.locator('#seBugDesc').fill('Frame pacing test');
     const report=await page.evaluate(()=>P186.report());
-    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('62-wholesale-freight'));assert(report.diagnostics);
+    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('63-npc-freight'));assert(report.diagnostics);
     // Actual rendered canvas or explicit unavailable status; never pretend a blank screenshot was saved.
     await page.waitForFunction(()=>!document.querySelector('#seBugReport [data-status]').textContent.startsWith('Capturing'),{},{timeout:10000});
     const capture=await page.evaluate(()=>({image:document.querySelector('#seBugReport [data-shot]').getAttribute('src'),status:document.querySelector('#seBugReport [data-status]').textContent}));
