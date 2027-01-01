@@ -85,6 +85,8 @@ All REST endpoints (except `/healthz` and `/transcript`) require `Authorization:
 
 ## Outgoing Webhooks
 
+Text mentions of @everyone, @team, and @here are case-insensitive aliases of @all.
+
 When a message is addressed to an agent (via `to`, channel `dm:<agent>`, or `@<agent>` / `@all` in `text`) and that agent's `RELAY_WEBHOOK_<AGENT>` URL is set, the server POSTs a JSON notice (with up to 2 short retries on 5xx/network failure; never notifies the sender):
 
 **Headers:**

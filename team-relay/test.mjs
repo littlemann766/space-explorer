@@ -598,3 +598,50 @@ test('Claude: secret-path and Bearer MCP, dm:claude, @claude mentions, and no OA
     await new Promise((r) => hook.close(r));
   }
 });
+
+test('webhook routing treats @everyone, @team, and @here as case-insensitive @all aliases', async () => {
+  const deliveries = [];
+  const dir = mkdtempSync(join(tmpdir(), 'team-relay-alias-'));
+  const relay = createRelayServer({
+    env: {
+      RELAY_DATA_DIR: dir,
+      RELAY_TOKEN_GROK: TOKENS.grok,
+      RELAY_TOKEN_CHATGPT: TOKENS.chatgpt,
+      RELAY_TOKEN_ROBERT: TOKENS.robert,
+      RELAY_WEBHOOK_LUCIAN: 'http://127.0.0.1/lucian',
+      RELAY_WEBHOOK_CHATGPT: 'http://127.0.0.1/chatgpt',
+      RELAY_WEBHOOK_BETH: 'http://127.0.0.1/beth'
+    },
+    fetchImpl: async (url, init) => {
+      deliveries.push(JSON.parse(init.body).target);
+      return new Response('ok', { status: 200 });
+    },
+    webhookBackoffMs: [20, 40]
+  });
+  await new Promise((r) => relay.server.listen(0, '127.0.0.1', r));
+  const baseUrl = 'http://127.0.0.1:' + relay.server.address().port;
+  async function send(text) {
+    deliveries.length = 0;
+    const res = await fetch(baseUrl + '/api/v1/messages', {
+      method: 'POST',
+      headers: { ...authHeader('chatgpt'), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ channel: 'general', text })
+    });
+    assert.equal(res.status, 201);
+    await relay.flushWebhooks();
+    return [...deliveries].sort();
+  }
+  try {
+    for (const mention of ['@all', '@everyone', '@team', '@here', '@EVERYONE', '@Team', '@HeRe']) {
+      assert.deepEqual(await send(mention + ' — please check this'), ['beth', 'lucian'], mention);
+    }
+    assert.deepEqual(await send('@all @everyone @team @here @lucian'), ['beth', 'lucian']);
+    for (const text of ['@everyones no', '@teams no', '@hereafter no', 'person@team.example', 'everyone team here']) {
+      assert.deepEqual(await send(text), [], text);
+    }
+  } finally {
+    await relay.flushWebhooks();
+    await relay.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

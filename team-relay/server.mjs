@@ -129,10 +129,11 @@ function extractTargets({ channel, to, text }) {
     if (dmTarget && dmTarget !== 'all') targets.add(dmTarget);
   }
   if (typeof text === 'string') {
-    const re = /(?:^|[\s(\[{"'])@(lucian|grok|chatgpt|claude|beth|robert|all)\b/gi;
+    const re = /(?:^|[\s(\[{"'])@(lucian|grok|chatgpt|claude|beth|robert|all|everyone|team|here)\b/gi;
     let m;
     while ((m = re.exec(text)) !== null) {
-      const t = canonicalTarget(m[1]);
+      const mention = m[1].toLowerCase();
+      const t = ['everyone', 'team', 'here'].includes(mention) ? 'all' : canonicalTarget(mention);
       if (t) targets.add(t);
     }
   }
