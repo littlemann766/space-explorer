@@ -1076,17 +1076,21 @@ const server=http.createServer((req,res)=>{
     assert(Object.values(market).every(Boolean),JSON.stringify(market));console.log('PASS browser shop control, actual employee mesh and retail profile, rotating shifts and toolkit effect');
     await page.waitForFunction(()=>window.P192&&P164.state.market&&Array.isArray(P164.state.market.accounts),{},{timeout:30000});
     const retail=await page.evaluate(()=>{
-      const P=P192,W=P164,original=W.state.market,id='lot:retail-fixture',panel=document.createElement('div');
+      const P=P192,W=P164,original=W.state.market,originalShop=P191.currentShop,id='lot:retail-fixture',panel=document.createElement('div');
       try{
         W.state.market={inventory:{water:0,meal:0,tools:0},needs:{food:75,hydration:75},shops:[],accounts:[],active:null};
         const next=P.creditSale(W.state.market,id,18);W.state.market=next;
         const q=P.account(id);q.cash-=12;q.npcPaid=12;q.staff[6]=12;W.state.market.accounts=[q];
+        q.order={due:Date.now()+300000,units:{water:2,meal:1,tools:0}};q.reserve.water=10;q.reserve.meal=7;
+        const settlement=P.freightSettlement({kind:'shop',key:id,at:q.order.due,stage:1},true);
+        P191.currentShop=()=>({id,p:{lat:0,lon:0},staff:{lat:0,lon:0}});
         const entry={key:'retail:fixture:shift-6',kind:'crew',role:'retail',shiftStart:6,pose:{lat:0,lon:0},payroll:P.employeePay(id,6),job:'Simulated local general store'};
         P.render(panel,'');
-        return {sale:q.revenue===18&&q.cash===1206,staff:P187.snapshot(entry,7*3600000).payroll===12,taskPay:P.tasks.reduce((sum,t)=>sum+t.pay,0)===160,ui:panel.textContent.includes('Retail work')};
-      }finally{W.state.market=original;}
+        return {sale:q.revenue===18&&q.cash===1206,staff:P187.snapshot(entry,7*3600000).payroll===12,taskPay:P.tasks.reduce((sum,t)=>sum+t.pay,0)===160,ui:panel.textContent.includes('Retail work')&&panel.textContent.includes('Supplier delivery due'),
+          freight:settlement.accounts[0].cash===1086&&settlement.accounts[0].freightPaid===120&&settlement.accounts[0].reserve.water===12&&settlement.accounts[0].order===null&&q.order!==null};
+      }finally{W.state.market=original;P191.currentShop=originalShop;}
     });
-    assert(Object.values(retail).every(Boolean),JSON.stringify(retail));console.log('PASS browser retail work panel, business sale accounting and employee payroll profile');
+    assert(Object.values(retail).every(Boolean),JSON.stringify(retail));console.log('PASS browser retail panel, wholesale order settlement, business sale accounting and employee payroll profile');
     const vectorWorker=await page.evaluate(async()=>{
       const pb=n=>{const a=[];while(n>=128){a.push((n%128)|128);n=Math.floor(n/128);}a.push(n);return a;},field=(n,a)=>[...pb(n*8+2),...pb(a.length),...a],num=(n,a)=>[...pb(n*8),...pb(a)];
       const g=[9,20,20,26,40,0,0,40,39,0,15],f=[...num(3,3),...field(4,g)],layer=[...field(1,new TextEncoder().encode('building')),...field(2,f),...num(5,4096),...num(15,2)];
@@ -1109,7 +1113,7 @@ const server=http.createServer((req,res)=>{
     await page.locator('#seBugReport[open]').waitFor({timeout:10000});
     await page.locator('#seBugDesc').fill('Frame pacing test');
     const report=await page.evaluate(()=>P186.report());
-    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('61-construction-streaming'));assert(report.diagnostics);
+    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('62-wholesale-freight'));assert(report.diagnostics);
     // Actual rendered canvas or explicit unavailable status; never pretend a blank screenshot was saved.
     await page.waitForFunction(()=>!document.querySelector('#seBugReport [data-status]').textContent.startsWith('Capturing'),{},{timeout:10000});
     const capture=await page.evaluate(()=>({image:document.querySelector('#seBugReport [data-shot]').getAttribute('src'),status:document.querySelector('#seBugReport [data-status]').textContent}));
