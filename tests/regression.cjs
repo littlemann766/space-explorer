@@ -768,5 +768,6 @@ test('frame-budgeted nearby building lists, no idle contact repaint and undamage
 test('persistent building reconstruction lifecycle, clearance and exact native geometry restoration',()=>{require('./reconstruction-regression.cjs');});
 test('player construction worksite, shared wallet, persistent milestones, interruption and accelerated native repair',()=>{require('./construction-contracts-regression.cjs');});
 test('mapped material dispatch, stock replenishment, persistent cargo identity, continuous driving and shared economy',()=>{require('./material-delivery-regression.cjs');});
+test('local markets, stock, shared credit purchases, persistent items, optional needs and scheduled retail employees',()=>{require('./local-market-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

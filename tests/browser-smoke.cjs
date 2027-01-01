@@ -1057,6 +1057,23 @@ const server=http.createServer((req,res)=>{
       }finally{W.state.logistics=old;W.state.construction=oldC;}
     });
     assert(Object.values(materials).every(Boolean),JSON.stringify(materials));console.log('PASS browser mapped delivery berths, depot stock, merged repair effort and no teleport travel credit');
+    await page.waitForFunction(()=>window.P191&&P164.state.market&&document.getElementById('seMarketBtn'),{},{timeout:30000});
+    const market=await page.evaluate(()=>{
+      const code=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(code!=='ready')throw Error(code);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const P=P191,W=P164,old=W.state.market,worker=P169.makeCrew(T,'retail',123),scene=new T.Scene();scene.add(worker);
+      try{
+        W.state.market={inventory:{water:2,meal:1,tools:1},needs:{food:90,hydration:90},shops:[]};
+        const entry={key:'retail:fixture:shift-0',kind:'crew',role:'retail',shiftStart:0,mesh:worker,pose:{lat:0,lon:0},job:'Simulated local general store'};
+        const info=P187.snapshot(entry,3600000);P169.animateCrew(worker,1,123);
+        const meshes=[];worker.traverse(x=>{if(x.isMesh)meshes.push(x);});
+        return {stock:P.stockAt({items:{water:{stock:4,stamp:0}}},'water',600000).stock===6,
+          toolkit:P.hasTools()&&P189.taskDuration(0)===6400,shift:P.shift(3600000,0,true).open&&!P.shift(4*3600000,0,true).open&&!P.shift(23*3600000,0,false).open,
+          npc:info.profile.occupation==='Retail associate'&&info.profile.shiftStart===0&&info.action==='Serving customers'&&meshes.length>8,
+          button:!!document.getElementById('seMarketBtn')};
+      }finally{W.state.market=old;scene.remove(worker);const geos=new Set(),mats=new Set();worker.traverse(x=>{if(x.geometry)geos.add(x.geometry);if(x.material)mats.add(x.material);});geos.forEach(x=>x.dispose());mats.forEach(x=>x.dispose());}
+    });
+    assert(Object.values(market).every(Boolean),JSON.stringify(market));console.log('PASS browser shop control, actual employee mesh and retail profile, rotating shifts and toolkit effect');
     const vectorWorker=await page.evaluate(async()=>{
       const pb=n=>{const a=[];while(n>=128){a.push((n%128)|128);n=Math.floor(n/128);}a.push(n);return a;},field=(n,a)=>[...pb(n*8+2),...pb(a.length),...a],num=(n,a)=>[...pb(n*8),...pb(a)];
       const g=[9,20,20,26,40,0,0,40,39,0,15],f=[...num(3,3),...field(4,g)],layer=[...field(1,new TextEncoder().encode('building')),...field(2,f),...num(5,4096),...num(15,2)];
@@ -1079,7 +1096,7 @@ const server=http.createServer((req,res)=>{
     await page.locator('#seBugReport[open]').waitFor({timeout:10000});
     await page.locator('#seBugDesc').fill('Frame pacing test');
     const report=await page.evaluate(()=>P186.report());
-    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('58-material-delivery'));assert(report.diagnostics);
+    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('59-local-market'));assert(report.diagnostics);
     // Actual rendered canvas or explicit unavailable status; never pretend a blank screenshot was saved.
     await page.waitForFunction(()=>!document.querySelector('#seBugReport [data-status]').textContent.startsWith('Capturing'),{},{timeout:10000});
     const capture=await page.evaluate(()=>({image:document.querySelector('#seBugReport [data-shot]').getAttribute('src'),status:document.querySelector('#seBugReport [data-status]').textContent}));
