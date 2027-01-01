@@ -773,5 +773,6 @@ test('player retail shifts, store accounting, tracked wages, restocking and whol
 test('physical wholesale delivery, NPC stockroom transfers, single order claim and atomic shop-funded wages',()=>{require('./wholesale-freight-regression.cjs');});
 test('native NPC wholesale delivery, mapped road approach and atomic unloading',()=>{require('./npc-freight-regression.cjs');});
 test('published rail arrivals and departures, timetable pacing and protected non-looping freight dispatch',()=>{require('./rail-timetable-regression.cjs');});
+test('geometry-derived rail interlocking, following, crossing reservations and spawn checks',()=>{require('./rail-dispatch-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

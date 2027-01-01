@@ -943,7 +943,7 @@ const server=http.createServer((req,res)=>{
       P.disposeBus(mesh);return {access,decorated,correct:correct&&doors===4,lamp,moving,label,disposed:!mesh.userData._transitVisual};
     });
     assert(Object.values(passengers).every(Boolean),JSON.stringify(passengers));console.log('PASS browser curb-side transfer geometry, agency destination labels and direction-specific bus door status');
-    await page.waitForFunction(()=>window.P185&&window.P153&&P153.makeNativeConsist,{},{timeout:120000});
+    await page.waitForFunction(()=>window.P185&&window.P194&&window.P153&&P153.makeNativeConsist,{},{timeout:120000});
     const railSchedule=await page.evaluate(()=>{
       const P=P183,R=P185,M=111132,now=Date.parse('2026-12-29T00:00:00Z');
       const f=P.parseFeed({
@@ -966,8 +966,14 @@ const server=http.createServer((req,res)=>{
       const ferry=P.departures(f,f.stops.get('A'),now,1,'ferry').length===1&&!P.boardingOptions('fixture',f,f.stops.get('A'),now,1).length;
       const calls=P.stationCalls(f,f.stops.get('B'),now,24),itinerary=calls.length&&P.railItinerary(calls[0]);
       const timetable=calls.length===1&&!calls[0].pickup&&itinerary.length===2&&itinerary[1].name==='Final'&&R.stationPace(300,120,20)<3;
+      const cross={...line,smp:line.smp.map(p=>({s:p.s,x:p.s-500,z:-500,y:0}))};
+      const net=P194.build([line,cross]),zone=net.zones[0];
+      const lead={line:0,s:400,dir:1,consistDir:1,speed:14,target:16,cars:[{len:20,off:0},{len:20,off:21}]},other={...lead,line:1,s:365};
+      P194.tick(net,[lead,other]);P194.apply(net,other,1.5);
+      const interlocking=net.zones.length===1&&zone.owner===lead&&net.rules.has(other)&&other.speed*1.5<=net.rules.get(other).maxTravel;
+      
       P153.removeNativeConsist(tr);
-      return {match:true,dwell,model,ferry,timetable,removed:group.children.length===0};
+      return {match:true,dwell,model,ferry,timetable,interlocking,removed:group.children.length===0};
     });
     assert(Object.values(railSchedule).every(Boolean),JSON.stringify(railSchedule));console.log('PASS browser native passenger train consist, track matching, station dwell and isolated ferry timetable');
     await page.waitForFunction(()=>window.P186&&typeof P186.open==='function',{},{timeout:30000});
@@ -1122,7 +1128,7 @@ const server=http.createServer((req,res)=>{
     await page.locator('#seBugReport[open]').waitFor({timeout:10000});
     await page.locator('#seBugDesc').fill('Frame pacing test');
     const report=await page.evaluate(()=>P186.report());
-    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert(report.build.includes('63-npc-freight'));assert(report.diagnostics);
+    assert.equal(report.description,'Frame pacing test');assert.equal(report.category,'Performance and stuttering');assert.equal(report.build,fs.readFileSync(path.join(root,'play.html'),'utf8').match(/const release='([^']+)'/)[1]);assert(report.diagnostics);
     // Actual rendered canvas or explicit unavailable status; never pretend a blank screenshot was saved.
     await page.waitForFunction(()=>!document.querySelector('#seBugReport [data-status]').textContent.startsWith('Capturing'),{},{timeout:10000});
     const capture=await page.evaluate(()=>({image:document.querySelector('#seBugReport [data-shot]').getAttribute('src'),status:document.querySelector('#seBugReport [data-status]').textContent}));
