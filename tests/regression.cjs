@@ -778,5 +778,6 @@ test('geographic full-consist rail continuity, compatible junctions and extended
 test('global audio mixer, exact zero, immediate mute and isolated category buses',()=>{require('./audio-mixer-regression.cjs');});
 test('mapped yard tracks, turnout topology, safe staging geometry and directed path preparation',()=>{require('./rail-yards-regression.cjs');});
 test('routed freight movement, full-consist switch reservations, crossing protection and staged continuity',()=>{require('./yard-movement-regression.cjs');});
+test('staged freight manifests, timed yard jobs, NPC shifts and atomic shared-wallet receipts',()=>{require('./yard-service-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

@@ -1014,6 +1014,26 @@ const server=http.createServer((req,res)=>{
 
     });
     assert(Object.values(yard).every(Boolean),JSON.stringify(yard));console.log('PASS browser mapped turnout graph, native routed consist, tail clearance and staged berth');
+    await page.waitForFunction(()=>window.P199&&window.P164&&typeof P164.commitRail==='function',{},{timeout:30000});
+    const yardJobs=await page.evaluate(()=>{
+      const W=P164,P=P199,key='space-explorer-public-works-v1',prior=localStorage.getItem(key),saved=structuredClone(W.state),id='0|0|123456789',site={lat:0,lon:0},stamp=7*3600000;
+      try{
+        W.state.rail={records:[],active:null};W.state.active=null;W.state.construction.active=null;W.state.logistics.active=null;W.state.market.active=null;
+        const registered=W.commitRail({type:'register',id,site,arrived:stamp});
+        const accepted=W.commitRail({type:'accept',id}),before=W.state.credits;
+        const first=W.commitRail({type:'step',id,stage:0,actor:'player'});
+        const duplicate=!W.commitRail({type:'step',id,stage:0,actor:'player'})&&!W.commitRail({type:'step',id,stage:1,actor:'npc',shift:6});
+        const paid=W.state.credits===before+35;
+        const cancelled=W.commitRail({type:'cancel',id}),npc=W.commitRail({type:'step',id,stage:1,actor:'npc',shift:6});
+        const record=W.state.rail.records[0],cargo=P.cargo(record).every(x=>x.received===x.inbound&&x.aboard===0&&x.terminalOutbound===x.outbound);
+        const payroll=record.staff[6]===24&&W.state.credits===before+35;
+        const schedule=P.shift(10*3600000,0).onBreak&&!P.shift(10.5*3600000,0).onBreak&&P.releaseAt(record)===stamp+300000;
+        const panel=P.open()&&!!document.getElementById('seRailYardPanel');
+        document.getElementById('seRailYardPanel')?.querySelector('button')?.click();
+        return {registered,accepted,first,duplicate,paid,cancelled,npc,cargo,payroll,schedule,panel};
+      }finally{Object.keys(W.state).forEach(k=>delete W.state[k]);Object.assign(W.state,saved);if(prior===null)localStorage.removeItem(key);else localStorage.setItem(key,prior);}
+    });
+    assert(Object.values(yardJobs).every(Boolean),JSON.stringify(yardJobs));console.log('PASS browser staged yard manifest, shared wallet, employee break and rail jobs panel');
     await page.waitForFunction(()=>window.P186&&typeof P186.open==='function',{},{timeout:30000});
     const resume=await page.evaluate(()=>{
       const p=P109,h=p.viewHealth,prior={...h},oldGL=p._gl,oldOn=P102.on;
