@@ -781,5 +781,6 @@ test('routed freight movement, full-consist switch reservations, crossing protec
 test('staged freight manifests, timed yard jobs, NPC shifts and atomic shared-wallet receipts',()=>{require('./yard-service-regression.cjs');});
 test('forward freight departure, whole-tail mainline handoff and persistent outbound receipt',()=>{require('./yard-departure-regression.cjs');});
 test('connected destination freight, observed arrival, timed receiving and persistent terminal stock',()=>{require('./freight-destination-regression.cjs');});
+test('received rail terminal stock, mapped road access, exclusive pickup reservation and construction/retail delivery',()=>{require('./terminal-road-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

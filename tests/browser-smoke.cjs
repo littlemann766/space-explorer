@@ -1101,6 +1101,28 @@ const server=http.createServer((req,res)=>{
       }finally{P153.removeNativeConsist(tr);Object.assign(P201.stats,stats);Object.keys(W.state).forEach(k=>delete W.state[k]);Object.assign(W.state,saved);if(prior===null)localStorage.removeItem(key);else localStorage.setItem(key,prior);}
     });
     assert(Object.values(destination).every(Boolean),JSON.stringify(destination));console.log('PASS browser native freight destination, physical arrival, exclusive unloading, terminal stock and pay');
+    await page.waitForFunction(()=>window.P202&&typeof P202.sources==='function',{},{timeout:30000});
+    const intermodal=await page.evaluate(()=>{
+      const W=P164,key='space-explorer-public-works-v1',prior=localStorage.getItem(key),saved=structuredClone(W.state),id='0|0|765432100',origin={lat:0,lon:0},site={lat:0,lon:0.005},stamp=7*3600000,game=stamp+300000;
+      try{
+        W.state.rail={records:[],active:null};W.state.active=null;W.state.construction.active=null;W.state.logistics.active=null;W.state.market.active=null;
+        const registered=W.commitRail({type:'register',id,site:origin,arrived:stamp}),stages=[0,1,2,3].every(stage=>W.commitRail({type:'step',id,stage,actor:'npc',shift:6}));
+        const arrived=W.commitRail({type:'depart',id,game,exit:site})&&W.commitRail({type:'clear',id,game})&&W.commitRail({type:'destination',id,site,game,eta:game+60000})&&W.commitRail({type:'destinationArrive',id,site,game:game+60000});
+        const beforeUnload=P202.sources(site,'building',1).length===0,unloaded=W.commitRail({type:'unload',id,game:game+60000,actor:'npc',shift:6});
+        const available=P202.sources(site,'building',1).some(q=>q.id===id),stock=P201.stockAt(site).units[2],from={lat:site.lat+.0003,lon:site.lon,lot:'lot:terminal'},to={lat:site.lat+.001,lon:site.lon,lot:'lot:building'};
+        const job={kind:'building',id:JSON.stringify(['fixture-rail-road',stamp]),key:'fixture-rail-road',at:stamp,from,to,stage:0,vehicle:null,last:null,driven:0,railSource:{id,type:2,units:1}};
+        const save=a=>W.commitLogistics({...W.state.logistics,active:a},0,false);
+        const reserved=save(job)&&P201.stockAt(site).units[2]===stock-1&&P201.stockAt(site).reserved[2]===1&&!W.state.rail.records[0].roadUsed;
+        const cancel=save(null)&&P201.stockAt(site).units[2]===stock&&P201.stockAt(site).reserved[2]===0;
+        const again=save(job),loaded={...job,stage:1,vehicle:'garage:pickup',last:from,driven:0};
+        const load=save(loaded)&&W.state.rail.records[0].roadUsed[2]===1&&P201.stockAt(site).reserved[2]===0&&P201.stockAt(site).units[2]===stock-1;
+        const noDouble=save({...loaded,driven:20})&&W.state.rail.records[0].roadUsed[2]===1&&!save(job);
+        const before=W.state.credits,complete=W.commitLogistics({...W.state.logistics,active:null,receipts:[job.id]},220,true),paid=W.state.credits===before+220;
+        const once=!W.commitLogistics(W.state.logistics,220,true)&&P201.stockAt(site).units[2]===stock-1;
+        return {registered,stages,arrived,beforeUnload,unloaded,available,reserved,cancel,again,load,noDouble,complete,paid,once};
+      }finally{Object.keys(W.state).forEach(k=>delete W.state[k]);Object.assign(W.state,saved);if(prior===null)localStorage.removeItem(key);else localStorage.setItem(key,prior);}
+    });
+    assert(Object.values(intermodal).every(Boolean),JSON.stringify(intermodal));console.log('PASS browser rail terminal stock reservation, loading, cancellation and one delivery receipt');
     await page.waitForFunction(()=>window.P186&&typeof P186.open==='function',{},{timeout:30000});
     const resume=await page.evaluate(()=>{
       const p=P109,h=p.viewHealth,prior={...h},oldGL=p._gl,oldOn=P102.on;
