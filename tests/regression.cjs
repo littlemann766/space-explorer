@@ -756,6 +756,7 @@ test('multi-mode GTFS timetables, compatible surface rail, safe train spawn and 
 test('worldwide building footprints, courtyard holes, roof heights, source quality and conservative building parts',()=>{require('./building-accuracy-regression.cjs');});
 test('actual mapped access ways, street-facing facade entrances, and licensed regional overlay validation',()=>{require('./scenery-detail-regression.cjs');});
 test('stable frame pacing, approach stop lines and posted traffic speeds',()=>{require('./road-drive-regression.cjs');});
+test('high-speed predictive lane assist, deliberate lane changes and manual override',()=>{require('./lane-assist-highspeed-regression.cjs');});
 test('bug-report diagnostics and allocation-light building footprint checks',()=>{require('./bug-report-regression.cjs');});
 test('optional private report-server transport and receipt validation',()=>{require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'report-transport-regression.cjs')],{stdio:'inherit'});});
 test('worker footprint indexing and budgeted building preparation preserve exact heights and active geometry',()=>{require('./building-stream-budget-regression.cjs');});
