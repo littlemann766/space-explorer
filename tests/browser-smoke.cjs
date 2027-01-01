@@ -1389,6 +1389,29 @@ const server=http.createServer((req,res)=>{
     await page.locator('#seBugReport [data-save]').click();
     const file=await downloaded;assert(file.suggestedFilename().endsWith('.json'));
     const saved=JSON.parse(fs.readFileSync(await file.path(),'utf8'));assert.equal(saved.description,'Frame pacing test');assert.equal(saved.diagnostics,null);
+    // Intercept this browser fixture: routine regression must never upload a live report.
+    const reportEndpoint=await page.evaluate(()=>P186.reportEndpoint);
+    if(reportEndpoint){
+      const calls=[], receipt='SE-56da57b1-57a3-4925-821d-aa6c9381a46b';
+      await page.route(reportEndpoint,async route=>{
+        const req=route.request(),headers={'access-control-allow-origin':new URL(page.url()).origin,'access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'content-type,idempotency-key'};
+        if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+        calls.push({body:req.postDataJSON(),key:req.headers()['idempotency-key']});
+        await route.fulfill({status:calls.length===1?503:201,headers,contentType:'application/json',body:JSON.stringify(calls.length===1?{error:'fixture outage'}:{id:receipt,status:'open'})});
+      });
+      const send=page.locator('#seBugReport [data-submit]'),result=page.locator('#seBugReport [data-result]');
+      assert(await send.isVisible());
+      if(await page.locator('#seBugReport [data-include-shot]').isEnabled())await page.locator('#seBugReport [data-include-shot]').uncheck();
+      assert.equal(calls.length,0);
+      await send.click();await page.waitForFunction(()=>document.querySelector('#seBugReport [data-result]').textContent.includes('HTTP 503'));
+      assert.equal(calls.length,1);assert.equal(calls[0].body.diagnostics,null);assert.equal(calls[0].body.screenshot,null);
+      await send.click();await page.waitForFunction(()=>document.querySelector('#seBugReport [data-result]').textContent.includes('Report submitted'));
+      assert.equal(calls.length,2);assert.match(calls[0].key,/^[0-9a-f-]{36}$/);assert.equal(calls[0].key,calls[1].key);assert.deepEqual(calls[0].body,calls[1].body);
+      await send.click();assert.match(await result.textContent(),/Already submitted/);assert.equal(calls.length,2);
+      assert(await page.locator('#seBugReport [data-save]').isEnabled());
+      await page.unroute(reportEndpoint);
+      console.log('PASS report dialog: explicit submission, opted-out fields, failure recovery, duplicate prevention, confirmed receipt');
+    }
     await page.locator('#seBugReport [data-close]').click();assert.equal(await page.locator('#seBugReport[open]').count(),0);
     console.log('PASS immediate bug report, shifted tilde, F8, visible button, canvas status, opt-out and JSON download');
     const mixing=await page.evaluate(async()=>{
