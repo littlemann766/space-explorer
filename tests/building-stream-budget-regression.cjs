@@ -61,3 +61,66 @@ console.log('PASS per-frame elevation sampling retains every height, restarts on
 c.busy=false;ctx.inFlight=0;c.seen=clock;assert(ctx.request(w,c));clock+=1501;
 ctx.processPreparation();assert.equal(ctx.inFlight,0);assert(!c.busy);assert.equal(ctx.prepQ.length,0);assert.equal(posted.length,1);assert.equal(c.base,base);
 console.log('PASS obsolete preparation is canceled without leaving a busy chunk');
+
+// Exercise the actual streaming tick + worker result callback together.
+// Slow/blocked rendering must not permit worker outputs to pile up.
+let time=1000,quality='high',wanted=[],dropped=[],admitted=[],recounts=0;
+const p161={chunks:{},stats:{}};
+const queue=vm.createContext({
+  P161:p161, P162:{}, P123:{}, wk:{postMessage(){}}, performance:{now:()=>time},
+  canStream:()=>true,want:()=>wanted,tier:()=>quality,
+  updateRoofPlan(){},regionalRev:()=>0,elevReady:()=>false,vecCovers:()=>false,
+  detailRevision:()=>'',inactiveAt:null,inFlight:0,imgFlight:0,lastWarm:'',applyQ:[],
+  collisionChunkOrder:0,okOnce:false,errRun:0,
+  request(w,c){c.rev=(c.rev||0)+1;c.busy=true;c.pendingMeta={rev:c.rev};queue.inFlight++;admitted.push(c);return true;},
+  drop(c,defer){dropped.push(c.k);delete p161.chunks[c.k];assert.equal(defer,true);},
+  count(){recounts++;},
+});
+queue.window=queue;
+vm.runInContext(code.slice(code.indexOf('  // A prepared or worker-built chunk'),code.indexOf('  function releaseRoof('))
+ +code.slice(code.indexOf('  wk.onmessage = function(ev){'),code.indexOf('  function setTex(')),queue);
+function wantList(n,offset=0){return Array.from({length:n},(_,i)=>({k:(i+offset)+'_1',x:i+offset,y:1,d:i*10}));}
+function result(c,type='chunk',img=null,rev=c.rev){
+  const m={t:type,key:c.k,rev,geo:{pos:new Float32Array(120),idx:new Uint16Array(60)},foot:{o:new Uint32Array(8)},img};
+  queue.wk.onmessage({data:m});return m;
+}
+function publish(){
+  const m=queue.takeNextApply(),c=p161.chunks[m.key];assert(c);
+  c.busy=false;
+  if(m.t==='chunk'){c.done=true;c.mesh={};c.n=1;c.pendingMeta=null;c.regionalRev=0;c.elevOk=true;c.groundSolved=true;c.roadsOk=true;c.lod=0;c.detailRev='';}
+  return m;
+}
+wanted=wantList(40);queue.tick();assert.equal(admitted.length,2);
+result(admitted[0]);result(admitted[1]);assert.equal(queue.inFlight,0);assert.equal(p161.stats.applyQueuedChunks,2);
+assert.equal(p161.stats.queuedMeshTypedBytes,2*(480+120+32));
+for(let i=0;i<40;i++){time+=220;queue.tick();}
+assert.equal(admitted.length,2);assert.equal(queue.applyQ.length,2);assert.equal(p161.stats.chunkSlotsUsed,2);
+assert(p161.stats.chunkAdmissionDeferred>0);
+quality='low';publish();queue.tick();assert.equal(admitted.length,2,'profile downgrade must block admission until under its cap');
+publish();queue.tick();assert.equal(admitted.length,3);assert.equal(p161.stats.chunkSlotsUsed,1);
+result(admitted[2]);quality='high';queue.tick();assert.equal(admitted.length,4);result(admitted[3]);
+// Change current priority after travel. A newly nearby solid mesh wins.
+wanted[2].d=150;wanted[3].d=1;queue.tick();
+assert.equal(publish().key,admitted[3].k);
+assert(p161.stats.applyWaitMsMax>=8000);
+queue.tick();result(admitted[4]);
+// One ready roof gets its turn after two geometry publications.
+const roof=admitted[0];roof.busy=true;queue.imgFlight=1;let closed=0;
+result(roof,'img',{close(){closed++;}});
+assert.equal(publish().t,'img');assert.equal(queue.imgFlight,0);
+assert.equal(closed,0,'valid roof must not be destroyed by scheduling');
+assert.equal(queue.applyQ.length,2);
+// No elapsed-time-only expiration on the rendering path (idle resume).
+time+=7000;queue.pruneApplyQueue(null,0);assert.equal(queue.applyQ.length,2);
+// Tick first refreshes desired keys; far expired results never upload.
+wanted=wantList(3,50);queue.tick();assert.equal(p161.stats.expiredApplyDropped,2);
+assert(dropped.includes(admitted[2].k)&&dropped.includes(admitted[4].k));
+assert.equal(recounts,1,'bulk retirement recalculates totals once');
+assert.equal(queue.applyQ.length,0);assert.equal(queue.inFlight,2);
+assert.equal(p161.stats.chunkSlotsUsed,2);
+// A mismatched revision is not allowed to unlock a newer job or retain bitmap.
+const fresh=admitted[5],other=admitted[6];queue.imgFlight=1;queue.wk.onmessage({data:{t:'img',key:fresh.k,rev:fresh.rev-1,img:{close(){closed++;}}}});assert.equal(closed,1);assert(fresh.busy);
+// Simulate stale queued bitmap already present before fresh-tick cancellation.
+queue.applyQ.push({t:'img',key:other.k,rev:other.rev-1,img:{close(){closed++;}}});
+queue.pruneApplyQueue(null,0);assert.equal(closed,2);assert(other.busy);
+console.log('PASS building publication backpressure, profile changes, nearby mesh priority, fair roof turns, idle resume and expired-result cleanup');
