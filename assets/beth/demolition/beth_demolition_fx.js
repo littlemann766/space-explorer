@@ -1496,6 +1496,9 @@ function createDemolitionInstance(THREE, sharedAssets, spec, opts, qualityCfg, i
 
   function update(dt) {
     if (disposed || state === 'done') return;
+    // Settled keepRubble piles stay in 'rubble' and never reach 'done', so
+    // without this they keep running stepPhysics every frame. 11 s matches finish().
+    if (state === 'rubble' && elapsed >= 11) return;
     var clamped = Math.min(0.1, Math.max(0, Number.isFinite(dt) ? dt : 0));
     accum += clamped;
     var steps = 0;
