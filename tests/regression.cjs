@@ -759,7 +759,8 @@ test('stable frame pacing, approach stop lines and posted traffic speeds',()=>{r
 test('bug-report diagnostics and allocation-light building footprint checks',()=>{require('./bug-report-regression.cjs');});
 test('optional private report-server transport and receipt validation',()=>{require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'report-transport-regression.cjs')],{stdio:'inherit'});});
 test('worker footprint indexing and budgeted building preparation preserve exact heights and active geometry',()=>{require('./building-stream-budget-regression.cjs');});
-test('vehicle and map remain synchronized through idle resume and WebGL recovery',()=>{require('./idle-recovery-regression.cjs');});
+test('vehicle and map remain synchronized through idle resume and WebGL recovery',()=>{require('./idle-recovery-regression.cjs');
+require('./vehicle-stuck-recovery-regression.cjs');});
 test('roof imagery budget, bitmap leases, and stale worker cache operations',()=>{require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'roof-memory-regression.cjs')],{stdio:'inherit'});});
 test('budgeted building scenery sharing and exact local invalidation',()=>{require('./building-scene-budget-regression.cjs');});
 test('localized traffic queries, parking geometry parity and bounded traffic model reuse',()=>{require('./traffic-performance-regression.cjs');});
