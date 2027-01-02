@@ -796,5 +796,6 @@ test('articulated building crew tasks, shift breaks and safe single-worker lifec
 test('scheduled reconstruction work, rest, real-time continuity, persistence and save recovery',()=>{require('./staffed-reconstruction-regression.cjs');});
 test('cloud sprites fade smoothly inside their bounds with zero rectangular edge clipping',()=>{require('./cloud-sprite-edges-regression.cjs');});
 test('desktop top-right HUD controls do not overlap',()=>{require('./hud-top-right-regression.cjs');});
+test('street furniture keeps only mapped traffic signals',()=>{require('./mapped-traffic-signals-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;

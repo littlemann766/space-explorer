@@ -4098,46 +4098,9 @@ function buildStreetFurnitureV13(parsedOSM, roadItems, driveways, opts) {
   }
 
   var signals = ((parsedOSM && parsedOSM.trafficSignals) || []).slice();
-  // Also infer signalized intersections where two major arterial roads cross (primary/secondary/tertiary)
-  if (signals.length < 6 && roadItems && roadItems.length > 2) {
-    var artSegs = [];
-    for (var ai = 0; ai < roadItems.length; ai++) {
-      var ahw = roadItems[ai].spec.highway;
-      if (ahw !== 'primary' && ahw !== 'secondary' && ahw !== 'tertiary') continue;
-      var apts = roadItems[ai].pts;
-      for (var as = 0; as < apts.length - 1; as++) artSegs.push({ a: apts[as], b: apts[as + 1], road: ai });
-    }
-    for (var i1 = 0; i1 < artSegs.length && signals.length < 18; i1++) {
-      for (var i2 = i1 + 1; i2 < artSegs.length && signals.length < 18; i2++) {
-        if (artSegs[i1].road === artSegs[i2].road) continue;
-        var p1 = artSegs[i1].a, p2 = artSegs[i1].b, p3 = artSegs[i2].a, p4 = artSegs[i2].b;
-        var den = (p1[0] - p2[0]) * (p3[1] - p4[1]) - (p1[1] - p2[1]) * (p3[0] - p4[0]);
-        if (Math.abs(den) < 1e-4) continue;
-        var t = ((p1[0] - p3[0]) * (p3[1] - p4[1]) - (p1[1] - p3[1]) * (p3[0] - p4[0])) / den;
-        var u = -((p1[0] - p2[0]) * (p1[1] - p3[1]) - (p1[1] - p2[1]) * (p1[0] - p3[0])) / den;
-        if (t >= -0.02 && t <= 1.02 && u >= -0.02 && u <= 1.02) {
-          var ix = p1[0] + t * (p2[0] - p1[0]), iz = p1[1] + t * (p2[1] - p1[1]);
-          var dup = false;
-          for (var si0 = 0; si0 < signals.length; si0++) if (Math.hypot(signals[si0].x - ix, signals[si0].z - iz) < 28) { dup = true; break; }
-          if (!dup) signals.push({ x: ix, z: iz, inferred: true });
-        }
-      }
-    }
-  }
-  // Traffic signals are built by P138 (span-wire or mast-arm, placed from the
-  // road geometry). The old fixed +3.8 m diagonal offset here put poles and
-  // arms on the pavement and duplicated the working signals.
-  for (var ti = 0; false && ti < signals.length && stats.trafficLights < 40; ti++) {
-    var sg = signals[ti];
-    var sy = sampleHeight(sg.x, sg.z);
-    pushBox(sg.x + 3.8, sy + 3.1, sg.z + 3.8, 0.22, 6.2, 0.22, 0, 0.26, 0.28, 0.30);
-    pushBox(sg.x + 1.3, sy + 5.9, sg.z + 3.8, 5.2, 0.18, 0.18, 0, 0.28, 0.30, 0.32);
-    pushBox(sg.x + 0.2, sy + 5.45, sg.z + 3.8, 0.36, 0.92, 0.32, 0, isUS ? 0.85 : 0.18, isUS ? 0.68 : 0.19, isUS ? 0.12 : 0.21);
-    pushBox(sg.x + 0.2, sy + 5.72, sg.z + 3.63, 0.18, 0.18, 0.06, 0, 0.95, 0.18, 0.14);
-    pushBox(sg.x + 0.2, sy + 5.45, sg.z + 3.63, 0.18, 0.18, 0.06, 0, 0.96, 0.72, 0.10);
-    pushBox(sg.x + 0.2, sy + 5.18, sg.z + 3.63, 0.18, 0.18, 0.06, 0, 0.14, 0.88, 0.32);
-    stats.trafficLights++;
-  }
+  // Only mapped traffic signals are kept. P138 builds span-wire or mast-arm
+  // signals from the road geometry; do not invent signals where major roads cross.
+  signals = signals.filter(function(sg){return sg && !sg.inferred && !sg.est;});
 
   if (roadItems && roadItems.length) {
     for (var si = 0; si < roadItems.length && stats.signs < 36; si += 2) {
