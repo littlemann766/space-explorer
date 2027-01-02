@@ -24,3 +24,28 @@ assert.equal(s.P102.keys.KeyW, true, 'held KeyW preserved on transient focused s
 s.renderWorldFrame(gl); s.stepMovement();
 assert.equal(moves, 1, 'movement resumes immediately with held key after frame renders');
 console.log('PASS vehicle stuck recovery (NaN guard, orphaned crash heal, zero-t unwedge, focused stale-view key preservation)');
+
+
+// 4) World-hook & P123 world-sync resilience: an error in an outer P109.worldHook
+// wrapper or a null P102.vec or a failed staged rebuild must never freeze the 3D world
+// while SKY.lat/lon and the minimap keep moving.
+{
+  const ROOT = path.resolve(__dirname, '..');
+  const readDecoded = (rel) => {
+    const raw = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    const m = raw.match(/var c = (".*");/s);
+    if (!m) throw new Error('Missing chunk string in ' + rel);
+    return JSON.parse(m[1]);
+  };
+  const p109 = readDecoded('chunks/p109_vehicles3d.js');
+  const p110 = readDecoded('chunks/p110_beth_scenery.js');
+  const p123 = readDecoded('chunks/p123_world_wave14b.js');
+
+  assert(p109.includes('P109.runWorldHook = runWorldHook;'), 'p109 must expose runWorldHook');
+  assert(!p109.includes('try { P109.worldHook(gl, C, W, H, day, sunAlt, lat0, lon0, mLat, mLon, eyeH); } catch (e) {}'), 'p109 must not silently swallow P109.worldHook exceptions');
+  assert(p109.includes('P123.syncWorld3D(gl, C, W, H, day, sunAlt, lat0, lon0, mLat, mLon, eyeH)'), 'p109 runWorldHook must fall back to P123.syncWorld3D on wrapper error');
+  assert(!p110.includes('try { state.veh3dHook(g, C, W, H, day_3d, sunAlt_3d, lat0_3d, lon0_3d, M_LAT, mLon_3d, eyeH_3d); } catch (e) {}'), 'p110 must report veh3dHook errors to P109.noteWorldDrawError');
+  assert(p123.includes('if (staging && !builtOk){'), 'p123 must restore prev when a staged rebuild throws');
+  assert(p123.includes('_wc !== P123._worldGroup && _wc.name === "P123_WorldGroup" && _wc.visible'), 'p123 must prune orphaned visible P123_WorldGroup duplicates');
+  assert(p123.includes('try { rebuildWorldTile(gl, P102.vec, nightFactor); } catch (e)'), 'p123 syncWorld3D must guard rebuildWorldTile so position sync still runs');
+}
