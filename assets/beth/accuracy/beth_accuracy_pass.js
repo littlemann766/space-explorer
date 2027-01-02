@@ -4124,7 +4124,10 @@ function buildStreetFurnitureV13(parsedOSM, roadItems, driveways, opts) {
       }
     }
   }
-  for (var ti = 0; ti < signals.length && stats.trafficLights < 40; ti++) {
+  // Traffic signals are built by P138 (span-wire or mast-arm, placed from the
+  // road geometry). The old fixed +3.8 m diagonal offset here put poles and
+  // arms on the pavement and duplicated the working signals.
+  for (var ti = 0; false && ti < signals.length && stats.trafficLights < 40; ti++) {
     var sg = signals[ti];
     var sy = sampleHeight(sg.x, sg.z);
     pushBox(sg.x + 3.8, sy + 3.1, sg.z + 3.8, 0.22, 6.2, 0.22, 0, 0.26, 0.28, 0.30);
