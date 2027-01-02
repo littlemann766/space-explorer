@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const raw=fs.readFileSync(path.join(__dirname,'..','chunks','p161_all_3d_buildings.js'),'utf8');
 const src=raw.match(/var c = ("(?:[^"\\]|\\.)*")/)?JSON.parse(raw.match(/var c = ("(?:[^"\\]|\\.)*")/)[1]):raw;
 const ear=JSON.parse(src.match(/var EARCUT = ("(?:[^"\\]|\\.)*");/)[1]);
-const worker=src.slice(src.indexOf('function P161_WORKER('),src.indexOf('  var EARCUT = ')).replace('self.onmessage = async function(ev){','self.fixture={measure,floorsOf,decodeTile,addPoly,mergeBuildingParts,coverage,classify,build,mlSource};self.onmessage = async function(ev){');
+const worker=src.slice(src.indexOf('function P161_WORKER('),src.indexOf('  var EARCUT = ')).replace('self.onmessage = async function(ev){','self.fixture={measure,floorsOf,decodeTile,addPoly,mergeBuildingParts,coverage,classify,build,mlSource,renderEnvelope};self.onmessage = async function(ev){');
 const sc=vm.createContext({TextDecoder,performance,self:{},console});vm.runInContext(worker+'\nP161_WORKER(self,'+JSON.stringify(ear)+');',sc);
 const w=sc.self.fixture,rect=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]],poly=(id,r,extra={})=>({id,parentKey:id,r:[r],h:9,mh:0,fl:0,rs:'flat',rh:0,fc:'',fm:'',cls:'house',sub:'',seed:2,...extra});
 let checks=0;function test(name,fn){fn();checks++;console.log('PASS',name);}
@@ -54,7 +54,7 @@ test('flat short buildings, gables, hipped complex roofs and courtyard roofs pre
 });
 test('sloped roofs honor total height, rise, orientation and explicit roof color',()=>{
   const q={...b,rs:'skillion',rd:90,rc:'#b34b36'},g=checkHeight(q);
-  const roof=[];for(let i=0;i<g.geo.dat.length;i+=4)if(g.geo.dat[i+1]===2)roof.push([g.geo.pos[i/4*3],g.geo.pos[i/4*3+1]]);
+  const roof=[];for(let i=0;i<g.geo.dat.length;i+=3)if(g.geo.dat[i+1]===2)roof.push([g.geo.pos[i],g.geo.pos[i+1]]);
   assert(roof.length>0);assert(Math.max(...roof.map(p=>p[1]))-Math.min(...roof.map(p=>p[1]))>1.9);
   assert(roof.reduce((a,p)=>p[1]>a[1]?p:a)[0]<roof.reduce((a,p)=>p[1]<a[1]?p:a)[0],'eastward downslope');
   const along=checkHeight({...b,ro:'along'}),across=checkHeight({...b,ro:'across'});assert.notDeepEqual(Array.from(along.geo.pos),Array.from(across.geo.pos));
@@ -67,5 +67,40 @@ test('mapped footprint stays exactly on mapped coordinates even near a conflicti
 test('height quality separates explicit, render-derived, floors and unknown estimates',()=>{
   assert.equal(geom(b).st.mappedHeight,1);assert.equal(geom({...b,heightType:'rendered'}).st.renderedHeight,1);
   assert.equal(geom({...b,h:0,fl:3}).st.floorHeight,1);assert.equal(geom({...b,h:0,fl:0}).st.unknownHeight,1);
+});
+test('packed material attributes preserve every used legacy vertex component, position, index and footprint',()=>{
+  const previous=worker.replace('this.nor.push(nx * 127, ny * 127, nz * 127);','this.nor.push(nx * 127, ny * 127, nz * 127, 0);').replace('this.col.push(c[0], c[1], c[2]);','this.col.push(c[0], c[1], c[2], 255);').replace('this.dat.push(lay, kind, sd);','this.dat.push(lay, kind, sd, 0);');
+  const old=vm.createContext({TextDecoder,performance,self:{},console});vm.runInContext(previous+'\nP161_WORKER(self,'+JSON.stringify(ear)+');',old);
+  const houses=Array.from({length:144},(_,i)=>{const x=40+(i%12)*75,y=40+Math.floor(i/12)*75;return poly('dense'+i,rect(x,y,x+45,y+42),{seed:i,rs:i%3===0?'gable':'flat',rh:i%3===0?1.5:0});});
+  const g=w.build(msg,houses,'fixture'),oldG=old.self.fixture.build(msg,houses,'fixture'),n=g.geo.pos.length/3;
+  assert(n>1000);
+  for(const key of ['pos','uv','idx'])assert.deepEqual(Array.from(g.geo[key]),Array.from(oldG.geo[key]),key);
+  for(const key of ['nor','col','dat']){
+    const a=g.geo[key],v=oldG.geo[key];assert.equal(a.length,3*n);assert.equal(v.length,4*n);
+    for(let i=0;i<n;i++)for(let j=0;j<3;j++)assert.equal(a[3*i+j],v[4*i+j],key);
+  }
+  for(const key of ['p','o','m','span','ids'])assert.deepEqual(Array.from(g.foot[key]),Array.from(oldG.foot[key]),key);
+  const oldBytes=Object.values(oldG.geo).reduce((sum,a)=>sum+a.byteLength,0),newBytes=Object.values(g.geo).reduce((sum,a)=>sum+a.byteLength,0);
+  assert.equal(oldBytes-newBytes,3*n);assert.equal(g.st.meshBufferBytes,newBytes);assert.equal(g.st.meshBufferSavedBytes,3*n);
+  console.log('FIXTURE packed building geometry: '+n+' vertices, '+oldBytes+' -> '+newBytes+' bytes');
+});
+test('sparse render envelope contains pristine, damaged, flattened and rebuilding building vertices',()=>{
+  // Use actual streamed damage and reconstruction implementation.
+  const impactRaw=fs.readFileSync(path.join(__dirname,'../chunks/p162_impact_world.js'),'utf8');
+  const impact=JSON.parse(impactRaw.match(/var c = ("(?:[^"\\]|\\.)*")/)[1]);
+  const d=vm.createContext({P:{},localHit:s=>s,clamp:(v,a,b)=>Math.max(a,Math.min(b,v))});
+  vm.runInContext(impact.slice(impact.indexOf('  P.deformDamageRange=function'),impact.indexOf('  // Live preview state'))+impact.slice(impact.indexOf('  var REPAIR_AT='),impact.indexOf('  function previewTargets(')),d);
+  const g=geom({...b,h:42,mh:7,rs:'gable',rh:4}),env=g.renderBounds,center=[(env[0]+env[3])/2,(env[1]+env[4])/2,(env[2]+env[5])/2],radius=Math.hypot((env[3]-env[0])/2,(env[4]-env[1])/2,(env[5]-env[2])/2);
+  assert(radius<msg.half/2,'sparse tile must be materially tighter than full-tile sphere');
+  const base=g.foot.m[4],orig=g.geo.pos,a=new Float32Array(orig),n=a.length/3,p=g.foot.p,mid=[0,0];for(let i=0;i<p.length;i+=2){mid[0]+=p[i]/(p.length/2);mid[1]+=p[i+1]/(p.length/2);}
+  function contained(arr){for(let i=0;i<arr.length;i+=3){for(let j=0;j<3;j++)assert(arr[i+j]>=env[j]-.001&&arr[i+j]<=env[j+3]+.001);assert(Math.hypot(arr[i]-center[0],arr[i+1]-center[1],arr[i+2]-center[2])<=radius+.001);}}
+  contained(orig);
+  for(let stage of [2,3]){d.P.deformDamageRange(a,0,n,orig,base,mid,{stage,seed:42,profile:{scale:1.32},sites:[{x:mid[0],z:mid[1],nx:.6,nz:.8,base,stage,damage:2}]},{});contained(a);}
+  for(let step=3;step<=16;step++){d.P.previewRange(a,0,orig,base,42,step,step-1,true);contained(a);}
+  assert.deepEqual(Array.from(a),Array.from(orig));
+  for(let i=1;i<a.length;i+=3)a[i]=base+(a[i]-base)*.06;
+  contained(a);
+  assert.equal(w.renderEnvelope(new Float32Array(),new Float32Array(),new Float32Array()),null);
+  assert.equal(w.renderEnvelope(new Float32Array([NaN,0,0]),new Float32Array(),new Float32Array()),null);
 });
 console.log(checks+' building accuracy regression checks passed');

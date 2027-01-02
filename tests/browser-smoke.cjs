@@ -38,6 +38,35 @@ const server=http.createServer((req,res)=>{
     const sceneBudget=await page.evaluate(()=>({share:P161.sharedRevision({_p161SharedRev:7}),local:typeof P161.localCollisionRevision,change:typeof P161.noteBuildingChange,scan:Number.isFinite(P161.stats.sharedScanRemaining)&&Number.isFinite(P161.stats.sharedScanSliceMsMax),contact:Number.isFinite(P162.stats.contactPaints)}));
     assert.deepEqual(sceneBudget,{share:7,local:'function',change:'function',scan:true,contact:true});
     console.log('PASS browser scoped building scenery revision hooks loaded');
+    // Render both legacy and compact vertex layouts on the actual Three/WebGL
+    // path: normalized signed normals, normalized colors and raw material flags
+    // must have equivalent shader inputs, including the 3-byte stride.
+    const compactBuildings=await page.evaluate(()=>{
+      const ready=__SE.p6eval('window.__SETestThree=THREE; "ready"');if(ready!=='ready')throw Error(ready);
+      const T=window.__SETestThree;delete window.__SETestThree;
+      const renderer=new T.WebGLRenderer({antialias:false}),target=new T.WebGLRenderTarget(16,16),scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,20);
+      renderer.setSize(16,16,false);camera.position.z=2;
+      const material=new T.ShaderMaterial({side:T.DoubleSide,vertexShader:'attribute vec3 aCol; attribute vec3 aDat; varying vec3 value; void main(){value=vec3(.5+.5*normal.x,aCol.r,aDat.z/255.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 value; void main(){gl_FragColor=vec4(value,1.);}'});
+      const pos=new Float32Array([-1,-1,0,1,-1,0,0,1,0]),uv=new Float32Array(6),idx=new Uint16Array([0,1,2]);
+      function sample(legacy){
+        function repeat(a,C){return new C([...a,...a,...a]);}
+        const nor=repeat(legacy?[-64,0,127,0]:[-64,0,127],Int8Array);
+        const col=repeat(legacy?[128,93,2,255]:[128,93,2],Uint8Array);
+        const dat=repeat(legacy?[10,1,77,0]:[10,1,77],Uint8Array);
+        const g=P161.createRenderGeometry({geo:{pos,uv,idx,nor,col,dat},bounds:[-1,1],renderBounds:[-3,-3,-2,3,3,2]},{half:300});
+        const mesh=new T.Mesh(g,material);scene.add(mesh);renderer.setRenderTarget(target);renderer.render(scene,camera);
+        const pixels=new Uint8Array(4);renderer.readRenderTargetPixels(target,8,8,1,1,pixels);
+        const out={pixels:Array.from(pixels),stride:g.getAttribute('normal').itemSize,compactBounds:g.boundingSphere.radius<6,legacyBox:g.boundingBox.min.x===-375};
+        scene.remove(mesh);g.dispose();return out;
+      }
+      try {const old=sample(true),next=sample(false);return {old,next};}
+      finally{renderer.setRenderTarget(null);target.dispose();material.dispose();renderer.dispose();}
+    });
+    assert.deepEqual(compactBuildings.old.pixels,compactBuildings.next.pixels);
+    assert(Math.abs(compactBuildings.next.pixels[0]-63)<=1&&Math.abs(compactBuildings.next.pixels[1]-128)<=1&&Math.abs(compactBuildings.next.pixels[2]-77)<=1&&compactBuildings.next.pixels[3]===255,JSON.stringify(compactBuildings));
+    assert.equal(compactBuildings.old.stride,4);assert.equal(compactBuildings.next.stride,3);
+    assert(compactBuildings.next.compactBounds&&compactBuildings.next.legacyBox);
+    console.log('PASS browser compact building vertex attributes render identical shader inputs and conservative sphere');
     // Real worker message, validation, rejection without losing a valid dataset, and clear.
     const regional=await page.evaluate(async()=>{
       const p={provider:'Synthetic test',attribution:'Original fixture',license:'CC0-1.0',source:'https://example.org/data',version:'fixture'};
@@ -708,7 +737,12 @@ const server=http.createServer((req,res)=>{
       const walk=P162.makeSidewalkMesh();
       walk.geometry.setAttribute('position',new T.Float32BufferAttribute(sw.positions,3));
       walk.geometry.setAttribute('color',new T.Float32BufferAttribute(sw.colors,3));
-      walk.geometry.setAttribute('uv',new T.Float32BufferAttribute(sw.uv,2));walk.geometry.computeVertexNormals();walk.visible=true;walk.position.x=-5;scene.add(walk);
+      walk.geometry.setAttribute('uv',new T.Float32BufferAttribute(sw.uv,2));walk.geometry.computeVertexNormals();
+      const prep=P162.prepareSidewalkMeshJob(intervals,{radius:40,crossings:[{x:0,z:0,kerb:'lowered'}],ground:()=>0,clearance:(x,z,skip)=>skip===rd?1e6:Math.abs(x)-4},{dx:0,dz:0,scale:1,base:0});let ps,part=0;
+      do{ps=P162.advanceWalkingJob(prep,1,()=>performance.now(),24);part++;}while(!ps.done);
+      const emitted=ps.value,referenceNormals=walk.geometry.attributes.normal.array,referencePositions=walk.geometry.attributes.position.array;
+      if(part<2||emitted.position.length!==referencePositions.length||!emitted.position.every((v,i)=>v===referencePositions[i])||!emitted.normal.every((v,i)=>Math.abs(v-referenceNormals[i])<.00001))throw Error('Sliced sidewalk buffers differ from exact Three.js reference');
+      walk.geometry.setAttribute('position',new T.BufferAttribute(emitted.position,3));walk.geometry.setAttribute('normal',new T.BufferAttribute(emitted.normal,3));walk.visible=true;walk.position.x=-5;scene.add(walk);
       renderer.render(scene,camera);scene.updateMatrixWorld(true);
       const ray=new T.Raycaster(new T.Vector3(0,3,6),new T.Vector3(0,-1,0)),hits=ray.intersectObject(walk);
       const walkRay=hits.length?hits[0].point.y:null,walkQuery=P162.sampleSidewalkLocal(sw,5,6),ramp=P162.sampleSidewalkLocal(sw,5,0);
@@ -1389,6 +1423,29 @@ const server=http.createServer((req,res)=>{
     await page.locator('#seBugReport [data-save]').click();
     const file=await downloaded;assert(file.suggestedFilename().endsWith('.json'));
     const saved=JSON.parse(fs.readFileSync(await file.path(),'utf8'));assert.equal(saved.description,'Frame pacing test');assert.equal(saved.diagnostics,null);
+    // Intercept this browser fixture: routine regression must never upload a live report.
+    const reportEndpoint=await page.evaluate(()=>P186.reportEndpoint);
+    if(reportEndpoint){
+      const calls=[], receipt='SE-56da57b1-57a3-4925-821d-aa6c9381a46b';
+      await page.route(reportEndpoint,async route=>{
+        const req=route.request(),headers={'access-control-allow-origin':new URL(page.url()).origin,'access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'content-type,idempotency-key'};
+        if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+        calls.push({body:req.postDataJSON(),key:req.headers()['idempotency-key']});
+        await route.fulfill({status:calls.length===1?503:201,headers,contentType:'application/json',body:JSON.stringify(calls.length===1?{error:'fixture outage'}:{id:receipt,status:'open'})});
+      });
+      const send=page.locator('#seBugReport [data-submit]'),result=page.locator('#seBugReport [data-result]');
+      assert(await send.isVisible());
+      if(await page.locator('#seBugReport [data-include-shot]').isEnabled())await page.locator('#seBugReport [data-include-shot]').uncheck();
+      assert.equal(calls.length,0);
+      await send.click();await page.waitForFunction(()=>document.querySelector('#seBugReport [data-result]').textContent.includes('HTTP 503'));
+      assert.equal(calls.length,1);assert.equal(calls[0].body.diagnostics,null);assert.equal(calls[0].body.screenshot,null);
+      await send.click();await page.waitForFunction(()=>document.querySelector('#seBugReport [data-result]').textContent.includes('Report submitted'));
+      assert.equal(calls.length,2);assert.match(calls[0].key,/^[0-9a-f-]{36}$/);assert.equal(calls[0].key,calls[1].key);assert.deepEqual(calls[0].body,calls[1].body);
+      await send.click();assert.match(await result.textContent(),/Already submitted/);assert.equal(calls.length,2);
+      assert(await page.locator('#seBugReport [data-save]').isEnabled());
+      await page.unroute(reportEndpoint);
+      console.log('PASS report dialog: explicit submission, opted-out fields, failure recovery, duplicate prevention, confirmed receipt');
+    }
     await page.locator('#seBugReport [data-close]').click();assert.equal(await page.locator('#seBugReport[open]').count(),0);
     console.log('PASS immediate bug report, shifted tilde, F8, visible button, canvas status, opt-out and JSON download');
     const mixing=await page.evaluate(async()=>{
