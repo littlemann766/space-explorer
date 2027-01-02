@@ -30,6 +30,6 @@ const b=JSON.parse(fs.readFileSync(path.join(__dirname,'../chunks/p161_all_3d_bu
  await Promise.resolve();pending2[0].rej(Error('old failure'));pending2[1].res(make('y'));const X=make('x');pending2[2].res(X);
  assert.equal(await old,'old failure');const oy=await other,fx=await fresh;oy.release();fx.release();const again=await single.acquire('x');assert.equal(again.bitmap,X);again.release();assert.equal(pending2.length,3);
  const shader=b.slice(b.indexOf('  function makeMat('),b.indexOf('  function makeMat(')+7000);
- assert(shader.includes('P161b6'));assert(shader.includes('float bWin = 0.0')||shader.includes('float bWin=0.0'));assert(shader.includes('if(uHas>0.5')||shader.includes('if (uHas > 0.5'));
+ assert(shader.includes('P161b7'));assert(shader.includes('float bWin = 0.0')||shader.includes('float bWin=0.0'));assert(shader.includes('if(uHas>0.5')||shader.includes('if (uHas > 0.5'));
  console.log('PASS exact mip-chain budgets, closest-first roof detail, stable quality, bounded bitmap leasing and stale failures');
 })().catch(e=>{console.error(e);process.exitCode=1;});
