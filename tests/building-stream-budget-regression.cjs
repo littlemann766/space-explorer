@@ -11,7 +11,7 @@ assert.deepEqual(JSON.parse(JSON.stringify(g)),JSON.parse(JSON.stringify(fallbac
 const tile={foot:{p,o,grid:g}};assert.equal(sc.gridOf(tile),g);assert.equal(tile.grid,g);
 console.log('PASS worker precomputes identical broad-phase cells and the main thread reuses them');
 
-const segment=code.slice(code.indexOf('  function sampleElevationSlice('),code.indexOf('  function tick(){'));
+const segment=code.slice(code.indexOf('  var NO_DETAILS='),code.indexOf('  function detailRevision('))+code.slice(code.indexOf('  function sampleElevationSlice('),code.indexOf('  function tick(){'));
 let clock=100,posted=[],sourceRevision='road-a',mapRevision=0,lookups=0;
 const ctx=vm.createContext({
   P161:{chunks:{},stats:{}},P129:{_gOrigin:{},_gMesh:{geometry:{attributes:{position:{version:0}}}}},
@@ -21,7 +21,7 @@ const ctx=vm.createContext({
   // require over 400 ms in this simulated expensive terrain case.
   elevAt(lat,lon){clock+=.26;lookups++;return 93+lat*3400+lon*2400;},
   wantQ:()=>1,vecCovers:()=>true,detailRevision:()=>sourceRevision,regionalRev:()=>mapRevision,
-  roadsFor:(lat,lon,half,front)=>front?[[2]]:[[1]],entriesFor:()=>[[3]],exclusions:()=>[[4]],
+  P102:{vec:{roads:[{tier:2,pts:[[0,0],[.0001,.0001]]}]}},P116:{entrances:[{lat:0,lon:0,kind:'door'}]},exclusions:()=>[[4]],
   wk:{postMessage(m,transfer){posted.push({m,transfer});}}
 });ctx.window=ctx;
 vm.runInContext(segment,ctx);
