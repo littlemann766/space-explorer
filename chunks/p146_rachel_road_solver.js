@@ -4355,8 +4355,10 @@ function buildRoadMarkings(THREE, roads, rawElevFn, opts) {
    * HOOK 2: p123_world_wave14b.js — syncWorld3D() cache key & rebuildWorldTile() elevFn
    * Fixes stale-elevation road freeze (line 396) and guarantees roadY > terrainTriY (Pass B).
    * ========================================================================= */
-  function computeP123TileKey(vec, bReady) {
-    var elevCnt = (window.P108 && P108.chunks) ? Object.keys(P108.chunks).length : 0;
+  function computeP123TileKey(vec, bReady, localElevationOverride) {
+    /* P123 tracks its staged build's sampled DEM identity separately.
+       Older callers retain the original global-count compatibility key. */
+    var elevCnt = localElevationOverride!=null?localElevationOverride:(window.P108 && P108.chunks) ? Object.keys(P108.chunks).length : 0;
     var oLat = (vec && vec.originLat != null) ? vec.originLat : ((typeof SKY !== 'undefined' && SKY.lat) || 0);
     var oLon = (vec && vec.originLon != null) ? vec.originLon : ((typeof SKY !== 'undefined' && SKY.lon) || 0);
     var loaded = (window.P108 && P108.elevTileLoaded) ? !!P108.elevTileLoaded(oLat, oLon) : true;
