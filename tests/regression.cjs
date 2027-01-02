@@ -421,6 +421,7 @@ test('cruise elevation starts center coverage at all resolutions before surround
   assert(requested.every((url,i)=>url.endsWith(expected[i])));
   assert.equal(streamScope.P108.streamStats.active,4);
 });
+test('elevation stream cancels stale requests and prioritizes center/coarse lead coverage',()=>{require('./elevation-stream-regression.cjs');});
 test('missing elevation coverage never returns an undefined or NaN height',()=>{
   assert.equal(streamScope.P108.getRawElevAt(40,-80),0);
   streamScope.P102.elev.h0=NaN;
