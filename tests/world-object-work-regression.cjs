@@ -33,7 +33,9 @@ for(const [lat,lon] of [[0,0],[40,-84],[75,179.99998],[-55,-179.99998]]){
   const pole={lat,lon,ml,rings:[[[0,0]]],lo:100,hi:112,padding:.2,source:'traffic_signal',solidReach:30,model:{visible:true,position:{x:0,z:0}}};
   g._impactObjects.grid['0,0'].push(pole);
   const arm={lo:105,hi:106,minX:18,maxX:20,minY:-.1,maxY:.1,rings:[[[18,0],[20,0]]],source:'traffic_signal'};
-  P.solidPropParts=()=>[arm];
+  const shaft={lo:100,hi:106,minX:-.1,maxX:.1,minY:-.1,maxY:.1,rings:[[[0,0]]],source:"traffic_signal"};
+  P.solidPropParts=()=>[shaft,arm];
+  const beneath=pt(2,0);assert(!P.barrierCandidates(beneath.lat,beneath.lon,.24,100,1.8).includes(shaft),"coarse search cushion must never report a distant shaft");
   const q=pt(19,0);assert(P.barrierCandidates(q.lat,q.lon,2,105,1).includes(arm),'actual extended pole arm remains solid');
   assert(!P.barrierCandidates(q.lat,q.lon,2,100,1).includes(arm),'overhead clearance retained');
 }
