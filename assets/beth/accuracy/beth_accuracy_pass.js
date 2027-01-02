@@ -293,7 +293,7 @@ function createTileCache(opts) {
       memBytes -= ent.bytes;
       mem.delete(key);
     }
-    if (o.useLocalStorage !== false && typeof localStorage !== 'undefined') {
+    if (o.useLocalStorage === true && typeof localStorage !== 'undefined') {
       try {
         var raw = localStorage.getItem(prefix + key);
         if (raw) {
@@ -322,7 +322,7 @@ function createTileCache(opts) {
     mem.set(key, { value: value, ts: Date.now(), bytes: bytes });
     memBytes += bytes;
     evictIfNeeded();
-    if (o.useLocalStorage !== false && typeof localStorage !== 'undefined' && bytes < 350000) {
+    if (o.useLocalStorage === true && typeof localStorage !== 'undefined' && bytes < 350000) {
       try { localStorage.setItem(prefix + key, serialized); } catch (e) {}
     }
     return true;
@@ -351,7 +351,18 @@ function createTileCache(opts) {
   };
 }
 
-var _tileCache = createTileCache();
+var _tileCache = createTileCache({ useLocalStorage: false });
+// Purge legacy bap_tile_v1_* localStorage entries so gameplay saves (P188/P162/P177) never hit QuotaExceededError.
+try {
+  if (typeof localStorage !== 'undefined') {
+    var _stale = [];
+    for (var _i = 0; _i < localStorage.length; _i++) {
+      var _k = localStorage.key(_i);
+      if (_k && _k.indexOf('bap_tile_v1_') === 0) _stale.push(_k);
+    }
+    for (var _j = 0; _j < _stale.length; _j++) localStorage.removeItem(_stale[_j]);
+  }
+} catch (_e) {}
 
 /* ---------- Polite Overpass Client with rate-limit, budget & offline fallback ---------- */
 var OVERPASS_MIRRORS = [
