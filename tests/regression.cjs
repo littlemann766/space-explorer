@@ -425,6 +425,7 @@ test('local terrain elevation dependency identity and safe mesh publication',()=
 test('distant terrain and staged world elevation refresh dependencies',()=>{require('./world-elevation-refresh-regression.cjs');});
 test('local traffic control broad phases and animation-only pedestrian LOD',()=>{require('./actor-local-work-regression.cjs');});
 test('local world object collisions, bounded roadside grading and retained construction models',()=>{require('./world-object-work-regression.cjs');});
+test('single-pass scheduled world projects and local rail job clearance',()=>{require('./background-world-regression.cjs');});
 test('missing elevation coverage never returns an undefined or NaN height',()=>{
   assert.equal(streamScope.P108.getRawElevAt(40,-80),0);
   streamScope.P102.elev.h0=NaN;
