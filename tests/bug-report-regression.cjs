@@ -31,3 +31,18 @@ const hit=(x,z,pad=0)=>sc.P161.inBuilding(-z/111132,x/111320,pad);
 assert(hit(8,0));assert(!hit(0,0));assert(!hit(20,0));assert(hit(10.5,0,1));assert(hit(3.5,0,1));
 tile._impactCollapsed={0:true};assert(!hit(8,0));tile._impactCollapsed={};assert(hit(8,0));
 console.log('PASS packed footprint query preserves outer walls, courtyard holes, padding and destroyed-state behavior');
+
+const roofKeys=['roofUploadMsLast', 'roofUploadMsMax', 'roofUploadBytesLast', 'roofUploads', 'roofUploadFailed', 'roofUploadBudgetDeferred', 'roofDwellDeferred', 'roofCancelSent', 'roofCanceled', 'roofResultsDiscarded', 'roofWorkMsLast', 'roofWorkMsMax'];
+const roofStats=c.P161.stats;
+for(const k of roofKeys)assert.equal(p.diagnostics().buildings[k],0,k+' defaults to zero');
+roofKeys.forEach((k,i)=>{roofStats[k]=i+1.5;});
+roofStats.privateValue='must not leak';
+let roofReport=p.diagnostics().buildings;
+roofKeys.forEach((k,i)=>assert.equal(roofReport[k],i+1.5,k));
+assert(!('privateValue' in roofReport));
+for(const k of roofKeys)roofStats[k]=NaN;
+roofReport=p.diagnostics().buildings;
+for(const k of roofKeys)assert(!(k in roofReport),k+' rejects non-finite values');
+c.P161=undefined;
+assert(!('roofUploads' in p.diagnostics().buildings));
+console.log('PASS roof upload diagnostics are numeric, allowlisted and read from building stats');
