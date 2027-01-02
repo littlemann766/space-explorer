@@ -734,7 +734,8 @@ test('worldwide roadside, pavement, railroad and foundation fixtures',()=>{requi
 test('public works dispatch and persistent job progression',()=>{require('./public-works-regression.cjs');});
 test('work equipment, actual drum coverage, lift reach and safe lane stop',()=>{require('./work-equipment-regression.cjs');});
 test('resurfacing site, truck delivery, paving and compaction contracts',()=>{require('./resurfacing-regression.cjs');});
-test('native sidewalk and curb reconstruction with persistent section progression',()=>{require('./sidewalk-works-regression.cjs');});
+test('native sidewalk and curb reconstruction with persistent section progression',()=>{require('./sidewalk-works-regression.cjs');
+require('./urban-separate-sidewalk-regression.cjs');});
 test('physical excavation, material accounting, haul checkpoints and native terrain restore',()=>{require('./excavation-regression.cjs');});
 test('construction traffic local diversion, occupied entry, work crew sites and equipment clearance',()=>{require('./construction-traffic-regression.cjs');});
 test('deterministic road wear, autonomous roller and lift, obstruction gates and persistent repair',()=>{require('./ambient-maintenance-regression.cjs');});
