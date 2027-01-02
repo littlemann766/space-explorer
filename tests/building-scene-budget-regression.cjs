@@ -56,3 +56,68 @@ vm.runInContext(impact.slice(impact.indexOf('  function dirty('),impact.indexOf(
 gpu.P.hideTree(t);assert.equal(t._p161,1);assert.equal(attr.needsUpdate,true);assert.deepEqual(attr.ranges,[[6,9]]);
 assert.deepEqual(Array.from(attr.array.slice(0,6)),Array(6).fill(8));assert.deepEqual(Array.from(attr.array.slice(6,15)),[1,4,-2,1,4,-2,1,4,-2]);assert.deepEqual(Array.from(attr.array.slice(15)),Array(21).fill(8));
 console.log('PASS exact tree-owned GPU update range and unchanged neighboring vertices');
+
+// Canonical native tile grid: the optimized candidate lookup must produce
+// the exact same sorted signature AND wall array order as the legacy scan.
+const nz=65536,deg=Math.PI/180,mlat=111132;
+const native={active:true,chunks:{},stats:{}};
+const geo=vm.createContext({P161:native,root:{visible:true},M_LAT:mlat,DEG:deg,NZ:nz});geo.window=geo;
+vm.runInContext(b.slice(b.indexOf('  function lonOf('),b.indexOf('  function elevReady('))+
+ b.slice(b.indexOf('  var listDirty = false'),b.indexOf('  P161.inBuilding=function')),geo);
+const wrap=x=>((x%nz+nz)%nz),lon=x=>x/nz*360-180,lat=y=>Math.atan(Math.sinh(Math.PI*(1-2*y/nz)))/deg;
+let seed=4914;function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
+function populate(la,lo){
+  native.chunks={};geo.nativeCollisionChunks=native.chunks;geo.collisionTileMapSafe=true;
+  const center=geo.tileOf(la,lo),cx=Math.floor(center[0]),cy=Math.floor(center[1]),coords=[];
+  for(let y=cy-20;y<cy+20;y++)for(let x=cx-20;x<cx+20;x++)coords.push([wrap(x),y]);
+  for(let i=coords.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[coords[i],coords[j]]=[coords[j],coords[i]];}
+  for(const [order,[x,y]] of coords.entries()){
+    const k=x+'_'+y,clat=lat(y+.5),clon=lon(x+.5),half=40075200*Math.cos(clat*deg)/nz*.5;
+    native.chunks[k]={k,x,y,lat:clat,lon:clon,half,base:20,meshRev:order+1,_localWalkRev:order%5,_collisionOrder:order+1,
+      foot:{o:[0,4],p:new Float32Array([-4,-4,4,-4,4,4,-4,4]),m:[10,0,0,0,0],span:[-1,10]},mesh:{visible:order%11!==0,parent:{}}};
+  }
+  native.stats.chunks=coords.length;
+  return native.chunks[wrap(cx)+'_'+cy];
+}
+function parity(la,lo,reach,alt=24){
+  geo.collisionTileMapSafe=true;
+  const keys=geo.localCollisionKeys(la,lo,reach);
+  const fast=native.localCollisionRevision(la,lo,reach);
+  const walls=native.collisionCandidates(la,lo,reach,alt,1.8).map(v=>v.stream.c.k+':'+v.stream.i);
+  geo.collisionTileMapSafe=false;
+  const slow=native.localCollisionRevision(la,lo,reach);
+  const expected=native.collisionCandidates(la,lo,reach,alt,1.8).map(v=>v.stream.c.k+':'+v.stream.i);
+  geo.collisionTileMapSafe=true;
+  assert.equal(fast,slow);assert.deepEqual(Array.from(walls),Array.from(expected));
+  return keys;
+}
+for(const [la,lo] of [[39.75,-84.2],[-33.8,151.2],[79.99,179.998],[-80,-179.999]]){
+  const c=populate(la,lo);c.mesh.visible=true;
+  const keys=parity(c.lat,c.lon,60);
+  assert(keys&&keys.length<native.stats.chunks/8,'bounded tile lookup must avoid exhaustive city traversal');
+  assert(native.collisionCandidates(c.lat,c.lon,8,24,1.8).some(v=>v.stream.c===c));
+  for(let i=0;i<25;i++){
+    const qlat=c.lat+(random()-.5)*.012,qlon=((c.lon+(random()-.5)*.018+540)%360)-180;
+    parity(qlat,qlon,i%3===0?0:i%3===1?160:520,i%4?24:200);
+  }
+  c._impactCollapsed=[true];c._localWalkRev++;parity(c.lat,c.lon,60);
+  assert(!native.collisionCandidates(c.lat,c.lon,8,24,1.8).some(v=>v.stream.c===c));
+  c.mesh.visible=false;parity(c.lat,c.lon,60);
+  delete native.chunks[c.k];parity(c.lat,c.lon,60);
+  assert.equal(geo.localCollisionKeys(la,lo,500000),null,'large query retains bounded exhaustive fallback');
+}
+const polar=populate(84.99,179.99);assert.equal(parity(85.001,polar.lon,160),null);
+const city=populate(39.75,-84.2),short=geo.localCollisionKeys(city.lat,city.lon,160);
+assert(short&&short.length<50);console.log('PASS local collision tile parity across hemispheres, antimeridian, damaged/hidden/deleted chunks and broad/polar fallback; city candidates '+short.length+' / '+native.stats.chunks);
+const replacement=native.chunks;native.chunks={fixture:city};
+assert.equal(geo.localCollisionKeys(city.lat,city.lon,160),null);
+native.chunks=replacement;
+if(process.env.SE_COLLISION_BENCHMARK==='1'){
+  const clock=require('node:perf_hooks').performance,ms=[];
+  for(const safe of [false,true]){
+    geo.collisionTileMapSafe=safe;const start=clock.now();
+    for(let i=0;i<250;i++)native.localCollisionRevision(city.lat+(i%7)*.00001,city.lon,160);
+    ms.push(+((clock.now()-start).toFixed(2)));
+  }
+  console.log(JSON.stringify({fixture:'1600 native city chunks; 250 local revision queries',legacyMs:ms[0],boundedMs:ms[1],nearbyChunks:short.length}));
+}

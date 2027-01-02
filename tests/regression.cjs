@@ -734,7 +734,8 @@ test('worldwide roadside, pavement, railroad and foundation fixtures',()=>{requi
 test('public works dispatch and persistent job progression',()=>{require('./public-works-regression.cjs');});
 test('work equipment, actual drum coverage, lift reach and safe lane stop',()=>{require('./work-equipment-regression.cjs');});
 test('resurfacing site, truck delivery, paving and compaction contracts',()=>{require('./resurfacing-regression.cjs');});
-test('native sidewalk and curb reconstruction with persistent section progression',()=>{require('./sidewalk-works-regression.cjs');});
+test('native sidewalk and curb reconstruction with persistent section progression',()=>{require('./sidewalk-works-regression.cjs');
+require('./urban-separate-sidewalk-regression.cjs');});
 test('physical excavation, material accounting, haul checkpoints and native terrain restore',()=>{require('./excavation-regression.cjs');});
 test('construction traffic local diversion, occupied entry, work crew sites and equipment clearance',()=>{require('./construction-traffic-regression.cjs');});
 test('deterministic road wear, autonomous roller and lift, obstruction gates and persistent repair',()=>{require('./ambient-maintenance-regression.cjs');});
@@ -746,6 +747,7 @@ test('persistent directional highway deterioration, observed traffic, weather an
 test('vehicle condition and individual ownership across garage, parking, repairs, vessels, aircraft and modes',()=>{require('./vehicle-condition-regression.cjs');});
 test('railroad crossings share directional gate geometry, train occupancy, traffic and pedestrian rules',()=>{require('./rail-crossing-regression.cjs');});
 test('native connected-road traffic spacing, legal merges, cross-traffic yielding and spawn clearance',()=>{require('./traffic-flow-regression.cjs');});
+test('stuck traffic continues across split roads and bridges, changes lanes, and passes stopped vehicles',()=>{require('./traffic-stuck-regression.cjs');});
 test('native tangent-matched junction paths, footprint clearance, reservations and continuous progress',()=>{require('./junction-path-regression.cjs');});
 test('mapped roundabout circulation, exit selection, entry yielding, stop dwell and individual vehicle indicators',()=>{require('./roundabout-control-regression.cjs');});
 test('pedestrian trips, dynamic sidewalk detours, supported sidesteps and directional crossing queues',()=>{require('./pedestrian-life-regression.cjs');});
@@ -756,10 +758,14 @@ test('multi-mode GTFS timetables, compatible surface rail, safe train spawn and 
 test('worldwide building footprints, courtyard holes, roof heights, source quality and conservative building parts',()=>{require('./building-accuracy-regression.cjs');});
 test('actual mapped access ways, street-facing facade entrances, and licensed regional overlay validation',()=>{require('./scenery-detail-regression.cjs');});
 test('stable frame pacing, approach stop lines and posted traffic speeds',()=>{require('./road-drive-regression.cjs');});
+test('high-speed predictive lane assist, deliberate lane changes and manual override',()=>{require('./lane-assist-highspeed-regression.cjs');});
 test('bug-report diagnostics and allocation-light building footprint checks',()=>{require('./bug-report-regression.cjs');});
 test('optional private report-server transport and receipt validation',()=>{require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'report-transport-regression.cjs')],{stdio:'inherit'});});
+test('city frame budget: exact sliced curb geometry, pedestrian routing, stale terrain safety and paired pavement query',()=>{require('./city-frame-budget-regression.cjs');});
 test('worker footprint indexing and budgeted building preparation preserve exact heights and active geometry',()=>{require('./building-stream-budget-regression.cjs');});
-test('vehicle and map remain synchronized through idle resume and WebGL recovery',()=>{require('./idle-recovery-regression.cjs');});
+test('vehicle and map remain synchronized through idle resume and WebGL recovery',()=>{require('./idle-recovery-regression.cjs');
+require('./vehicle-stuck-recovery-regression.cjs');
+require('./p205-anchor-memory-regression.cjs');});
 test('roof imagery budget, bitmap leases, and stale worker cache operations',()=>{require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'roof-memory-regression.cjs')],{stdio:'inherit'});});
 test('budgeted building scenery sharing and exact local invalidation',()=>{require('./building-scene-budget-regression.cjs');});
 test('localized traffic queries, parking geometry parity and bounded traffic model reuse',()=>{require('./traffic-performance-regression.cjs');});
