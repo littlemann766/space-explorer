@@ -70,24 +70,25 @@ const queue=vm.createContext({
   P161:p161, P162:{}, P123:{}, wk:{postMessage(){}}, performance:{now:()=>time},
   canStream:()=>true,want:()=>wanted,tier:()=>quality,
   updateRoofPlan(){},regionalRev:()=>0,elevReady:()=>false,vecCovers:()=>false,
-  detailRevision:()=>'',inactiveAt:null,inFlight:0,imgFlight:0,lastWarm:'',applyQ:[],
+  detailRevision:()=>'',inactiveAt:null,inFlight:0,imgFlight:0,roofRequest:null,lastWarm:'',applyQ:[],
   collisionChunkOrder:0,okOnce:false,errRun:0,
   request(w,c){c.rev=(c.rev||0)+1;c.busy=true;c.pendingMeta={rev:c.rev};queue.inFlight++;admitted.push(c);return true;},
   drop(c,defer){dropped.push(c.k);delete p161.chunks[c.k];assert.equal(defer,true);},
   count(){recounts++;},
 });
 queue.window=queue;
-vm.runInContext(code.slice(code.indexOf('  // A prepared or worker-built chunk'),code.indexOf('  function releaseRoof('))
+vm.runInContext(code.slice(code.indexOf('  function roofMessageCurrent('),code.indexOf('  function cancelRoofRequest('))+code.slice(code.indexOf('  // A prepared or worker-built chunk'),code.indexOf('  function releaseRoof('))
  +code.slice(code.indexOf('  wk.onmessage = function(ev){'),code.indexOf('  function setTex(')),queue);
 function wantList(n,offset=0){return Array.from({length:n},(_,i)=>({k:(i+offset)+'_1',x:i+offset,y:1,d:i*10}));}
 function result(c,type='chunk',img=null,rev=c.rev){
   const m={t:type,key:c.k,rev,geo:{pos:new Float32Array(120),idx:new Uint16Array(60)},foot:{o:new Uint32Array(8)},img};
+  if(type==='img'){m.requestId=c.imgRequestId;m.meshRev=c.meshRev;m.q=c.roofTarget;}
   queue.wk.onmessage({data:m});return m;
 }
 function publish(){
   const m=queue.takeNextApply(),c=p161.chunks[m.key];assert(c);
-  c.busy=false;
-  if(m.t==='chunk'){c.done=true;c.mesh={};c.n=1;c.pendingMeta=null;c.regionalRev=0;c.elevOk=true;c.groundSolved=true;c.roadsOk=true;c.lod=0;c.detailRev='';}
+  if(m.t==='img')queue.clearRoofMarker(m,c);
+  if(m.t==='chunk'){c.busy=false;c.done=true;c.mesh={};c.n=1;c.pendingMeta=null;c.regionalRev=0;c.elevOk=true;c.groundSolved=true;c.roadsOk=true;c.lod=0;c.detailRev='';}
   return m;
 }
 wanted=wantList(40);queue.tick();assert.equal(admitted.length,2);
@@ -105,7 +106,7 @@ assert.equal(publish().key,admitted[3].k);
 assert(p161.stats.applyWaitMsMax>=8000);
 queue.tick();result(admitted[4]);
 // One ready roof gets its turn after two geometry publications.
-const roof=admitted[0];roof.busy=true;queue.imgFlight=1;let closed=0;
+const roof=admitted[0];roof.meshRev=roof.rev;roof.roofTarget=1;roof.imgRequestId=1;queue.imgFlight=1;queue.roofRequest={requestId:1,key:roof.k};let closed=0;
 result(roof,'img',{close(){closed++;}});
 assert.equal(publish().t,'img');assert.equal(queue.imgFlight,0);
 assert.equal(closed,0,'valid roof must not be destroyed by scheduling');
@@ -119,7 +120,7 @@ assert.equal(recounts,1,'bulk retirement recalculates totals once');
 assert.equal(queue.applyQ.length,0);assert.equal(queue.inFlight,2);
 assert.equal(p161.stats.chunkSlotsUsed,2);
 // A mismatched revision is not allowed to unlock a newer job or retain bitmap.
-const fresh=admitted[5],other=admitted[6];queue.imgFlight=1;queue.wk.onmessage({data:{t:'img',key:fresh.k,rev:fresh.rev-1,img:{close(){closed++;}}}});assert.equal(closed,1);assert(fresh.busy);
+const fresh=admitted[5],other=admitted[6];queue.imgFlight=1;fresh.imgRequestId=2;queue.roofRequest={requestId:2,key:fresh.k};queue.wk.onmessage({data:{t:'img',key:fresh.k,rev:fresh.rev-1,requestId:2,img:{close(){closed++;}}}});assert.equal(closed,1);assert(fresh.busy);
 // Simulate stale queued bitmap already present before fresh-tick cancellation.
 queue.applyQ.push({t:'img',key:other.k,rev:other.rev-1,img:{close(){closed++;}}});
 queue.pruneApplyQueue(null,0);assert.equal(closed,2);assert(other.busy);
