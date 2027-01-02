@@ -788,5 +788,6 @@ test('rail bulk material NPC courier to exact construction event and shared deli
 test('bounded native reconstruction milestones, debris and solid geometry clearance',()=>{require('./reconstruction-stages-regression.cjs');});
 test('articulated building crew tasks, shift breaks and safe single-worker lifecycle',()=>{require('./reconstruction-worker-regression.cjs');});
 test('scheduled reconstruction work, rest, real-time continuity, persistence and save recovery',()=>{require('./staffed-reconstruction-regression.cjs');});
+test('cloud sprites fade smoothly inside their bounds with zero rectangular edge clipping',()=>{require('./cloud-sprite-edges-regression.cjs');});
 console.log(checks.filter(Boolean).length+'/'+checks.length+' checks passed');
 if(checks.includes(false))process.exitCode=1;
