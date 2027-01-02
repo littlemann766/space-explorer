@@ -23,6 +23,51 @@ const pb=n=>{const a=[];while(n>=128){a.push((n%128)|128);n=Math.floor(n/128);}a
 const geom=[9,20,20,26,40,0,0,40,39,0,15],feature=[...num(3,3),...field(4,geom)],layer=[...field(1,Buffer.from('building')),...field(2,feature),...num(5,4096),...num(15,2)],buf=Uint8Array.from(field(3,layer)).buffer;
 let msg;const wk=vm.createContext({TextDecoder,performance:{now:()=>1},self:{postMessage:m=>msg=m}});vm.runInContext(ctx.mvtWorkerSource(),wk);wk.self.onmessage({data:{id:1,buf,tx:8192,ty:8192,z:14}});
 const parsed=ctx.parseMvtTile(buf,8192,8192,14);assert.equal(parsed.buildings.length,1);assert.deepEqual(clone(msg.tile),clone(parsed));
+// Estimated decoder storage scales with the accepted material, and both
+// the worker and fallback use the same estimate without a main-thread scan.
+assert(parsed._cacheBytes>1024);
+const biggerLayer=[...field(1,Buffer.from('building')),...Array.from({length:20},()=>field(2,feature)).flat(),...num(5,4096),...num(15,2)];
+const bigger=ctx.parseMvtTile(Uint8Array.from(field(3,biggerLayer)).buffer,8192,8192,14);
+assert.equal(bigger.buildings.length,20);assert(bigger._cacheBytes>parsed._cacheBytes*5);
+// Dense cache entries evict by estimated memory, without modifying a live
+// tile's features or discarding the value returned to the current request.
+const MiB=1024*1024,dense=weight=>tile({_cacheBytes:weight,buildings:[building]});
+let tier='medium';ctx.P141={gfxProfile:()=>({tier})};
+const a=dense(16*MiB),b=dense(16*MiB),c=dense(16*MiB),d=dense(16*MiB);
+ctx.rememberMvtTile('a',a);ctx.rememberMvtTile('b',b);ctx.rememberMvtTile('c',c);
+ctx.vecRequest={keys:new Set(['a','d'])};ctx.rememberMvtTile('d',d);
+assert.equal(P102.mvtCache.a,a);assert.equal(P102.mvtCache.b,undefined);assert.equal(P102.vectorStats.mvtCacheEstimatedBytes,48*MiB);
+ctx.vecRequest=null;tier='low';ctx.pruneMvtCache(ctx.mvtCacheBudget());
+assert(P102.vectorStats.mvtCacheEstimatedBytes<=32*MiB);assert.equal(a.buildings[0],building);
+const oversized=dense(40*MiB);ctx.rememberMvtTile('too-large',oversized);
+assert.equal(P102.mvtCache['too-large'],undefined);assert.equal(oversized.buildings.length,1);assert(P102.vectorStats.mvtCacheOversize>0);
+for(let i=0;i<52;i++)ctx.rememberMvtTile('tiny'+i,dense(1024));
+assert(Object.keys(P102.mvtCache).length<=48);assert(P102.vectorStats.mvtCacheEstimatedBytes<=32*MiB);
+assert.equal(Object.values(P102.mvtCache).reduce((n,t)=>n+t._cacheBytes,0),P102.vectorStats.mvtCacheEstimatedBytes);
+ctx.P141=undefined;
+// Continue retaining full nearby old geometry on partial failures, but stop
+// accumulating earlier neighborhoods on repeated partial updates during travel.
+const nearby=bld(500,300),distant=bld(12000,0),crossing=road(-6000,0,6000,0),farRoad=road(12000,0,12100,0);
+const prev={originLat:0,originLon:0,roads:[crossing,farRoad],buildings:[nearby,distant],trees:[],woodlands:[]};
+const [bounded]=complete(P102.prepareVectorScene([tile(),null,null,null],prev,0,0));
+assert(bounded.roads.includes(crossing)&&!bounded.roads.includes(farRoad));
+assert(bounded.buildings.includes(nearby)&&!bounded.buildings.includes(distant));
+// Seed enough locally cached features to trigger the partial-merge
+// threshold, then move the origin in 900m jumps with partial data.
+const startRoads=Array.from({length:15},(_,i)=>road(-1100+i*70,0,-1050+i*70,0));
+const startBuildings=Array.from({length:15},(_,i)=>bld(-1100+i*70,60));
+let travel={...prev,roads:startRoads,buildings:startBuildings,originLat:0,originLon:0};
+for(let i=0;i<24;i++){
+  const x=i*900,part=tile({roads:[road(x,0,x+70,0)],buildings:[bld(x,60)]});
+  const [next]=complete(P102.prepareVectorScene([part,null,null,null],travel,0,x/L));
+  travel={...next,originLat:0,originLon:x/L};
+  if(i===0)assert(travel.roads.includes(startRoads[0])&&travel.buildings.includes(startBuildings[0]));
+  if(i>=6)assert(!travel.roads.includes(startRoads[0])&&!travel.buildings.includes(startBuildings[0]));
+  assert(travel.roads.length<=21&&travel.buildings.length<=21,'old failed neighborhoods must not grow indefinitely');
+}
+const seam={pts:[[0,179.99],[0,-179.99]]};
+assert.equal(complete(ctx.nearbyRetainedFeature(seam,0,179.999,4200))[0],true);
+console.log('PASS decoded vector memory budget, active-tile preference, oversize bypass, and bounded partial-fetch retention');
 const terrain=source('p108_terrain3d.js'),elev=vm.createContext({DEG:Math.PI/180,P102:{elev:{h0:0}},performance:{now:()=>1}});elev.window=elev;
 vm.runInContext(terrain.slice(terrain.indexOf('var P108 = '),terrain.indexOf('function getSlopeAt(')),elev);
 const z=13,coords=elev.latLonToTile(40,-80,z),data=new Uint8ClampedArray(256*256*4);
@@ -43,6 +88,12 @@ delete elev.P108.chunks[key];assert.equal(elev.P108.elevTileLoaded(40,-80),false
   while(timers.size){const [i,f]=timers.entries().next().value;timers.delete(i);f();}
   const decoded=await Promise.all(jobs);assert.equal(decoded.filter(Boolean).length,9);assert(decoded.filter(Boolean).every(t=>JSON.stringify(t)===JSON.stringify(parsed)));
   assert.equal(P102.vectorStats.decodedFallback,9);
+  const oldTemplate=ctx.getTileTemplate,oldFetch=ctx.vectorFetch,oldDecode=ctx.decodeVectorTile;
+  ctx.getTileTemplate=()=>Promise.resolve('https://fixture.invalid/{z}/{x}/{y}');ctx.vectorFetch=()=>Promise.resolve(new ArrayBuffer(8));
+  const large=dense(80*MiB);ctx.decodeVectorTile=()=>Promise.resolve(large);
+  assert.equal(await ctx.loadMvtTile(22,22,14),large);
+  assert.equal(P102.mvtCache['14/22/22'],undefined);
+  ctx.getTileTemplate=oldTemplate;ctx.vectorFetch=oldFetch;ctx.decodeVectorTile=oldDecode;
   // Request coalescing, stale frame cancellation, and one atomic publication.
   const loads=[];ctx.loadMvtTile=(x,y,z)=>new Promise(resolve=>loads.push({x,y,z,resolve}));
   const oldScene={...old,tileKey:'previous'};P102.vec=oldScene;
